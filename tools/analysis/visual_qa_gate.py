@@ -160,12 +160,19 @@ def build_contact_sheet(frame_paths: list[Path], sheet_path: Path) -> Path:
     if n == 12:
         cols, rows = 4, 3
 
-    vf = (
-        "scale=480:270:force_original_aspect_ratio=decrease,"
-        "pad=480:270:(ow-iw)/2:(oh-ih)/2:color=black,"
-        "drawtext=text='T%{n}':x=10:y=10:fontsize=20:fontcolor=yellow:box=1:boxcolor=black@0.65,"
-        f"tile={cols}x{rows}:padding=4:margin=4:color=0x111111"
-    )
+    from tools.video.ffmpeg_mastering import ffmpeg_has_filter, stamp_grid_badges
+
+    has_drawtext = ffmpeg_has_filter("drawtext")
+    vf_parts = [
+        "scale=480:270:force_original_aspect_ratio=decrease",
+        "pad=480:270:(ow-iw)/2:(oh-ih)/2:color=black",
+    ]
+    if has_drawtext:
+        vf_parts.append(
+            "drawtext=text='T%{n}':x=10:y=10:fontsize=20:fontcolor=yellow:box=1:boxcolor=black@0.65"
+        )
+    vf_parts.append(f"tile={cols}x{rows}:padding=4:margin=4:color=0x111111")
+    vf = ",".join(vf_parts)
     subprocess.run(
         [
             "ffmpeg",
@@ -186,6 +193,17 @@ def build_contact_sheet(frame_paths: list[Path], sheet_path: Path) -> Path:
         capture_output=True,
         text=True,
     )
+    if not has_drawtext:
+        stamp_grid_badges(
+            sheet_path,
+            columns=cols,
+            rows=rows,
+            tile_width=480,
+            tile_height=270,
+            labels=[f"T{i}" for i in range(n)],
+            margin=4,
+            padding=4,
+        )
     return sheet_path
 
 

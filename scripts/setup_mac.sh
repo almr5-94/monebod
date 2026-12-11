@@ -44,7 +44,7 @@ uv pip install --python .venv/bin/python \
   fastapi "uvicorn[standard]" starlette typer pydantic pyyaml jsonschema \
   pillow numpy scipy opencv-python matplotlib soundfile \
   h3 shapely rasterio geopandas playwright httpx requests python-dotenv \
-  websockets websocket-client pytest pytest-asyncio mcp mediapipe
+  websockets websocket-client pytest pytest-asyncio mcp mediapipe google-genai
 
 # Optional Apple Silicon PyTorch (MPS Metal GPU)
 if [ "$ARCH" = "arm64" ]; then

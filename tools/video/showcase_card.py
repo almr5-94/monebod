@@ -150,61 +150,101 @@ class ShowcaseCard(BaseTool):
         scaled_h = scaled_h if scaled_h % 2 == 0 else scaled_h + 1
         pad_y = (out_h - scaled_h) // 2
 
+        from tools.video.ffmpeg_mastering import ffmpeg_has_filter
+
         # Build filter chain
-        filters = [
+        base_filters = [
             f"scale={out_w}:{scaled_h}",
             f"pad={out_w}:{out_h}:0:{pad_y}:color={bg_color}",
         ]
+        overlay_png: Path | None = None
 
-        # Title text at top
-        title_escaped = title.replace("'", "\\'").replace(":", "\\:")
-        filters.append(
-            f"drawtext=text='{title_escaped}'"
-            f":fontfile='{title_font}'"
-            f":fontsize={title_font_size}"
-            f":fontcolor={title_color}"
-            f":borderw=3:bordercolor=black"
-            f":x=(w-text_w)/2:y=60"
-        )
-
-        # Subtitle text at bottom
-        if subtitle:
-            sub_escaped = subtitle.replace("'", "\\'").replace(":", "\\:")
+        if ffmpeg_has_filter("drawtext"):
+            filters = list(base_filters)
+            # Title text at top
+            title_escaped = title.replace("'", "\\'").replace(":", "\\:")
             filters.append(
-                f"drawtext=text='{sub_escaped}'"
-                f":fontfile='segoeui.ttf'"
-                f":fontsize={subtitle_font_size}"
-                f":fontcolor=white@0.85"
-                f":x=(w-text_w)/2:y=h-100"
+                f"drawtext=text='{title_escaped}'"
+                f":fontfile='{title_font}'"
+                f":fontsize={title_font_size}"
+                f":fontcolor={title_color}"
+                f":borderw=3:bordercolor=black"
+                f":x=(w-text_w)/2:y=60"
             )
+            # Subtitle text at bottom
+            if subtitle:
+                sub_escaped = subtitle.replace("'", "\\'").replace(":", "\\:")
+                filters.append(
+                    f"drawtext=text='{sub_escaped}'"
+                    f":fontfile='segoeui.ttf'"
+                    f":fontsize={subtitle_font_size}"
+                    f":fontcolor=white@0.85"
+                    f":x=(w-text_w)/2:y=h-100"
+                )
+            # Watermark centered on video
+            if watermark:
+                wm_escaped = watermark.replace("'", "\\'").replace(":", "\\:")
+                filters.append(
+                    f"drawtext=text='{wm_escaped}'"
+                    f":fontfile='segoeui.ttf'"
+                    f":fontsize=36"
+                    f":fontcolor=white@0.3"
+                    f":x=(w-text_w)/2:y=(h-text_h)/2"
+                )
+            cmd = [
+                "ffmpeg", "-y",
+                "-i", input_path,
+                "-vf", ",".join(filters),
+                "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                output_path,
+            ]
+        else:
+            # Fallback when FFmpeg lacks libfreetype drawtext (e.g. macOS Homebrew core)
+            from PIL import Image, ImageDraw, ImageFont
 
-        # Watermark centered on video
-        if watermark:
-            wm_escaped = watermark.replace("'", "\\'").replace(":", "\\:")
-            filters.append(
-                f"drawtext=text='{wm_escaped}'"
-                f":fontfile='segoeui.ttf'"
-                f":fontsize=36"
-                f":fontcolor=white@0.3"
-                f":x=(w-text_w)/2:y=(h-text_h)/2"
-            )
-
-        vf = ",".join(filters)
-
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", input_path,
-            "-vf", vf,
-            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k",
-            output_path,
-        ]
+            overlay_png = Path(output_path).with_suffix(".overlay.png")
+            overlay_png.parent.mkdir(parents=True, exist_ok=True)
+            ov = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(ov)
+            font_lg = ImageFont.load_default(size=title_font_size)
+            bbox = draw.textbbox((0, 0), title, font=font_lg)
+            tx = max(12, (out_w - (bbox[2] - bbox[0])) // 2)
+            draw.text((tx, 60), title, fill=title_color, font=font_lg, stroke_width=3, stroke_fill="black")
+            if subtitle:
+                font_sm = ImageFont.load_default(size=subtitle_font_size)
+                sb = draw.textbbox((0, 0), subtitle, font=font_sm)
+                sx = max(12, (out_w - (sb[2] - sb[0])) // 2)
+                draw.text((sx, out_h - 100), subtitle, fill=(255, 255, 255, 217), font=font_sm)
+            if watermark:
+                font_wm = ImageFont.load_default(size=36)
+                wb = draw.textbbox((0, 0), watermark, font=font_wm)
+                wx = max(12, (out_w - (wb[2] - wb[0])) // 2)
+                wy = max(12, (out_h - (wb[3] - wb[1])) // 2)
+                draw.text((wx, wy), watermark, fill=(255, 255, 255, 76), font=font_wm)
+            ov.save(overlay_png)
+            fc = f"[0:v]{','.join(base_filters)}[bg];[bg][1:v]overlay=0:0[vout]"
+            cmd = [
+                "ffmpeg", "-y",
+                "-i", input_path,
+                "-i", str(overlay_png),
+                "-filter_complex", fc,
+                "-map", "[vout]",
+                "-map", "0:a?",
+                "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                output_path,
+            ]
 
         try:
             self.run_command(cmd)
         except Exception as e:
             return ToolResult(success=False, error=f"FFmpeg failed: {e}")
+        finally:
+            if overlay_png is not None and overlay_png.exists():
+                overlay_png.unlink(missing_ok=True)
 
         if not Path(output_path).exists():
             return ToolResult(success=False, error="No output produced")

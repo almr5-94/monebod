@@ -16,6 +16,7 @@ import json
 import re
 import subprocess
 import time
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -31,6 +32,57 @@ from tools.base_tool import (
     ToolStability,
     ToolTier,
 )
+
+
+@lru_cache(maxsize=16)
+def ffmpeg_has_filter(filter_name: str) -> bool:
+    """Return True if the active ffmpeg binary supports *filter_name*."""
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-filters"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        return re.search(rf"\b{re.escape(filter_name)}\b", proc.stdout or "") is not None
+    except Exception:
+        return False
+
+
+def stamp_grid_badges(
+    sheet_path: Path,
+    *,
+    columns: int,
+    rows: int,
+    tile_width: int,
+    tile_height: int,
+    labels: list[str],
+    margin: int = 0,
+    padding: int = 0,
+) -> None:
+    """Stamp crisp yellow-on-black tile labels with Pillow when FFmpeg lacks drawtext."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    with Image.open(sheet_path) as raw_img:
+        img = raw_img.convert("RGB")
+    draw = ImageDraw.Draw(img, "RGBA")
+    font = ImageFont.load_default()
+    step_x = tile_width + padding
+    step_y = tile_height + padding
+    for idx, label in enumerate(labels):
+        col = idx % columns
+        row = idx // columns
+        if row >= rows:
+            break
+        x = margin + col * step_x + 8
+        y = margin + row * step_y + 8
+        if x >= img.width or y >= img.height:
+            continue
+        bbox = draw.textbbox((x, y), label, font=font)
+        draw.rectangle([bbox[0] - 3, bbox[1] - 2, bbox[2] + 3, bbox[3] + 2], fill=(0, 0, 0, 175))
+        draw.text((x, y), label, fill=(255, 255, 0, 255), font=font)
+    img.save(sheet_path)
 
 
 def _escape_filter_path(path: Path) -> str:
@@ -476,11 +528,16 @@ class FfmpegMastering(BaseTool):
         out_p.parent.mkdir(parents=True, exist_ok=True)
 
         fps_str = f"{fps:g}"
-        vf = (
-            f"fps={fps_str},scale={width}:{height},"
-            r"drawtext=text='f=%{n} t=%{pts\:hms}':x=8:y=8:fontsize=14:fontcolor=yellow:box=1:boxcolor=black@0.65,"
-            f"tile={columns}x{rows}"
-        )
+        has_drawtext = ffmpeg_has_filter("drawtext")
+        if has_drawtext:
+            vf = (
+                f"fps={fps_str},scale={width}:{height},"
+                r"drawtext=text='f=%{n} t=%{pts\:hms}':x=8:y=8:fontsize=14:fontcolor=yellow:box=1:boxcolor=black@0.65,"
+                f"tile={columns}x{rows}"
+            )
+        else:
+            # macOS Homebrew core ffmpeg is built without libfreetype/drawtext.
+            vf = f"fps={fps_str},scale={width}:{height},tile={columns}x{rows}"
         cmd = [
             "ffmpeg", "-y",
             "-i", str(in_p),
@@ -489,6 +546,20 @@ class FfmpegMastering(BaseTool):
             str(out_p),
         ]
         self._run_ffmpeg(cmd)
+        if not has_drawtext:
+            labels = []
+            for idx in range(columns * rows):
+                sec = idx / fps if fps > 0 else 0.0
+                mins, rem = divmod(sec, 60.0)
+                labels.append(f"f={idx} t={int(mins):02d}:{rem:05.2f}")
+            stamp_grid_badges(
+                out_p,
+                columns=columns,
+                rows=rows,
+                tile_width=width,
+                tile_height=height,
+                labels=labels,
+            )
         return {
             "output_path": str(out_p),
             "tiles": f"{columns}x{rows}",
