@@ -135,3 +135,14 @@ projects/kli/PAUSE
 
 # Vendored third-party runtimes (installed by scripts, never committed)
 vendor/*/.runtime/
+
+# build-to-goal-2 workplace & local caches
+.goalwork/
+.claude/
+.monebod/
+.token-savior-cache.json
+runtime_studios/**/node_modules/
+runtime_studios/**/dist/
+studio-ui/node_modules/
+studio-ui/dist/
+**/__pycache__/
