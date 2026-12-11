@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
-# om (legacy alias for monebod) without installing: uses the repo virtualenv.
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# om (legacy alias for monebod) without installing: resolves symlinks cleanly on macOS & Linux.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  case "$SOURCE" in
+    /*) ;;
+    *) SOURCE="$DIR/$SOURCE" ;;
+  esac
+done
+REPO="$(cd -P "$(dirname "$SOURCE")/.." >/dev/null 2>&1 && pwd)"
 exec "$REPO/.venv/bin/python" "$REPO/cli/monebod.py" "$@"
