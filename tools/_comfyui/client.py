@@ -10,12 +10,71 @@ import copy
 import json
 import os
 import random
+import re
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Callable
 
 import requests
+
+
+RTX_5060_TI_16GB_LAUNCH_FLAGS: tuple[str, ...] = (
+    "--lowvram",
+    "--fast",
+    "fp8_matrix_mult",
+    "--cache-lru",
+    "1",
+    "--offline",
+    "--disable-partner-nodes",
+)
+RTX_5060_TI_16GB_LAUNCH_ARGS: str = " ".join(RTX_5060_TI_16GB_LAUNCH_FLAGS)
+
+_VIDEO_DIFFUSION_CLASS_RE = re.compile(
+    r"^(?:wan|hunyuan|ltx|svd)|^empty(?:hunyuan|ltxv?|wan|mochi)latentvideo$",
+    re.IGNORECASE,
+)
+_DIFFUSION_GRAPH_CLASS_RE = re.compile(
+    r"^(?:ksampler|samplercustom|unetloader|checkpointloader|modelsampling|"
+    r"randomnoise|basicguider|cfgguider|empty.*latent|videolinearcfg|"
+    r"imageonlycheckpointloader|animatediff|mochi|cogvideo)",
+    re.IGNORECASE,
+)
+
+
+def validate_workflow_policy(workflow_dict: dict[str, Any]) -> None:
+    """Enforce Runway-MCP-only AI video policy on ComfyUI workflow graphs.
+
+    Raises ``PermissionError`` if any node ``class_type`` belongs to a
+    blocked video diffusion family (``Wan*``, ``Hunyuan*``, ``LTX*``, ``SVD*``)
+    or uses ``VHS_VideoCombine`` inside a diffusion video graph.
+    """
+    if not isinstance(workflow_dict, dict):
+        return
+
+    class_types: list[tuple[str, str]] = []
+    for node_id, node in workflow_dict.items():
+        if not isinstance(node, dict):
+            continue
+        cls = str(node.get("class_type", "") or "").strip()
+        if cls:
+            class_types.append((str(node_id), cls))
+
+    has_diffusion_graph = any(
+        _DIFFUSION_GRAPH_CLASS_RE.match(cls) for _, cls in class_types
+    )
+
+    for node_id, cls in class_types:
+        if _VIDEO_DIFFUSION_CLASS_RE.match(cls):
+            raise PermissionError(
+                f"ComfyUI video diffusion node {cls!r} (node {node_id}) is blocked "
+                f"by policy: use Runway MCP for AI video generation."
+            )
+        if cls.lower() == "vhs_videocombine" and has_diffusion_graph:
+            raise PermissionError(
+                f"ComfyUI node {cls!r} (node {node_id}) in a diffusion video graph "
+                f"is blocked by policy: use Runway MCP for AI video generation."
+            )
 
 
 class ComfyUIError(Exception):
@@ -26,6 +85,9 @@ class ComfyUIError(Exception):
     losing track of it: poll ``GET /history/{prompt_id}`` directly, or
     pass ``resume_prompt_id`` back into ``ComfyUIVideo.execute()``.
     """
+
+    RTX_5060_TI_16GB_LAUNCH_FLAGS = RTX_5060_TI_16GB_LAUNCH_FLAGS
+    RTX_5060_TI_16GB_LAUNCH_ARGS = RTX_5060_TI_16GB_LAUNCH_ARGS
 
     def __init__(self, message: str, prompt_id: str | None = None) -> None:
         super().__init__(message)
@@ -41,6 +103,9 @@ class ComfyUIClient:
       3. GET  /view?filename=…  → download the generated artifact
       4. POST /upload/image     → stage a local image for I2V workflows
     """
+
+    RTX_5060_TI_16GB_LAUNCH_FLAGS = RTX_5060_TI_16GB_LAUNCH_FLAGS
+    RTX_5060_TI_16GB_LAUNCH_ARGS = RTX_5060_TI_16GB_LAUNCH_ARGS
 
     def __init__(
         self, server_url: str | None = None, capability: str | None = None
@@ -177,6 +242,7 @@ class ComfyUIClient:
 
     def submit(self, workflow: dict) -> str:
         """Queue a workflow for execution.  Returns the ``prompt_id``."""
+        validate_workflow_policy(workflow)
         resp = requests.post(
             f"{self.server_url}/prompt",
             json={"prompt": workflow, "client_id": self.client_id},
@@ -500,6 +566,93 @@ class ComfyUIClient:
             for key, val in values.items():
                 w[node_id]["inputs"][key] = val
         return w
+
+    @staticmethod
+    def validate_workflow_policy(workflow_dict: dict[str, Any]) -> None:
+        """Validate workflow against the Runway-MCP-only video diffusion policy."""
+        validate_workflow_policy(workflow_dict)
+
+    @staticmethod
+    def launch_flags(profile: str = "rtx_5060_ti_16gb") -> list[str]:
+        """Return recommended ComfyUI launch flags for the given GPU profile."""
+        if profile in ("rtx_5060_ti_16gb", "16gb", "blackwell_16gb"):
+            return list(RTX_5060_TI_16GB_LAUNCH_FLAGS)
+        raise ValueError(f"Unknown ComfyUI launch profile: {profile!r}")
+
+    @staticmethod
+    def mutate_workflow(
+        workflow: dict[str, Any],
+        positive_prompt: str | None = None,
+        negative_prompt: str | None = None,
+        seed: int | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        length: int | None = None,
+        steps: int | None = None,
+        filename_prefix: str | None = None,
+    ) -> dict[str, Any]:
+        """Deterministically mutate prompts, seeds, dimensions, steps, and output prefix."""
+        wf = copy.deepcopy(workflow)
+        resolved_seed = seed if seed is not None else ComfyUIClient.random_seed()
+
+        for node in wf.values():
+            if not isinstance(node, dict):
+                continue
+            cls = str(node.get("class_type", "") or "")
+            meta = node.get("_meta") or {}
+            title = str(meta.get("title", "") or "").lower()
+            inputs = node.get("inputs")
+            if not isinstance(inputs, dict):
+                continue
+
+            if cls == "CLIPTextEncode":
+                if negative_prompt is not None and "negative" in title:
+                    inputs["text"] = negative_prompt
+                elif positive_prompt is not None and "negative" not in title and (
+                    "positive" in title or "prompt" in title or not title
+                ):
+                    inputs["text"] = positive_prompt
+
+            elif cls in (
+                "KSampler",
+                "KSamplerAdvanced",
+                "SamplerCustomAdvanced",
+                "SamplerCustom",
+            ):
+                if "seed" in inputs:
+                    inputs["seed"] = resolved_seed
+                if "noise_seed" in inputs:
+                    inputs["noise_seed"] = resolved_seed
+                if steps is not None and "steps" in inputs:
+                    inputs["steps"] = steps
+
+            elif cls.endswith("Scheduler") and steps is not None and "steps" in inputs:
+                inputs["steps"] = steps
+
+            elif cls == "RandomNoise":
+                inputs["noise_seed"] = resolved_seed
+
+            elif cls in (
+                "EmptyHunyuanLatentVideo",
+                "EmptyMochiLatentVideo",
+                "EmptyLTXVLatentVideo",
+                "EmptyLatentVideo",
+                "EmptyLatentImage",
+                "EmptyFlux2LatentImage",
+                "EmptySD3LatentImage",
+            ):
+                if width is not None:
+                    inputs["width"] = width
+                if height is not None:
+                    inputs["height"] = height
+                if length is not None and ("length" in inputs or "Video" in cls):
+                    inputs["length"] = length
+
+            elif cls in ("VHS_VideoCombine", "SaveVideo", "SaveWEBM", "SaveImage"):
+                if filename_prefix is not None and "filename_prefix" in inputs:
+                    inputs["filename_prefix"] = filename_prefix
+
+        return wf
 
     @staticmethod
     def random_seed() -> int:

@@ -1,0 +1,153 @@
+name: dynamic-relighting
+version: "1.0"
+description: >
+  Interactive photorealistic dynamic relighting pipeline from a single 2D photograph.
+  Extracts albedo, camera-space normal, metric depth, and roughness G-buffers, then
+  renders either real-time Three.js deferred Cook-Torrance PBR with raymarched contact
+  shadows or an offline multi-angle relight sweep.
+category: interactive
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/dynamic-relighting/executive-producer
+  - pipelines/dynamic-relighting/brief-director
+  - pipelines/dynamic-relighting/concept-director
+  - pipelines/dynamic-relighting/asset-director
+  - pipelines/dynamic-relighting/render-director
+  - pipelines/dynamic-relighting/review-director
+  - pipelines/dynamic-relighting/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/dynamic-relighting/executive-producer
+  budget_default_usd: 1.50
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 25
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - premium-minimalist
+  also_works:
+    - flat-motion-graphics
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/dynamic-relighting/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Source photograph resolution and relighting mood/beam targets documented
+      - Delivery format chosen (interactive WebGL deferred PBR viewer, sweep video, or both)
+    success_criteria:
+      - Schema-valid brief with lighting intent and delivery format
+
+  - name: concept
+    skill: pipelines/dynamic-relighting/concept-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - studio_proposal
+      - decision_log
+    tools_available:
+      - gpu_preflight
+      - nanobanana_core
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Pipeline mode elected (webgl_deferred_pbr, diffusion_relight_sweep, or hybrid)
+      - Light azimuth/elevation trajectories and shadow sharpness plan specified
+    success_criteria:
+      - Schema-valid studio_proposal with approved mode
+
+  - name: assets
+    skill: pipelines/dynamic-relighting/asset-director
+    required_artifacts_in:
+      - brief
+      - studio_proposal
+    produces:
+      - asset_manifest
+      - relight_gbuffers
+    tools_available:
+      - dynamic_relight_engine
+      - nanobanana_core
+      - live_surface_text
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Albedo, camera-space normal, metric depth, and roughness G-buffers extracted cleanly
+      - Rejected intermediate relight passes archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest and relight_gbuffers
+
+  - name: build
+    skill: pipelines/dynamic-relighting/render-director
+    required_artifacts_in:
+      - relight_gbuffers
+      - asset_manifest
+    produces:
+      - web_app_spec
+      - render_report
+    tools_available:
+      - dynamic_relight_engine
+      - threejs_world
+      - web_scaffold
+      - ffmpeg_mastering
+      - video_compose
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Specular highlights and hard-edged cast shadows respond accurately to light azimuth
+      - Interactive viewer (60+ fps target) or sweep MP4 rendered deterministically
+    success_criteria:
+      - Schema-valid web_app_spec or render_report
+
+  - name: qa
+    skill: pipelines/dynamic-relighting/review-director
+    required_artifacts_in:
+      - relight_gbuffers
+      - render_report
+    produces:
+      - quality_gate
+    tools_available:
+      - visual_qa_gate
+      - web_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Normal consistency, depth continuity, and cast shadow geometry verified visually
+      - No edge haloing or specular clipping across spotlight sweep angles
+    success_criteria:
+      - Schema-valid quality_gate with pass true
+
+  - name: publish
+    skill: pipelines/dynamic-relighting/publish-director
+    required_artifacts_in:
+      - quality_gate
+      - relight_gbuffers
+    produces:
+      - publish_log
+    tools_available:
+      - export_bundle
+      - web_package_deploy
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Interactive relighting bundle, G-buffer maps, and sweep renders packaged
+    success_criteria:
+      - Schema-valid publish_log

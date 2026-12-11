@@ -126,7 +126,10 @@ class TestContract:
         tool = cls()
         result = tool.execute({"prompt": "test", "workflow_json": "{}"})
         assert result.success is False
-        assert "output_node" in result.error
+        if cls is ComfyUIVideo:
+            assert "Runway MCP" in result.error
+        else:
+            assert "output_node" in result.error
 
 
 # ------------------------------------------------------------------
@@ -728,17 +731,9 @@ class TestCustomWorkflowContract:
             "unknown_custom_workflow"
         )
 
-    def test_video_custom_workflow_uses_caller_output_node_and_provenance(self, tmp_path):
+    def test_video_custom_workflow_blocked_by_runway_policy(self, tmp_path):
         tool = ComfyUIVideo()
         tool._client.is_available = lambda: True
-        seen = {}
-
-        def fake_generate(workflow, output_node, dest, **kwargs):
-            seen["workflow"] = workflow
-            seen["output_node"] = output_node
-            return [Path(dest)]
-
-        tool._client.generate = fake_generate
 
         result = tool.execute({
             "prompt": "test",
@@ -748,19 +743,11 @@ class TestCustomWorkflowContract:
             "output_path": str(tmp_path / "video.mp4"),
         })
 
-        assert result.success is True
-        assert seen["output_node"] == "42"
-        assert result.model == "custom-wan"
-        assert result.data["model"] == "custom-wan"
-        assert result.data["workflow_provenance"]["source"] == "user_supplied"
-        assert result.data["workflow_provenance"]["output_node"] == "42"
-        assert result.data["workflow_provenance"]["workflow_hash_sha256"]
-        assert result.data["workflow_provenance"]["model_stack_source"] == (
-            "unknown_custom_workflow"
-        )
+        assert result.success is False
+        assert "Runway MCP" in result.error
 
-    def test_custom_workflow_accepts_model_stack_provenance(self, tmp_path):
-        tool = ComfyUIVideo()
+    def test_custom_workflow_accepts_model_stack_provenance_for_image(self, tmp_path):
+        tool = ComfyUIImage()
         tool._client.is_available = lambda: True
         tool._client.generate = lambda workflow, output_node, dest, **kwargs: [Path(dest)]
 
@@ -769,23 +756,16 @@ class TestCustomWorkflowContract:
             "workflow_json": json.dumps({"42": {"inputs": {}}}),
             "output_node": "42",
             "workflow_model_stack": [{"role": "lora", "name": "style.safetensors"}],
-            "output_path": str(tmp_path / "video.mp4"),
+            "output_path": str(tmp_path / "image.png"),
         })
 
         provenance = result.data["workflow_provenance"]
         assert provenance["model_stack"] == [{"role": "lora", "name": "style.safetensors"}]
         assert provenance["model_stack_source"] == "caller_supplied"
 
-    def test_video_timeout_surfaces_resumable_prompt_id(self, tmp_path):
-        from tools._comfyui.client import ComfyUIError
-
+    def test_video_timeout_surfaces_runway_policy_before_execution(self, tmp_path):
         tool = ComfyUIVideo()
         tool._client.is_available = lambda: True
-
-        def fake_generate(workflow, output_node, dest, **kwargs):
-            raise ComfyUIError("Prompt timed-out-id did not complete within 5s", prompt_id="timed-out-id")
-
-        tool._client.generate = fake_generate
 
         result = tool.execute({
             "prompt": "test",
@@ -796,20 +776,11 @@ class TestCustomWorkflowContract:
         })
 
         assert result.success is False
-        assert result.data["prompt_id"] == "timed-out-id"
-        assert "resume_prompt_id" in result.error
-        assert "timed-out-id" in result.error
+        assert "Runway MCP" in result.error
 
-    def test_video_passes_timeout_and_resume_prompt_id_through(self, tmp_path):
+    def test_video_resume_also_enforces_runway_policy(self, tmp_path):
         tool = ComfyUIVideo()
         tool._client.is_available = lambda: True
-        seen = {}
-
-        def fake_generate(workflow, output_node, dest, **kwargs):
-            seen.update(kwargs)
-            return [Path(dest)]
-
-        tool._client.generate = fake_generate
 
         result = tool.execute({
             "prompt": "test",
@@ -820,12 +791,11 @@ class TestCustomWorkflowContract:
             "resume_prompt_id": "already-running-id",
         })
 
-        assert result.success is True
-        assert seen["timeout"] == 7200
-        assert seen["resume_prompt_id"] == "already-running-id"
+        assert result.success is False
+        assert "Runway MCP" in result.error
 
-    def test_video_default_timeout_is_generous_not_900s(self, tmp_path):
-        tool = ComfyUIVideo()
+    def test_image_default_timeout_is_generous(self, tmp_path):
+        tool = ComfyUIImage()
         tool._client.is_available = lambda: True
         seen = {}
 
@@ -839,13 +809,10 @@ class TestCustomWorkflowContract:
             "prompt": "test",
             "workflow_json": json.dumps({"42": {"inputs": {}}}),
             "output_node": "42",
-            "output_path": str(tmp_path / "video.mp4"),
+            "output_path": str(tmp_path / "image.png"),
         })
 
-        # Regression guard: the old hardcoded 900s timeout false-failed real
-        # renders on modest local GPUs (observed ~1360-1630s for non-accelerated
-        # custom Wan 1.3B workflows at 832x480/81-97 frames).
-        assert seen["timeout"] > 900
+        assert seen["timeout"] >= 300
 
     def test_image_missing_models_are_structured(self):
         tool = ComfyUIImage()
@@ -863,7 +830,7 @@ class TestCustomWorkflowContract:
         assert result.data["missing_models"][0]["destination_hint"] == "ComfyUI/models/vae/"
         assert result.data["missing_models"][0]["download_url"]
 
-    def test_video_missing_models_are_structured(self):
+    def test_video_generation_blocked_by_runway_policy(self):
         tool = ComfyUIVideo()
         tool._client.is_available = lambda: True
         tool._client.check_models = lambda required: (
@@ -874,9 +841,7 @@ class TestCustomWorkflowContract:
         result = tool.execute({"prompt": "test", "operation": "text_to_video"})
 
         assert result.success is False
-        assert result.data["operation"] == "text_to_video"
-        assert result.data["missing_models"][0]["role"] == "diffusion_model_high_noise"
-        assert result.data["missing_models"][0]["download_url"]
+        assert "Runway MCP" in result.error
 
     def test_bundled_workflow_provenance_records_hash_and_stack(self, tmp_path):
         tool = ComfyUIImage()

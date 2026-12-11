@@ -1,5 +1,5 @@
 /*
- * OpenMontage editorial layout -- the stylesheet editorial_layout writes pages against.
+ * Monebod editorial layout -- the stylesheet editorial_layout writes pages against.
  *
  * Geometry (all set in :root by the tool; never edit the copy in print-studio/):
  *   .sheet  = one PDF page: trim + 2 x (bleed + slug). Print: slug carries crop marks.

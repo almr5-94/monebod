@@ -43,6 +43,17 @@ ARTIFACT_NAMES = [
     "maison_critique",
     "maison_inventory",
     "shot_list",
+    # Extended production domains (games, interactive web/mobile, 3D, relight, CV, geo, audio, carousels)
+    "game_manifest",
+    "scrollytelling_spec",
+    "relight_gbuffers",
+    "world_3d_spec",
+    "cv_telemetry",
+    "geospatial_map",
+    "web_app_spec",
+    "mobile_app_spec",
+    "podcast_episode",
+    "carousel_deck",
 ]
 
 

@@ -1,8 +1,17 @@
-# OpenMontage - Agent Guide
+# Monebod - Agent Guide
 
-Start here. This is the complete operating guide and agent contract for OpenMontage.
+Start here. This is the complete operating guide and agent contract for **Monebod** (omnimedia, 3D, interactive web, print, and mobile app production system).
 
 For architecture, key files, and conventions see [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
+
+## Mandatory Owner Rules (Non-Negotiable)
+
+1. **Runway-MCP-only AI video generation**: All AI video generation routes exclusively through `prepare_runway_call` → user approval → `record_election` → Runway MCP (`runway_video`). Local video-diffusion tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video` diffusion graphs) are policy-blocked.
+2. **Subscription-first `claude -p`**: Autonomous long-horizon orchestration uses subscription-first `claude -p` (never `ANTHROPIC_API_KEY` in runtime).
+3. **Never delete media (`components/`)**: Archive superseded, rejected, or prior media assets under `components/` beside the work — never delete them.
+4. **Latin digits `0-9` only (`ar-KW-u-nu-latn`)**: Even in Arabic/RTL outputs (videos, magazines, websites, mobile apps, Monebod Studio), never emit Arabic-Indic (`٠-٩`) or Extended Arabic-Indic (`۰-۹`) digits. Always pin `ar-KW-u-nu-latn`.
+5. **Zero Vercel**: Never generate `vercel.json`, `@vercel/*` packages, or Vercel deploy configs. Target self-hosted static `dist/` tarballs, `nginx`, Docker, or `systemd`.
+6. **Related-tests-only**: Never run the full `pytest` or `vitest` suite; run only tests covering the modules and files changed.
 
 ## First Interaction — Onboarding
 
@@ -24,7 +33,7 @@ When the user provides a **video URL or local video file as inspiration** — fo
 
 — do **not** treat this as a generic web-search or prompt-writing request.
 
-This is a first-class workflow in OpenMontage.
+This is a first-class workflow in Monebod.
 
 ### Required behavior
 
@@ -44,13 +53,13 @@ This is a first-class workflow in OpenMontage.
 - **Reference-driven request:** "make me something like this" -> use `video-reference-analyst.md`
 - **Source-footage request:** "edit this footage" / "cut this into clips" -> use `source_media_review` and the appropriate footage-led pipeline
 
-If a model misses this distinction, it will often fall back to plain search + guesswork. That is incorrect for OpenMontage.
+If a model misses this distinction, it will often fall back to plain search + guesswork. That is incorrect for Monebod.
 
 ## Rule Zero — All Production Goes Through a Pipeline
 
-**Every production request — video, still image or publication — MUST go through the pipeline system. No exceptions.**
+**Every production request — video, still image, publication, 3D world, website, or mobile app — MUST go through the pipeline system. No exceptions.**
 
-When the user asks to make, create, produce, or generate any video content (a trailer, explainer, clip, animation) or any still or print piece (an image, post, poster, carousel, magazine, brochure, report), the agent must:
+When the user asks to make, create, produce, or generate any video content (a trailer, explainer, clip, animation), any still or print piece (an image, post, poster, carousel, magazine, brochure, report), any 3D/interactive/CV/game deliverable, or any website or mobile app, the agent must:
 
 1. **Identify the pipeline.** Match the request to one of the pipelines in `pipeline_defs/`. If unclear, ask the user.
 2. **Read the pipeline manifest.** `pipeline_defs/<pipeline>.yaml` — know the stages, tools, and quality gates.
@@ -67,9 +76,9 @@ When the user asks to make, create, produce, or generate any video content (a tr
 
 The intelligence is in the skills, not in improvised code. An agent that reads the director skills and Layer 3 knowledge will produce significantly better output than one that calls tools directly with generic prompts.
 
-## What OpenMontage Is
+## What Monebod Is
 
-OpenMontage is an instruction-driven video production system. The AI agent IS the intelligence — it reads instructions (pipeline manifests + stage director skills + meta skills) and drives the pipeline using tools.
+Monebod is an instruction-driven omnimedia production system spanning 30 pipelines, 7 Master Guide technical stacks, `monebod` CLI, the `monebod` MCP server, and `Monebod Studio` (`:4750`). The AI agent IS the intelligence — it reads instructions (pipeline manifests + stage director skills + meta skills) and drives the pipeline using tools.
 
 ```
 Agent reads pipeline manifest (YAML) -> reads stage director skill (MD)
@@ -221,8 +230,8 @@ projects/<project-name>/
 
 At pipeline initialization, before any stage runs:
 
-1. **Initialize the workspace**: `python -c "from lib.checkpoint import init_project; init_project('<project-id>', title='<Title>', pipeline_type='<pipeline>')"` — creates the layout above and writes `project.json` (the marker the Backlot board reads).
-2. **Open the board**: run `python -m backlot open <project-id>`. This starts the Backlot server if needed and opens the user's browser at the project's live board. If the command fails, continue the production — the board is an observer, never a blocker. This is the agent's ONLY board duty; the board derives everything else from disk.
+1. **Initialize the workspace**: `python -c "from lib.checkpoint import init_project; init_project('<project-id>', title='<Title>', pipeline_type='<pipeline>')"` — creates the layout above and writes `project.json` (the marker Monebod Studio reads).
+2. **Open Monebod Studio (`:4750`)**: run `python -m backlot open <project-id>`. This starts the Monebod Studio server on port `4750` (`MONEBOD_PORT`, legacy `BACKLOT_PORT` fallback) if needed and opens the user's browser at the live board (`Command Hub`, `Co-Production`, `NanoBanana Lab`, `3D & Relight`, `Print QA`, `App Simulator`). If the command fails, continue the production — the studio board is an observer, never a blocker. This is the agent's ONLY board duty; the studio derives everything else from disk.
 
 All tools and agents must write outputs to these paths — **always pass an explicit `output_path` under `projects/<project-id>/`**. Assets written to the repo root, cwd, or temp dirs are invisible to the user's board and violate the workspace contract.
 
@@ -241,24 +250,36 @@ music_library/
 
 If the folder has tracks, the proposal and asset stages should present them as options alongside generated music. See the proposal-director and asset-director skills for details.
 
-## Available Pipelines
+## Available Pipelines (All 30)
 
 | Pipeline | Best For | Stability |
 |----------|----------|-----------|
 | `animated-explainer` | Topic to fully generated explainer | production |
 | `talking-head` | Footage-led speaker videos | beta |
-| `screen-demo` | Screen recordings and walkthroughs | production |
+| `screen-demo` | Screen recordings and synthetic TerminalScene walkthroughs | production |
 | `clip-factory` | Many clips from one long source | beta |
-| `podcast-repurpose` | Podcast highlights and derivatives | beta |
+| `podcast-repurpose` | Podcast highlights, waveform videos, and audio mastering | beta |
 | `cinematic` | Trailer, teaser, and mood-led edits | production |
 | `animation` | Motion-graphics and animation-first videos | production |
+| `motion-canvas-explainer` | Motion Canvas generator choreography + HyperFrames + Remotion | beta |
 | `character-animation` | Local rigged cartoon characters and reusable character acting | beta |
 | `hybrid` | Source footage plus support visuals | production |
 | `avatar-spokesperson` | Presenter-led avatar or lip-sync videos | production |
 | `localization-dub` | Subtitle, dub, and translated variants | beta |
+| `documentary-montage` | Retrieval-first montage from CLIP-indexed stock & open archives | production |
+| `kli-daily-reel` | Unattended Arabic 9:16 daily reel (`ar-KW-u-nu-latn`) | beta |
+| `beat-synced-mv` | Beat-synced 2D anime & stylized music video (`claude -p` harness) | beta |
+| `3d-world-and-film` | Blender MCP / pure `bpy` procedural films, Three.js, R3F, Babylon.js | beta |
+| `sprite-and-2d-game` | Nano Banana 3 RGBA Sprite Hop sheets, live text, image-to-2D-RPG | beta |
+| `parallax-scrollytelling` | 5-plane RGBA parallax sites & scroll-scrubbed product scrollytelling | beta |
+| `dynamic-relighting` | Single-photo G-buffer deferred Cook-Torrance PBR relighting | beta |
+| `cv-biomechanics-hud` | 33-keypoint pose, barbell tracking, Savitzky-Golay velocity & HUD | beta |
+| `geospatial-strategy-map` | Public-data (USGS/MRLC/Census) H3 hexagonal strategy maps | beta |
+| `website-builder` | Vite/Next.js/Astro/PWA sites (`ar-KW-u-nu-latn`, zero Vercel) | beta |
+| `mobile-app-builder` | Flutter & Expo iOS/Android apps (`ar-KW-u-nu-latn`, icon/splash kits) | beta |
 | `image-studio` | Still images: posts, carousels, posters, ad sets, thumbnails | beta |
 | `magazine` | Magazines, zines, brochures, catalogs, reports (PDF + page PNGs) | beta |
-| `editorial-magazine` | Art-led magazines: museum art, fragments, collage, generative layers, fashion direction, print layout (12 stages) | beta |
+| `editorial-magazine` | Art-led magazines: museum art, collage, fashion direction (12 stages) | beta |
 | `maison-issue` | A house's collectible art magazine (Maison doctrine, critique gate) | beta |
 | `maison-drawing-series` | Numbered drawing plates in one fixed hand, with a style-lock sheet | beta |
 | `maison-campaign` | One-idea luxury campaign: master composition plus placement variants | beta |
@@ -266,9 +287,22 @@ If the folder has tracks, the proposal and asset stages should present them as o
 
 > **Beta pipelines** have not been fully audited. They work, but expect rough edges. Mention this when the user selects one.
 
+### The 7 Master Guide Stacks & Website / Mobile Builders
+
+Monebod integrates all 7 Master Guide technical stacks via Layer-2 skills (`skills/core/`, `skills/creative/`) and `run_workbench_tool` in `mcp_server/monebod_mcp.py`:
+
+1. **Nano Banana 3 Core, Sprites, Live Text & 2D Games** (`skills/core/nanobanana-3.md`): `nanobanana_core`, `rgba_asset_auditor` (`caBX` C2PA + alpha QA), `live_surface_text` (`{0,255}` masks), `sprite_sheet_builder`, `image_to_2d_rpg` (Phaser 3), WebGL2 halftone shader.
+2. **Parallax Web, Scrollytelling, Relighting & Thumbnails** (`skills/creative/parallax-and-scrollytelling.md`, `skills/creative/dynamic-relighting.md`): 5-plane RGBA optical occlusion (`L0..L4`), deferred G-buffer Cook-Torrance PBR relighting, `@img1`+`@img2` thumbnails.
+3. **3D Engines & Blender MCP** (`skills/core/blender-mcp-and-3d-engines.md`): Three.js WebGPU/TSL (`three/addons/`), R3F v8/v9, `uvx mcp-for-blender` (`127.0.0.1:9876`, detached `--background --render-anim` deadlock guard), pure-`bpy` films, Babylon.js + Havok, `glb_optimizer`.
+4. **Renderers, Motion Engines & FFmpeg Mastering** (`skills/core/motion-canvas-and-ffmpeg-mastering.md`): Remotion v4, HyperFrames v0.7+ (`--workers 1` for WebGL/`<video>`), Motion Canvas (48 kHz 16-bit PCM `.wav` pre-sync), FFmpeg 2-pass linear EBU R128 (`-14 LUFS`, `sidechaincompress`), `5x4` QA contact sheet.
+5. **Local Open-Source Media & GPU Preflight** (`skills/creative/beat-synced-anime-mv.md`, `docs/apple-silicon-mps.md`): `gpu_preflight` and ComfyUI still-image/LoRA/upscale workflows only (local AI video diffusion blocked under Runway-MCP-only).
+6. **Autonomous Long-Horizon Video & Beat-Synced Anime MV** (`skills/creative/beat-synced-anime-mv.md`): subscription-first `claude -p` autonomous harness, `beat_shotlist_planner` (Whisper + `librosa` 8-beat bar quantization).
+7. **Procedural Worlds, DSP Audio, CV Biomechanics & H3 Maps** (`skills/creative/procedural-worlds-and-dsp-audio.md`, `skills/creative/cv-biomechanics-and-h3-maps.md`): zero-asset Three.js worlds, `procedural_dsp_synth`, `podcast_master`, 33-keypoint `biomechanics_grader`, `h3_strategy_map`.
+8. **Website & Mobile App Builders** (`skills/core/website-and-mobile-engineering.md`): `website-builder` (`web_scaffold`, `web_design_bridge`, `web_qa_gate`, `web_package_deploy`) and `mobile-app-builder` (`mobile_scaffold`, `mobile_asset_kit`, `mobile_qa_gate`, `mobile_package_export`, `export_bundle`), enforcing zero Vercel and `ar-KW-u-nu-latn` Latin digits `0-9`.
+
 ### Print Studio — images and magazines
 
-OpenMontage is also a studio for **still images** and **publications**. When the user asks for
+Monebod is also a studio for **still images** and **publications**. When the user asks for
 an image, a post, a carousel, a poster, an ad still, a thumbnail, a magazine, a brochure, a
 catalog or a report — anything that is not motion — route to `image-studio` or `magazine`
 instead of a video pipeline. Rule Zero applies unchanged: go through the pipeline, read the
@@ -302,18 +336,18 @@ stage director, elect every paid tool out loud.
 - **Provenance:** every image is recorded in `PROVENANCE.json` (`lib/provenance.py`); the colophon
   credits are written from it, and export is blocked when a placed image has no record.
 - **Blocking gates before export** (`quality_gate`):
-  1. anti-AI-tells AP-1..AP-7 — `qa_anti_ai_tells` / `om qa`, report in `projects/<id>/qa/anti_ai_tells.md`.
+  1. anti-AI-tells AP-1..AP-7 — `qa_anti_ai_tells` / `monebod qa` (legacy `om qa`), report in `projects/<id>/qa/anti_ai_tells.md`.
      You add your own page verdicts in `qa/critic/claude_verdicts.<pdf stem>.json`. An exception is valid only
      as an `anti_pattern_override` decision with the user's own reason and the page numbers.
   2. face gate — `run_face_gate` on **every** image that may show a person (photo or cartoon mode).
   3. Maison critique — `maison_critique`: your rubric scores plus the local models'; the lower score
      counts; anything under 4 goes back to the stage the rubric names. Only the human can approve a
-     low score over a critic: `approve_critique` / `om maison approve-critique`, with the human's own
+     low score over a critic: `approve_critique` / `monebod maison approve-critique`, with the human's own
      reason, bound to that critic, criterion, score and the exact PDF. Never call it on your own.
   4. `brand_lint` — no real house's name, monogram or trade dress unless `brand_owner` is self/client.
-- **Controls:** the `openmontage` MCP server (`mcp_server/openmontage_mcp.py`, in `.mcp.json`) and
-  the `om` CLI (`bin/om`) call the same functions in `lib/studio_api.py`; decision logs from either
-  have the same structure (only `actor` differs). Paid actions require an `election_id`.
+- **Controls:** the `monebod` MCP server (`mcp_server/monebod_mcp.py`, in `.mcp.json`) and
+  the `monebod` CLI (`bin/monebod` / `monebod`) call the same functions in `lib/studio_api.py`; decision logs from either
+  have the same structure (only `actor` differs). Paid actions require an `election_id`. Legacy shims `bin/om` (`om`) and `mcp_server/openmontage_mcp.py` (`openmontage-mcp`) remain available for backwards compatibility.
 - **Local models** (`config/local_models.yaml`, Ollama or LM Studio) do the planning hints, the
   face gate and the second critic — free, on this machine.
 - Generated media is never deleted: rejected takes move to `components/`.
@@ -440,9 +474,10 @@ print('HyperFrames note:', info.get('hyperframes_note'))
 
 | Engine | Used For | Requires |
 |--------|----------|----------|
-| **FFmpeg** | Video-only cuts, concat, trim, subtitle burn | `ffmpeg` binary (always available) |
-| **Remotion** | React-based composition: still images → animated video, text cards, stat cards, charts, callouts, comparisons, transitions with spring physics, word-level caption burn, TalkingHead avatar | Node.js (`npx`) + `remotion-composer/` + `node_modules` |
-| **HyperFrames** | HTML/CSS/GSAP composition: kinetic typography, product promos, launch reels, website-to-video, registry-block-driven scenes, SVG character rigs | Node.js ≥ 22 + FFmpeg + `npx` (consumed via `npx hyperframes`) |
+| **FFmpeg** | Video-only cuts, concat, trim, subtitle burn, 2-pass EBU R128 mastering | `ffmpeg` binary (always available) |
+| **Remotion** | React-based composition: still images → animated video, text cards, stat cards, charts, callouts, comparisons, R3F `<ThreeCanvas>`, word-level caption burn, TalkingHead avatar | Node.js (`npx`) + `remotion-composer/` + `node_modules` |
+| **HyperFrames** | HTML/CSS/GSAP composition: kinetic typography, product promos, launch reels, website-to-video, registry-block-driven scenes, SVG character rigs (`--workers 1` when WebGL or `<video>` is present) | Node.js ≥ 22 + FFmpeg + `npx` (consumed via `npx hyperframes`) |
+| **Motion Canvas** | TypeScript generator coroutine choreography (`yield*`, `waitUntil()`, requires 48 kHz 16-bit PCM `.wav` pre-sync) | Node.js + Vite (`@motion-canvas/ffmpeg`) |
 
 `render_runtime` is **locked at proposal** (`proposal_packet.production_plan.render_runtime`) and **carried through edit_decisions unchanged**. `video_compose` routes based on this field; silent runtime swaps are forbidden. If the chosen runtime becomes unavailable at compose time, surface a structured blocker per "Escalate Blockers Explicitly" above. See `skills/core/hyperframes.md` for the Remotion-vs-HyperFrames decision matrix.
 
@@ -486,7 +521,7 @@ Routing is automatic — `video_compose` reads `edit_decisions.render_runtime` a
 
 ## Capability Discovery
 
-OpenMontage uses two layers for capability choice:
+Monebod uses two layers for capability choice:
 
 - selector tools: capability-level routing such as `tts_selector` and `video_selector`
 - provider tools: concrete tools discovered via the registry that call a specific backend
@@ -645,7 +680,7 @@ The reviewer is a meta skill (`skills/meta/reviewer.md`) — advisory, never dir
 The checkpoint protocol meta skill (`skills/meta/checkpoint-protocol.md`) teaches the agent when to pause:
 
 - Read `human_approval_default` from the pipeline manifest per stage. **The manifest value is binding** — never re-judge it. `lib/checkpoint.py` enforces this: a gated stage cannot be written `completed` without `human_approved=True`.
-- Typical gated stages: `idea`/`proposal`, `script`, `scene_plan`, **`assets`** (review the generated assets scene-by-scene — the Backlot board's filmstrip — before compose locks them in), and `publish` where the pipeline has one. Most pipelines auto-proceed on `edit` and `compose`, but not all (documentary-montage gates `edit`) — the manifest you loaded is the only authority.
+- Typical gated stages: `idea`/`proposal`, `script`, `scene_plan`, **`assets`** (review the generated assets scene-by-scene — the Monebod Studio filmstrip — before compose locks them in), and `publish` where the pipeline has one. Most pipelines auto-proceed on `edit` and `compose`, but not all (documentary-montage gates `edit`) — the manifest you loaded is the only authority.
 - When approval is required: write the checkpoint as `awaiting_human`, present artifact summary, review findings, and cost snapshot — then **END YOUR TURN**. Doing further pipeline work in the same response is a gate violation.
 - **Approval is per-gate.** An early "go ahead" never covers later gates; explicit full-run pre-authorization must be recorded as a `decision_log` entry (`category: "approval_policy"`) to count.
 - Wait for human to approve, request revision, or abort.
@@ -668,7 +703,7 @@ Primary files:
 
 Checkpoint rules:
 
-- Checkpoints live at `projects/<project_id>/checkpoint_<stage>.json` (the project workspace — this is what the Backlot board watches).
+- Checkpoints live at `projects/<project_id>/checkpoint_<stage>.json` (the project workspace — this is what Monebod Studio (`:4750`) watches).
 - `status` may be `completed`, `failed`, `awaiting_human`, or `in_progress`.
 - Write an `in_progress` checkpoint on entering each stage; during `assets`/`compose`, refresh `metadata.partial_progress` after each completed scene/asset unit — this powers live progress on the board.
 - `completed` and `awaiting_human` checkpoints must include the canonical artifact.
@@ -706,12 +741,12 @@ For any brief that wants a **hand-drawn ink doodle** look — "a sketch that com
 
 ## Layer Map
 
-OpenMontage has three instruction layers:
+Monebod has three instruction layers:
 
 1. `tools/`
    What exists, what is available, cost, runtime, fallback, related skills.
 2. `skills/`
-   How OpenMontage wants those tools used in pipelines.
+   How Monebod wants those tools used in pipelines (including the 7 Master Guide Layer-2 guides in `skills/core/` and `skills/creative/`).
 3. `.agents/skills/`
    Raw vendor or technology knowledge.
 
@@ -762,6 +797,9 @@ The `.agents/skills/` directory is large. When you're not coming in through a to
 | How should this pipeline stage behave? | `skills/pipelines/<pipeline>/...` |
 | What is the checkpoint/review policy? | `skills/meta/` |
 | How do I make images or a magazine? | `skills/meta/print-production.md`, then `pipeline_defs/image-studio.yaml` or `pipeline_defs/magazine.yaml` |
+| How do I build a website or mobile app? | `skills/core/website-and-mobile-engineering.md`, then `pipeline_defs/website-builder.yaml` or `pipeline_defs/mobile-app-builder.yaml` |
+| Where are the 7 Master Guide stacks? | `skills/core/` (`nanobanana-3.md`, `blender-mcp-and-3d-engines.md`, `motion-canvas-and-ffmpeg-mastering.md`, `website-and-mobile-engineering.md`) and `skills/creative/` |
+| How do I launch Monebod Studio? | `python -m backlot open <project-id>` (or `serve --port 4750`) |
 
 ## What Not To Do
 

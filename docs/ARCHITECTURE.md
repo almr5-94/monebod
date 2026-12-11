@@ -1,8 +1,10 @@
-# OpenMontage Architecture
+# Monebod Architecture
 
-> Last updated: 2026-03-28 | Derived from code exploration, not prior documentation.
+> Updated for Monebod omnimedia, 3D, web & mobile studio (30 pipelines, 7 Master Guide stacks, `monebod` CLI/MCP, `Monebod Studio` on `:4750`).
 
-OpenMontage is an **agent-orchestrated video production platform**. An LLM coding assistant (Claude Code, Cursor, Copilot, etc.) acts as the orchestrator — reading pipeline manifests, following skill instructions, calling Python tools, and checkpointing state. There is no runtime Python orchestrator; the agent _is_ the control plane.
+**Monebod** is an **agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production platform**. An LLM coding assistant (Claude Code, Cursor, Copilot, Codex, etc.) acts as the orchestrator — reading pipeline manifests, following skill instructions, calling Python tools (`BaseTool` / MCP workbench), and checkpointing state. There is no runtime Python orchestrator; the agent _is_ the control plane.
+
+> **Legacy compatibility note:** `om` (`bin/om`, `cli/om.py`) and `openmontage-mcp` (`mcp_server/openmontage_mcp.py`) remain as thin compatibility shims forwarding to the `monebod` CLI and `mcp_server/monebod_mcp.py`.
 
 ---
 
@@ -31,47 +33,50 @@ Final video output
 ## Repository Layout
 
 ```
-OpenMontage/
+Monebod/
 ├── lib/                    # Core runtime infrastructure (Python)
+│   ├── studio_api.py       # Unified backend API for monebod CLI & monebod MCP server
 │   ├── config_model.py     # Pydantic config: LLM, budget, checkpoint, output, paths
 │   ├── checkpoint.py       # Pipeline state persistence & stage transitions
 │   ├── pipeline_loader.py  # YAML manifest loading & validation
 │   ├── media_profiles.py   # Platform-specific render profiles (YouTube, TikTok, etc.)
 │   ├── env_loader.py       # .env variable management
-│   └── providers/          # (Reserved for future provider abstractions)
+│   └── providers/          # Provider abstractions
 │
-├── tools/                  # 57+ Python tool implementations
+├── mcp_server/             # monebod_mcp.py (primary) + openmontage_mcp.py (legacy shim)
+├── studio-ui/              # Monebod Studio React/Tailwind frontend (6 workbenches)
+├── backlot/                # Monebod Studio FastAPI/SSE server (:4750)
+├── tools/                  # 136+ Python tool implementations
 │   ├── base_tool.py        # Abstract base class — the tool contract
 │   ├── tool_registry.py    # Auto-discovery singleton registry
 │   ├── cost_tracker.py     # Budget governance (estimate → reserve → reconcile)
-│   ├── analysis/           # Transcription, scene detection, frame sampling, video understanding
-│   ├── audio/              # TTS (ElevenLabs, OpenAI, Piper, Azure, Google), music gen, mixing, enhancement
+│   ├── analysis/           # Transcription, scene detection, frame sampling, CV & GPU preflight
+│   ├── audio/              # TTS, music gen, mixing, enhancement
 │   ├── avatar/             # Talking head animation, lip sync
 │   ├── enhancement/        # Upscale, bg removal, face enhance/restore, color grading
-│   ├── graphics/           # Image gen (FLUX, GPT Image, Recraft, local diffusion), stock, diagrams, code snippets, math animation
-│   ├── publishers/         # (Reserved)
+│   ├── graphics/           # Image gen, Blender MCP/bpy, Three.js, Babylon, diagrams, math
+│   ├── publishers/         # Omnimedia export_bundle (SHA-256 checksums)
 │   ├── subtitle/           # SRT/VTT generation from timestamps
-│   └── video/              # 13 video gen providers, composition, stitching, trimming
+│   └── video/              # Composition (Remotion, HyperFrames, Motion Canvas, FFmpeg), Runway MCP, stock
 │
-├── pipeline_defs/          # YAML pipeline manifests
-├── schemas/                # JSON Schema definitions for validation
-│   ├── artifacts/          # 11 artifact schemas (brief → publish_log)
+├── pipeline_defs/          # 30 YAML pipeline manifests
+├── schemas/                # 40+ JSON Schema definitions for validation
+│   ├── artifacts/          # Canonical artifact schemas (brief, web_app_spec, mobile_app_spec, etc.)
 │   ├── checkpoints/        # Checkpoint state schema
 │   ├── pipelines/          # Pipeline manifest schema
 │   ├── styles/             # Style playbook schema
 │   └── tools/              # Tool-specific schemas
 │
-├── skills/                 # Layer 2: OpenMontage-specific agent instructions
-│   ├── core/               # FFmpeg, Remotion, WhisperX, color grading skills
-│   ├── creative/           # Video editing, enhancement, data viz, prompt engineering
-│   ├── meta/               # reviewer, checkpoint-protocol, skill-creator
+├── skills/                 # Layer 2: Monebod agent instructions & 7 Master Guide stacks
+│   ├── core/               # Master Guide stacks, FFmpeg, Remotion, HyperFrames, Web & Mobile
+│   ├── creative/           # Video editing, parallax, relighting, procedural worlds, CV, H3 maps
+│   ├── meta/               # reviewer, checkpoint-protocol, taste-direction, print-production
 │   └── pipelines/          # Per-pipeline stage-director skills
 │
 ├── .agents/skills/         # Layer 3: external technology skills (FFmpeg, HyperFrames, GSAP, etc.)
 ├── styles/                 # Visual style playbooks (YAML) + loader
 ├── remotion-composer/      # Node.js/React — Remotion video composition renderer
 ├── tests/                  # Contract tests, QA integration tests, eval harness
-├── docs/                   # Best-practices guides, session handoffs, audits
 └── config.yaml             # Global runtime configuration
 ```
 
@@ -89,9 +94,9 @@ There is **no Python orchestrator**. The LLM agent:
 
 Python provides **tools and persistence only**. All intelligence lives in skill instructions (Markdown) and pipeline manifests (YAML).
 
-### 2. No LLM API Key in Runtime
+### 2. Subscription-First `claude -p` & Policy Enforcement
 
-OpenMontage does not call LLM APIs at runtime. The coding assistant running in the user's IDE _is_ the LLM. Tools that need generation (images, video, TTS) call domain-specific APIs directly (ElevenLabs, fal.ai, HeyGen, etc.), not general-purpose LLM endpoints.
+Monebod does not require `ANTHROPIC_API_KEY` in runtime: autonomous long-horizon orchestration runs subscription-first via `claude -p`, while the IDE assistant acts as the primary control plane. All AI video generation routes exclusively through Runway MCP (`prepare_runway_call` → `record_election`); local video-diffusion models are policy-blocked. Media is never deleted (superseded assets archive to `components/`), Arabic/RTL outputs pin `ar-KW-u-nu-latn` with Latin digits `0-9` only, web builders enforce zero Vercel, and tests run related-only.
 
 ### 3. Dual-Provider Support
 
@@ -201,22 +206,14 @@ stages:
   # ... through publish
 ```
 
-### Available Pipelines
+### Available Pipelines (All 30)
 
-| Pipeline | Category | Description |
-|----------|----------|-------------|
-| `animated-explainer` | generated | AI-produced explainer with research, narration, visuals, music |
-| `animation` | animation | Motion graphics, kinetic typography |
-| `avatar-spokesperson` | talking_head | Avatar-driven presenter videos |
-| `character-animation` | animation | Local rigged cartoon characters with SVG rigs, pose libraries, GSAP timelines, and HyperFrames rendering |
-| `cinematic` | cinematic | Trailer, teaser, mood-driven edits |
-| `clip-factory` | custom | Batch short-form clips from long source |
-| `hybrid` | hybrid | Source footage + AI-generated support visuals |
-| `localization-dub` | custom | Subtitle, dub, and translate existing video |
-| `podcast-repurpose` | hybrid | Podcast highlights to video |
-| `screen-demo` | screen_recording | Software screen recordings and walkthroughs |
-| `talking-head` | talking_head | Footage-led speaker videos |
-| `framework-smoke` | custom | Minimal smoke test for framework validation |
+All 30 manifests live in `pipeline_defs/*.yaml`:
+- **Video & Motion (15):** `animated-explainer`, `animation`, `motion-canvas-explainer`, `character-animation`, `avatar-spokesperson`, `cinematic`, `clip-factory`, `documentary-montage`, `hybrid`, `localization-dub`, `podcast-repurpose`, `screen-demo`, `talking-head`, `kli-daily-reel`, `beat-synced-mv`.
+- **3D, Interactive, Games, CV & Geospatial (5):** `3d-world-and-film`, `sprite-and-2d-game`, `parallax-scrollytelling`, `dynamic-relighting`, `cv-biomechanics-hud`, `geospatial-strategy-map` (6 specialized pipelines).
+- **Web & Mobile Builders (2):** `website-builder` (Vite/Next/Astro/PWA, zero Vercel, `ar-KW-u-nu-latn`), `mobile-app-builder` (Flutter/Expo, `AppIcon`/`mipmap-*`, `ar-KW-u-nu-latn`).
+- **Print Studio & Maison (6):** `image-studio`, `magazine`, `editorial-magazine`, `maison-issue`, `maison-drawing-series`, `maison-campaign`.
+- **Verification (1):** `framework-smoke`.
 
 ### Standard Stage Progression
 
@@ -326,7 +323,7 @@ Layer 3: .agents/skills/          External technology knowledge (47 skills)
               ^
               | agent_skills[] references
               |
-Layer 2: skills/                  OpenMontage conventions
+Layer 2: skills/                  Monebod conventions & 7 Master Guide stacks
          "How this project uses the tech"  Pipeline integration, quality checklists, artifact mappings
               ^
               | stage skill references
@@ -406,7 +403,7 @@ request shapes, while Elements and Account Usage live under `tools/_kling/` as
 internal helpers for element ID references and low-frequency account diagnostics;
 they are not separate pipeline stages, selectors, or generated-asset capabilities.
 
-Kling Official also adds provider tools only where OpenMontage already has a
+Kling Official also adds provider tools only where Monebod already has a
 matching capability slot: `kling_tts` for `tts`, plus `kling_avatar` and
 `kling_lip_sync` for `avatar`. Official Kling audio effects and video effects are
 not registered as tools because current pipelines do not define stable
@@ -445,9 +442,15 @@ Each profile specifies codec, audio codec, CRF, pixel format, max file size, max
 
 ---
 
-## Composition Runtimes
+## Composition Runtimes & Studio (`:4750`)
 
-OpenMontage has a multi-runtime composition layer. Three engines live behind `video_compose`, chosen at proposal and locked in `edit_decisions.render_runtime`:
+Monebod has a 4-engine composition layer behind `video_compose`, chosen at proposal and locked in `edit_decisions.render_runtime`:
+- **Remotion** (`remotion-composer/`, React 18 + R3F `<ThreeCanvas>` + ProRes 4444 alpha)
+- **HyperFrames** (HTML/CSS/GSAP; `--workers 1` enforced whenever WebGL or `<video>` tags are present)
+- **Motion Canvas** (TypeScript generator coroutines; mandatory 48 kHz 16-bit PCM `.wav` pre-sync)
+- **FFmpeg** (direct filtergraphs, normalized `xfade`, 2-pass linear EBU R128 `-14 LUFS`, `5x4` visual QA contact sheets)
+
+Monebod Studio (`studio-ui/` + `backlot/` on `:4750`, `python -m backlot open`) provides live SSE monitoring and six workbenches: Command Hub, Co-Production Board, NanoBanana Lab, 3D & Relight, Print QA, and App Simulator.
 
 ### Remotion (React-based)
 

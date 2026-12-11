@@ -1,6 +1,6 @@
 # Maison
 
-Maison is the high-art side of the OpenMontage print studio: collectible magazines, numbered drawing
+Maison is the high-art side of the Monebod print studio: collectible magazines, numbered drawing
 series and luxury campaigns for a **house** — the user's own brand, a client's brand, or an invented one.
 
 Its bar is the four references analysed (text only, no images kept) in [`references/`](references/README.md):

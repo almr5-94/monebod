@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/cv_telemetry",
+  "title": "CV Biomechanics Telemetry",
+  "description": "Computer vision pose-tracking, rep segmentation, joint angle telemetry, and coaching HUD specification.",
+  "type": "object",
+  "required": ["version", "exercise_name", "camera_view", "pose_model", "video_source", "reps"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "exercise_name": { "type": "string" },
+    "camera_view": {
+      "type": "string",
+      "enum": ["side", "front", "rear", "45_deg"]
+    },
+    "pose_model": {
+      "type": "string",
+      "enum": ["mediapipe_pose_heavy", "mediapipe_pose_full", "movenet", "yolo_pose"]
+    },
+    "video_source": {
+      "type": "object",
+      "required": ["path", "fps", "duration_seconds"],
+      "properties": {
+        "path": { "type": "string" },
+        "fps": { "type": "number", "minimum": 1 },
+        "duration_seconds": { "type": "number", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "reps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rep_index", "score_100", "start_s", "end_s", "metrics"],
+        "properties": {
+          "rep_index": { "type": "integer", "minimum": 1 },
+          "score_100": { "type": "number", "minimum": 0, "maximum": 100 },
+          "start_s": { "type": "number", "minimum": 0 },
+          "end_s": { "type": "number", "minimum": 0 },
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["phase", "start_s", "end_s"],
+              "properties": {
+                "phase": { "type": "string" },
+                "start_s": { "type": "number" },
+                "end_s": { "type": "number" }
+              }
+            }
+          },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "dip_depth_deg": { "type": "number" },
+              "press_time_s": { "type": "number" },
+              "peak_speed_mps": { "type": "number" },
+              "avg_speed_up_mps": { "type": "number" },
+              "hold_top_s": { "type": "number" },
+              "elbow_lockout_deg": { "type": "number" },
+              "torso_lean_deg": { "type": "number" },
+              "low_back_delta_mm": { "type": "number" },
+              "knee_angle_deg": { "type": "number" },
+              "bar_vs_midfoot_cm": { "type": "number" },
+              "bar_vs_shoulder_cm": { "type": "number" }
+            }
+          },
+          "deductions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["reason", "points"],
+              "properties": {
+                "reason": { "type": "string" },
+                "points": { "type": "number", "minimum": 0 }
+              }
+            }
+          },
+          "coaching_cue": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "overall_score": { "type": "number", "minimum": 0, "maximum": 100 },
+    "hud_overlay_spec": {
+      "type": "object",
+      "properties": {
+        "phase_bar": { "type": "array", "items": { "type": "string" } },
+        "live_readouts": { "type": "array", "items": { "type": "string" } },
+        "cue_banner_rules": { "type": "string" },
+        "latin_digits_only": { "type": "boolean", "const": true }
+      }
+    },
+    "output_video_path": { "type": "string" }
+  },
+  "additionalProperties": false
+}

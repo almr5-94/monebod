@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/mobile_app_spec",
+  "title": "Mobile App Spec",
+  "description": "Cross-platform or native mobile application scaffold, asset kit, localization, QA gate, and package export specification.",
+  "type": "object",
+  "required": ["version", "app_name", "bundle_id", "framework", "platforms", "screens"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "app_name": { "type": "string" },
+    "bundle_id": { "type": "string" },
+    "framework": {
+      "type": "string",
+      "enum": ["expo_react_native", "flutter", "capacitor", "swiftui", "kotlin_compose"]
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "enum": ["ios", "android"] }
+    },
+    "screens": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "route", "title"],
+        "properties": {
+          "id": { "type": "string" },
+          "route": { "type": "string" },
+          "title": { "type": "string" },
+          "components": { "type": "array", "items": { "type": "string" } },
+          "rtl_ready": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "asset_kit": {
+      "type": "object",
+      "properties": {
+        "app_icon_path": { "type": "string" },
+        "splash_path": { "type": "string" },
+        "adaptive_icon_fg": { "type": "string" },
+        "adaptive_icon_bg": { "type": "string" },
+        "rgba_assets_audited": { "type": "boolean" }
+      }
+    },
+    "locale_config": {
+      "type": "object",
+      "properties": {
+        "default_locale": { "type": "string" },
+        "supported_locales": { "type": "array", "items": { "type": "string" } },
+        "arabic_locale_pinned": { "type": "string", "const": "ar-KW-u-nu-latn" },
+        "latin_digits_enforced": { "type": "boolean", "const": true }
+      }
+    },
+    "qa_report": {
+      "type": "object",
+      "properties": {
+        "typecheck_pass": { "type": "boolean" },
+        "unit_tests_pass": { "type": "boolean" },
+        "layout_rtl_pass": { "type": "boolean" },
+        "cold_start_ms": { "type": "number", "minimum": 0 }
+      }
+    },
+    "export_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["platform", "format", "path"],
+        "properties": {
+          "platform": { "type": "string", "enum": ["ios", "android", "web"] },
+          "format": { "type": "string", "enum": ["ipa", "apk", "aab", "web_bundle"] },
+          "path": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

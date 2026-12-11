@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Monebod WebGL2 Deferred Relight Preview</title>
+    <style>
+      :root {
+        --bg: #0d0c0b;
+        --panel: rgba(20, 18, 16, 0.86);
+        --ink: #f5efe6;
+        --accent: #f4b860;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      .stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: crosshair;
+      }
+      .hud {
+        position: fixed;
+        inset-block-start: 16px;
+        inset-inline-start: 16px;
+        background: var(--panel);
+        border: 1px solid rgba(244, 184, 96, 0.25);
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-size: 12px;
+        line-height: 1.5;
+        backdrop-filter: blur(8px);
+      }
+      .hud strong { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <canvas id="relight-canvas" width="960" height="540" aria-label="Interactive WebGL2 Cook-Torrance relighting preview"></canvas>
+      <aside class="hud" id="relight-hud">
+        <div><strong>WEBGL2 DEFERRED PBR</strong> · Cook-Torrance + 32-step IGN <code>computeShadow()</code></div>
+        <div id="hud-status">Initializing WebGL2…</div>
+        <div id="hud-coords">Light: (0.76, 0.72, 0.78)</div>
+      </aside>
+    </main>
+
+    <script type="module">
+      const VERTEX_SHADER = `#version 300 es
+precision highp float;
+out vec2 vUv;
+const vec2 TRI_POS[3] = vec2[3](
+  vec2(-1.0, -1.0),
+  vec2( 3.0, -1.0),
+  vec2(-1.0,  3.0)
+);
+void main() {
+  vec2 pos = TRI_POS[gl_VertexID];
+  vUv = pos * 0.5 + 0.5;
+  gl_Position = vec4(pos, 0.0, 1.0);
+}`;
+
+      const FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+
+uniform sampler2D uAlbedoMap;
+uniform sampler2D uNormalMap;
+uniform sampler2D uDepthMap;
+uniform sampler2D uRoughnessMap;
+uniform vec3 uLightPos;
+uniform vec3 uLightTarget;
+uniform vec3 uLightColor;
+uniform float uLightIntensity;
+uniform float uSpotAngle;
+uniform float uSpotPenumbra;
+uniform float uDepthScale;
+uniform float uAmbientLevel;
+uniform vec2 uResolution;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+const float PI = 3.14159265359;
+const int SHADOW_STEPS = 32;
+
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+vec3 reconstructPos(vec2 uv, float d) {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  return vec3((uv.x - 0.5) * aspect, uv.y - 0.5, d * uDepthScale);
+}
+
+float computeShadow(vec3 fragPos, vec3 lightPos3D) {
+  vec3 rayVec = lightPos3D - fragPos;
+  float rayLen = length(rayVec);
+  vec3 rayDir = rayVec / max(rayLen, 1e-4);
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  float jitter = ign(gl_FragCoord.xy);
+  float stepSize = min(rayLen, 0.95) / float(SHADOW_STEPS);
+  float shadow = 1.0;
+
+  for (int i = 1; i <= SHADOW_STEPS; i++) {
+    float t = (float(i) - jitter * 0.85) * stepSize;
+    vec3 sp = fragPos + rayDir * t;
+    vec2 suv = vec2(sp.x / aspect + 0.5, sp.y + 0.5);
+    if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) break;
+
+    float sceneZ = texture(uDepthMap, suv).r * uDepthScale;
+    float delta = sceneZ - sp.z;
+    if (delta > 0.004 && delta < 0.06) {
+      float penumbra = clamp((delta - 0.004) / (0.012 + t * 0.045), 0.0, 1.0);
+      shadow = min(shadow, 1.0 - penumbra * 0.96);
+      if (shadow < 0.04) return 0.04;
+    }
+  }
+  return shadow;
+}
+
+float D_GGX(vec3 N, vec3 H, float r) {
+  float a2 = r * r * r * r;
+  float nh = max(dot(N, H), 0.0);
+  float d = nh * nh * (a2 - 1.0) + 1.0;
+  return a2 / max(PI * d * d, 1e-5);
+}
+
+float G_Smith(vec3 N, vec3 V, vec3 L, float r) {
+  float k = ((r + 1.0) * (r + 1.0)) / 8.0;
+  float nv = max(dot(N, V), 0.0);
+  float nl = max(dot(N, L), 0.0);
+  return (nv / max(nv * (1.0 - k) + k, 1e-5)) * (nl / max(nl * (1.0 - k) + k, 1e-5));
+}
+
+vec3 F_Schlick(float cosT, vec3 F0) {
+  return F0 + (1.0 - F0) * pow(clamp(1.0 - cosT, 0.0, 1.0), 5.0);
+}
+
+vec3 acesFilm(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec3 albedo = pow(texture(uAlbedoMap, vUv).rgb, vec3(2.2));
+  vec3 N = normalize(texture(uNormalMap, vUv).rgb * 2.0 - 1.0);
+  float depthVal = texture(uDepthMap, vUv).r;
+  float roughness = clamp(texture(uRoughnessMap, vUv).r, 0.08, 0.98);
+
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec3 fragPos = reconstructPos(vUv, depthVal);
+  vec3 lightPos3D = vec3((uLightPos.x - 0.5) * aspect, uLightPos.y - 0.5, uLightPos.z);
+  vec3 targetPos3D = vec3((uLightTarget.x - 0.5) * aspect, uLightTarget.y - 0.5, 0.15);
+
+  vec3 V = normalize(vec3(0.0, 0.0, 2.5) - fragPos);
+  vec3 Lvec = lightPos3D - fragPos;
+  float dist = length(Lvec);
+  vec3 L = Lvec / max(dist, 1e-4);
+  vec3 H = normalize(V + L);
+
+  float spotMask = smoothstep(uSpotPenumbra, uSpotAngle, dot(-L, normalize(targetPos3D - lightPos3D)));
+  float attenuation = 1.0 / (1.0 + 1.35 * dist * dist);
+
+  vec3 F = F_Schlick(max(dot(H, V), 0.0), vec3(0.04));
+  vec3 spec = (D_GGX(N, H, roughness) * G_Smith(N, V, L, roughness) * F) /
+              (4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001);
+  float NdotL = max(dot(N, L), 0.0);
+  float shadow = (spotMask > 0.001 && NdotL > 0.001) ? computeShadow(fragPos, lightPos3D) : 0.0;
+
+  vec3 radiance = uLightColor * uLightIntensity * attenuation * spotMask;
+  vec3 direct = ((vec3(1.0) - F) * albedo / PI + spec) * radiance * NdotL * shadow;
+  vec3 ambient = albedo * vec3(0.11, 0.10, 0.09) * uAmbientLevel;
+  vec3 haze = uLightColor * pow(spotMask, 3.0) * 0.045 * uLightIntensity * attenuation;
+
+  fragColor = vec4(pow(acesFilm(ambient + direct + haze), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+      const ARABIC_INDIC = /[\u0660-\u0669\u06F0-\u06F9]/g;
+      function formatLatin(n, digits = 2) {
+        const tag = document.documentElement.lang === "ar" ? "ar-KW-u-nu-latn" : "en-US";
+        const raw = new Intl.NumberFormat(tag, {
+          numberingSystem: "latn",
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+        }).format(n);
+        return raw.replace(ARABIC_INDIC, (ch) => {
+          const code = ch.charCodeAt(0);
+          return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+        });
+      }
+
+      function buildProceduralGBuffers(w = 256, h = 144) {
+        const n = w * h * 4;
+        const albedo = new Uint8Array(n);
+        const normal = new Uint8Array(n);
+        const depth = new Uint8Array(n);
+        const roughness = new Uint8Array(n);
+        const clampByte = (v) => Math.max(0, Math.min(255, Math.round(v)));
+
+        for (let y = 0; y < h; y++) {
+          const ny = y / (h - 1);
+          for (let x = 0; x < w; x++) {
+            const nx = x / (w - 1);
+            const i = (y * w + x) * 4;
+            const bx = (nx - 0.66) / 0.11;
+            const by = (ny - 0.38) / 0.18;
+            const inBody = bx * bx + by * by < 1.0;
+            const inNeck = Math.abs(nx - 0.66) < 0.022 && ny >= 0.38 && ny <= 0.82;
+            const row = Math.floor(ny * 12);
+            const mortar = ((nx * 8 + (row % 2) * 0.5) % 1) < 0.06 || ((ny * 12) % 1) < 0.1;
+
+            if (inBody || inNeck) {
+              const rad = Math.sqrt(bx * bx + by * by);
+              albedo[i] = clampByte(220 * (1 - rad * 0.55));
+              albedo[i + 1] = clampByte(115 * (1 - rad * 0.65));
+              albedo[i + 2] = 32;
+              albedo[i + 3] = 255;
+              normal[i] = clampByte((inBody ? Math.max(0, Math.min(1, 0.5 + bx * 0.42)) : 0.5) * 255);
+              normal[i + 1] = clampByte((inBody ? Math.max(0, Math.min(1, 0.5 + by * 0.42)) : 0.52) * 255);
+              normal[i + 2] = 232;
+              normal[i + 3] = 255;
+              const d = clampByte((inBody ? 0.84 - rad * 0.08 : 0.78) * 255);
+              depth[i] = depth[i + 1] = depth[i + 2] = d;
+              depth[i + 3] = 255;
+              roughness[i] = roughness[i + 1] = roughness[i + 2] = clampByte(0.16 * 255);
+              roughness[i + 3] = 255;
+            } else {
+              const s = mortar ? 78 : 138 + Math.sin(nx * 31 + ny * 17) * 18;
+              albedo[i] = clampByte(s * 1.05);
+              albedo[i + 1] = clampByte(s * 0.68);
+              albedo[i + 2] = clampByte(s * 0.52);
+              albedo[i + 3] = 255;
+              normal[i] = clampByte((mortar ? 0.42 : 0.5 + Math.cos(nx * 24) * 0.08) * 255);
+              normal[i + 1] = clampByte((mortar ? 0.42 : 0.5 + Math.sin(ny * 24) * 0.08) * 255);
+              normal[i + 2] = 244;
+              normal[i + 3] = 255;
+              const d = clampByte((mortar ? 0.14 : 0.18 + ny * 0.05) * 255);
+              depth[i] = depth[i + 1] = depth[i + 2] = d;
+              depth[i + 3] = 255;
+              roughness[i] = roughness[i + 1] = roughness[i + 2] = clampByte((mortar ? 0.94 : 0.84) * 255);
+              roughness[i + 3] = 255;
+            }
+          }
+        }
+        return { w, h, albedo, normal, depth, roughness };
+      }
+
+      const canvas = document.getElementById("relight-canvas");
+      const hudStatus = document.getElementById("hud-status");
+      const hudCoords = document.getElementById("hud-coords");
+      const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+
+      const debugState = {
+        webgl2Supported: Boolean(gl),
+        compiled: false,
+        linked: false,
+        vertexLog: "",
+        fragmentLog: "",
+        programLog: "",
+        setLightPosition: () => {},
+        renderNow: () => {},
+        readPixelRgba: () => [0, 0, 0, 0],
+        getFrameDigest: () => ({ meanLuma: 0, nonZeroCount: 0 }),
+      };
+      window.__RELIGHT_DEBUG__ = debugState;
+
+      if (!gl) {
+        hudStatus.textContent = "WebGL2 unsupported in this browser";
+      } else {
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          return {
+            sh,
+            ok: Boolean(gl.getShaderParameter(sh, gl.COMPILE_STATUS)),
+            log: gl.getShaderInfoLog(sh) || "",
+          };
+        };
+
+        const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
+        const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+        debugState.vertexLog = vs.log;
+        debugState.fragmentLog = fs.log;
+        debugState.compiled = vs.ok && fs.ok;
+
+        const program = gl.createProgram();
+        gl.attachShader(program, vs.sh);
+        gl.attachShader(program, fs.sh);
+        gl.linkProgram(program);
+        debugState.linked = Boolean(gl.getProgramParameter(program, gl.LINK_STATUS));
+        debugState.programLog = gl.getProgramInfoLog(program) || "";
+
+        if (debugState.compiled && debugState.linked) {
+          hudStatus.textContent = "WebGL2 Shader Compiled & Linked OK";
+          const vao = gl.createVertexArray();
+          const gb = buildProceduralGBuffers();
+          const makeTex = (data) => {
+            const t = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gb.w, gb.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+            return t;
+          };
+
+          const textures = {
+            uAlbedoMap: makeTex(gb.albedo),
+            uNormalMap: makeTex(gb.normal),
+            uDepthMap: makeTex(gb.depth),
+            uRoughnessMap: makeTex(gb.roughness),
+          };
+
+          const lightPos = [0.76, 0.72, 0.78];
+          const targetLight = [...lightPos];
+
+          const renderNow = () => {
+            gl.viewport(0, 0, canvas.width, canvas.height);
+            gl.useProgram(program);
+            gl.bindVertexArray(vao);
+            Object.entries(textures).forEach(([name, tex], idx) => {
+              gl.activeTexture(gl.TEXTURE0 + idx);
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.uniform1i(gl.getUniformLocation(program, name), idx);
+            });
+            gl.uniform3fv(gl.getUniformLocation(program, "uLightPos"), lightPos);
+            gl.uniform3fv(gl.getUniformLocation(program, "uLightTarget"), [0.66, 0.38, 0.15]);
+            gl.uniform3fv(gl.getUniformLocation(program, "uLightColor"), [1.0, 0.894, 0.722]);
+            gl.uniform1f(gl.getUniformLocation(program, "uLightIntensity"), 4.8);
+            gl.uniform1f(gl.getUniformLocation(program, "uSpotAngle"), Math.cos((14 * Math.PI) / 180));
+            gl.uniform1f(gl.getUniformLocation(program, "uSpotPenumbra"), Math.cos((31 * Math.PI) / 180));
+            gl.uniform1f(gl.getUniformLocation(program, "uDepthScale"), 0.48);
+            gl.uniform1f(gl.getUniformLocation(program, "uAmbientLevel"), 0.85);
+            gl.uniform2f(gl.getUniformLocation(program, "uResolution"), canvas.width, canvas.height);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            hudCoords.textContent = `Light: (${formatLatin(lightPos[0])}, ${formatLatin(lightPos[1])}, ${formatLatin(lightPos[2])})`;
+          };
+
+          debugState.setLightPosition = (x, y, z = lightPos[2]) => {
+            lightPos[0] = targetLight[0] = Math.max(0.05, Math.min(0.95, x));
+            lightPos[1] = targetLight[1] = Math.max(0.15, Math.min(0.95, y));
+            lightPos[2] = targetLight[2] = Math.max(0.35, Math.min(1.65, z));
+            renderNow();
+          };
+          debugState.renderNow = renderNow;
+          debugState.readPixelRgba = (x, y) => {
+            const px = new Uint8Array(4);
+            gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            return [px[0], px[1], px[2], px[3]];
+          };
+          debugState.getFrameDigest = () => {
+            const buf = new Uint8Array(canvas.width * canvas.height * 4);
+            gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+            let sum = 0;
+            let nonZero = 0;
+            for (let i = 0; i < buf.length; i += 4) {
+              const lum = 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2];
+              sum += lum;
+              if (lum > 1.0) nonZero += 1;
+            }
+            return { meanLuma: sum / (canvas.width * canvas.height), nonZeroCount: nonZero };
+          };
+
+          canvas.addEventListener("pointermove", (e) => {
+            const r = canvas.getBoundingClientRect();
+            targetLight[0] = Math.max(0.05, Math.min(0.95, (e.clientX - r.left) / r.width));
+            targetLight[1] = Math.max(0.15, Math.min(0.95, 1.0 - (e.clientY - r.top) / r.height));
+          }, { passive: true });
+          canvas.addEventListener("wheel", (e) => {
+            targetLight[2] = Math.max(0.35, Math.min(1.65, targetLight[2] + e.deltaY * 0.0008));
+          }, { passive: true });
+
+          renderNow();
+          const loop = () => {
+            for (let i = 0; i < 3; i++) lightPos[i] += (targetLight[i] - lightPos[i]) * 0.12;
+            renderNow();
+            requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        } else {
+          hudStatus.textContent = `Shader Error: ${vs.log} ${fs.log} ${debugState.programLog}`;
+        }
+      }
+    </script>
+  </body>
+</html>

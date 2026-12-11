@@ -1,5 +1,5 @@
 {
-  "name": "openmontage-remotion-composer",
+  "name": "monebod-remotion-composer",
   "version": "1.0.0",
   "description": "Remotion composition renderer for OpenMontage animated explainer videos",
   "scripts": {

@@ -241,7 +241,7 @@ lettering check and the does-it-show-the-line check all pass happily on a face w
 one pupil.
 
 Reference implementation: `scripts/style_refs/generate_scene.py` → `face_is_whole()`
-in the OpenMontage repo, which asks a local vision model the three questions above
+in the Monebod repo, which asks a local vision model the three questions above
 and rejects the render when the answers are wrong. Any other generator — a provider
 tool, an MCP connector, a hand-written script — carries the same gate before its
 output is accepted. To audit frames that already exist, run the same function over

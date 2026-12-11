@@ -308,7 +308,7 @@ class TestValidation:
         monkeypatch.delenv("VIDEO_GEN_LOCAL_ENABLED", raising=False)
         result = WanVideo().execute({"prompt": "a cat"})
         assert not result.success
-        assert "VIDEO_GEN_LOCAL_ENABLED" in result.error
+        assert "Runway MCP" in result.error
 
 
 def test_ti2v_is_the_only_32_aligned_line():

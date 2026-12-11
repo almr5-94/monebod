@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sprite Hop — Nano Banana 3 Interactive Sprite Tester</title>
+  <style>
+    :root {
+      --bg: #f6f5f0;
+      --surface: #ffffff;
+      --ink: #17191d;
+      --muted: #5d6470;
+      --border: #dfe2e8;
+      --accent: #0f766e;
+      --accent-soft: #e6f4f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+    .brand span {
+      margin-left: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .top-actions { display: flex; gap: 10px; align-items: center; }
+    button, select, input[type="text"] {
+      font: inherit;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 12px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button:hover { border-color: #aeb6c4; }
+    button[data-active="true"], button[data-selected="true"] {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    button.primary-cta {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+      padding: 10px 14px;
+      font-weight: 600;
+    }
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+    .control-rail, .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .control-rail { display: flex; flex-direction: column; gap: 14px; }
+    .preview-box {
+      height: 120px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fafafa;
+      overflow: hidden;
+    }
+    .preview-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .view-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .export-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    .export-panel span { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stage-column { display: flex; flex-direction: column; gap: 14px; }
+    .stage-card { display: flex; flex-direction: column; gap: 12px; }
+    .backdrop-switcher { display: flex; gap: 8px; justify-content: flex-end; }
+    .sprite-stage-canvas {
+      width: 100%;
+      max-width: 720px;
+      height: auto;
+      aspect-ratio: 720 / 380;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      align-self: center;
+      display: block;
+    }
+    .stage-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .playback-group, .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .frame-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .frame-strip button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      background: var(--surface);
+    }
+    .frame-strip button[data-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+    .frame-strip img {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      background: repeating-conic-gradient(#e2e5ea 0% 25%, #ffffff 0% 50%) 50% / 12px 12px;
+      border-radius: 6px;
+    }
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .drawer-backdrop[data-open="true"] { display: flex; }
+    .drawer-panel {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    }
+    .drawer-panel button {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      text-align: left;
+    }
+    .drawer-panel button span { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">Sprite Hop <span>Nano Banana 3</span></div>
+      <div class="top-actions">
+        <button id="open-examples-btn">Examples</button>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <aside class="control-rail">
+        <div class="preview-box" id="ref-preview-box">
+          <span>Character Sprite</span>
+        </div>
+        <label style="display:inline-flex; justify-content:center; cursor:pointer; border:1px solid var(--border); border-radius:9px; padding:8px; font-size:13px;">
+          Upload 1024x256 Sheet PNG
+          <input id="sheet-upload" type="file" accept="image/png,image/*" hidden />
+        </label>
+        <div class="view-toggle" id="view-toggle">
+          <button data-view="platformer" data-active="true">platformer</button>
+          <button data-view="isometric">isometric</button>
+          <button data-view="top-down">top-down</button>
+        </div>
+        <input id="action-input" type="text" value="Jump" aria-label="Action" />
+        <button id="regen-demo-btn" class="primary-cta">Regenerate Demo Sheet</button>
+        <div class="export-panel">
+          <span>1024 x 256 RGBA</span>
+          <button id="download-png-btn">Download PNG</button>
+          <button id="download-json-btn">Download JSON</button>
+        </div>
+      </aside>
+
+      <section class="stage-column">
+        <div class="stage-card">
+          <div class="backdrop-switcher" id="backdrop-switcher">
+            <button data-backdrop="studio" data-active="true">studio</button>
+            <button data-backdrop="checker">checker</button>
+            <button data-backdrop="dark">dark</button>
+          </div>
+          <canvas id="sprite-stage-canvas" width="720" height="380" class="sprite-stage-canvas"></canvas>
+          <div class="stage-controls">
+            <div class="playback-group">
+              <button id="walk-btn">Walk</button>
+              <button id="jump-btn">Jump</button>
+            </div>
+            <div class="slider-group">
+              <label>
+                FPS: <span id="fps-val">8</span>
+                <input id="fps-slider" type="range" min="2" max="24" value="8" />
+              </label>
+              <label>
+                <input id="crisp-toggle" type="checkbox" />
+                Nearest-neighbor
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="frame-strip" id="frame-strip"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawer-backdrop" data-open="false">
+    <div class="drawer-panel" id="drawer-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">Examples</h3>
+        <button id="close-examples-btn">Close</button>
+      </div>
+      <div id="examples-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const WALK_SEQ = [1, 0, 2, 0];
+    const CELL = 256;
+    const FOOT_Y = 242;
+    const JUMP_DUR = 0.52;
+
+    const EXAMPLES = [
+      { id: "teacup-crab", title: "Teacup Hermit Crab", view: "platformer", action: "Jump", primary: "#3b82f6", accent: "#ef4444" },
+      { id: "brass-beetle", title: "Brass Rhinoceros Beetle", view: "isometric", action: "Dash", primary: "#d97706", accent: "#10b981" },
+      { id: "origami-heron", title: "Folded Paper Heron", view: "top-down", action: "Flap", primary: "#e2e8f0", accent: "#f97316" },
+    ];
+
+    const state = {
+      backdrop: "studio",
+      playback: "idle",
+      fps: 8,
+      pixelCrisp: false,
+      selectedFrameIndex: null,
+      view: "platformer",
+      action: "Jump",
+      exampleId: "teacup-crab",
+      sheetImg: null,
+      sheetDataUrl: "",
+      atlas: null,
+    };
+
+    function buildProceduralSheet(example) {
+      const sheet = document.createElement("canvas");
+      sheet.width = CELL * 4;
+      sheet.height = CELL;
+      const ctx = sheet.getContext("2d");
+
+      const frameMeta = [
+        { id: "idle", label: "Idle", stride: 0, lift: 0 },
+        { id: "walk_1", label: "Walk 1", stride: 1, lift: 0 },
+        { id: "walk_2", label: "Walk 2", stride: -1, lift: 0 },
+        { id: "action", label: state.action || example.action, stride: 0, lift: 14 },
+      ];
+
+      const frameDataUrls = [];
+      const atlasFrames = {};
+
+      frameMeta.forEach((fm, idx) => {
+        const cellCanvas = document.createElement("canvas");
+        cellCanvas.width = CELL;
+        cellCanvas.height = CELL;
+        const c = cellCanvas.getContext("2d");
+
+        const baseY = FOOT_Y - fm.lift;
+        const cx = 128;
+
+        // Legs
+        c.strokeStyle = example.accent;
+        c.lineWidth = 8;
+        c.lineCap = "round";
+        for (const side of [-1, 1]) {
+          const swing = fm.stride * side * 14;
+          c.beginPath();
+          c.moveTo(cx + side * 26, baseY - 36);
+          c.lineTo(cx + side * 34 + swing, baseY - (fm.lift ? 14 : 4));
+          c.stroke();
+        }
+
+        // Porcelain / Carapace / Body
+        c.fillStyle = example.primary;
+        c.beginPath();
+        c.ellipse(cx, baseY - 64, 54, 40, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Highlight band
+        c.fillStyle = "rgba(255,255,255,0.28)";
+        c.beginPath();
+        c.ellipse(cx - 12, baseY - 78, 30, 12, -0.25, 0, Math.PI * 2);
+        c.fill();
+
+        // Character head & eyes
+        c.fillStyle = example.accent;
+        c.beginPath();
+        c.arc(cx + 28, baseY - 58, 22, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.arc(cx + 36, baseY - 64, 6, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#111827";
+        c.beginPath();
+        c.arc(cx + 38, baseY - 64, 3, 0, Math.PI * 2);
+        c.fill();
+
+        ctx.drawImage(cellCanvas, idx * CELL, 0);
+        frameDataUrls.push({ id: fm.id, label: fm.label, dataUrl: cellCanvas.toDataURL("image/png") });
+
+        atlasFrames[`${fm.id}.png`] = {
+          frame: { x: idx * CELL, y: 0, w: CELL, h: CELL },
+          rotated: false,
+          trimmed: false,
+          spriteSourceSize: { x: 40, y: baseY - 110, w: 176, h: 110 },
+          sourceSize: { w: CELL, h: CELL },
+          pivot: { x: 0.5, y: Number((FOOT_Y / CELL).toFixed(4)) },
+        };
+      });
+
+      const atlas = {
+        frames: atlasFrames,
+        animations: {
+          idle: ["idle.png"],
+          walk: ["walk_1.png", "idle.png", "walk_2.png", "idle.png"],
+          action: ["action.png"],
+        },
+        meta: {
+          app: "Sprite Hop (Nano Banana 3)",
+          version: "1.0.0",
+          image: "sprite_sheet.png",
+          format: "RGBA8888",
+          size: { w: CELL * 4, h: CELL },
+          scale: "1",
+          view: state.view,
+          actionName: state.action || "Jump",
+        },
+      };
+
+      const sheetDataUrl = sheet.toDataURL("image/png");
+      return { sheetDataUrl, frameDataUrls, atlas };
+    }
+
+    function applyGeneratedSheet(generated) {
+      state.sheetDataUrl = generated.sheetDataUrl;
+      state.atlas = generated.atlas;
+      const img = new Image();
+      img.onload = () => { state.sheetImg = img; };
+      img.src = generated.sheetDataUrl;
+
+      const previewBox = document.getElementById("ref-preview-box");
+      previewBox.innerHTML = `<img src="${generated.frameDataUrls[0].dataUrl}" alt="Character preview" />`;
+
+      const strip = document.getElementById("frame-strip");
+      strip.innerHTML = "";
+      generated.frameDataUrls.forEach((f, idx) => {
+        const btn = document.createElement("button");
+        btn.dataset.selected = String(state.selectedFrameIndex === idx);
+        btn.innerHTML = `<img src="${f.dataUrl}" alt="${f.label}" /><small>${f.label}</small>`;
+        btn.addEventListener("click", () => {
+          state.selectedFrameIndex = state.selectedFrameIndex === idx ? null : idx;
+          renderFrameStripSelection();
+        });
+        strip.appendChild(btn);
+      });
+    }
+
+    function renderFrameStripSelection() {
+      document.querySelectorAll("#frame-strip button").forEach((btn, idx) => {
+        btn.dataset.selected = String(state.selectedFrameIndex === idx);
+      });
+    }
+
+    function drawBackdrop(ctx, w, h) {
+      if (state.backdrop === "studio") {
+        ctx.fillStyle = "#f4f2ec";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "rgba(0,0,0,0.06)";
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h * 0.78, 72, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (state.backdrop === "dark") {
+        ctx.fillStyle = "#14161a";
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        const tile = 16;
+        for (let y = 0; y < h; y += tile) {
+          for (let x = 0; x < w; x += tile) {
+            ctx.fillStyle = ((x / tile + y / tile) & 1) === 0 ? "#e2e5ea" : "#ffffff";
+            ctx.fillRect(x, y, tile, tile);
+          }
+        }
+      }
+    }
+
+    (function main() {
+      const canvas = document.getElementById("sprite-stage-canvas");
+      const ctx = canvas.getContext("2d");
+      const walkBtn = document.getElementById("walk-btn");
+      const jumpBtn = document.getElementById("jump-btn");
+      const fpsSlider = document.getElementById("fps-slider");
+      const fpsVal = document.getElementById("fps-val");
+      const crispToggle = document.getElementById("crisp-toggle");
+      const actionInput = document.getElementById("action-input");
+      const drawer = document.getElementById("drawer-backdrop");
+      const examplesList = document.getElementById("examples-list");
+
+      EXAMPLES.forEach((ex) => {
+        const btn = document.createElement("button");
+        btn.innerHTML = `<strong>${ex.title}</strong><span>${ex.view} · ${ex.action}</span>`;
+        btn.addEventListener("click", () => {
+          state.exampleId = ex.id;
+          state.view = ex.view;
+          state.action = ex.action;
+          actionInput.value = ex.action;
+          jumpBtn.textContent = ex.action;
+          document.querySelectorAll("#view-toggle button").forEach((b) => {
+            b.dataset.active = String(b.dataset.view === ex.view);
+          });
+          applyGeneratedSheet(buildProceduralSheet(ex));
+          drawer.dataset.open = "false";
+        });
+        examplesList.appendChild(btn);
+      });
+
+      document.getElementById("open-examples-btn").addEventListener("click", () => { drawer.dataset.open = "true"; });
+      document.getElementById("close-examples-btn").addEventListener("click", () => { drawer.dataset.open = "false"; });
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.dataset.open = "false"; });
+
+      document.getElementById("backdrop-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-backdrop]");
+        if (!btn) return;
+        state.backdrop = btn.dataset.backdrop;
+        document.querySelectorAll("#backdrop-switcher button").forEach((b) => {
+          b.dataset.active = String(b === btn);
+        });
+      });
+
+      document.getElementById("view-toggle").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-view]");
+        if (!btn) return;
+        state.view = btn.dataset.view;
+        document.querySelectorAll("#view-toggle button").forEach((b) => {
+          b.dataset.active = String(b === btn);
+        });
+        const ex = EXAMPLES.find((item) => item.id === state.exampleId) || EXAMPLES[0];
+        applyGeneratedSheet(buildProceduralSheet(ex));
+      });
+
+      actionInput.addEventListener("input", (e) => {
+        state.action = e.target.value || "Jump";
+        jumpBtn.textContent = state.action;
+      });
+
+      walkBtn.addEventListener("click", () => {
+        state.selectedFrameIndex = null;
+        renderFrameStripSelection();
+        state.playback = state.playback === "walk" ? "idle" : "walk";
+        walkBtn.textContent = state.playback === "walk" ? "Stop Walk" : "Walk";
+        walkBtn.dataset.active = String(state.playback === "walk");
+      });
+
+      jumpBtn.addEventListener("click", () => {
+        state.selectedFrameIndex = null;
+        renderFrameStripSelection();
+        state.playback = "jump";
+        walkBtn.textContent = "Walk";
+        walkBtn.dataset.active = "false";
+      });
+
+      fpsSlider.addEventListener("input", (e) => {
+        state.fps = Number(e.target.value);
+        fpsVal.textContent = String(state.fps);
+      });
+
+      crispToggle.addEventListener("change", (e) => {
+        state.pixelCrisp = Boolean(e.target.checked);
+      });
+
+      document.getElementById("regen-demo-btn").addEventListener("click", () => {
+        const ex = EXAMPLES.find((item) => item.id === state.exampleId) || EXAMPLES[0];
+        applyGeneratedSheet(buildProceduralSheet(ex));
+      });
+
+      document.getElementById("sheet-upload").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result);
+          const img = new Image();
+          img.onload = () => {
+            state.sheetImg = img;
+            state.sheetDataUrl = dataUrl;
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(f);
+      });
+
+      document.getElementById("download-png-btn").addEventListener("click", () => {
+        if (!state.sheetDataUrl) return;
+        const a = document.createElement("a");
+        a.href = state.sheetDataUrl;
+        a.download = `sprite_hop_${state.view}_${(state.action || "jump").toLowerCase()}.png`;
+        a.click();
+      });
+
+      document.getElementById("download-json-btn").addEventListener("click", () => {
+        if (!state.atlas) return;
+        const url = URL.createObjectURL(new Blob([JSON.stringify(state.atlas, null, 2)], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `sprite_hop_${state.view}_${(state.action || "jump").toLowerCase()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      applyGeneratedSheet(buildProceduralSheet(EXAMPLES[0]));
+
+      let last = performance.now(), accum = 0, step = 0, jumpT = 0;
+      function tick(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        drawBackdrop(ctx, w, h);
+
+        const img = state.sheetImg;
+        if (img && img.complete) {
+          let frameIdx = 0;
+          let jumpOffsetY = 0;
+
+          if (state.selectedFrameIndex !== null) {
+            frameIdx = state.selectedFrameIndex;
+          } else if (state.playback === "walk") {
+            accum += dt;
+            if (accum >= 1 / state.fps) {
+              accum -= 1 / state.fps;
+              step = (step + 1) % WALK_SEQ.length;
+            }
+            frameIdx = WALK_SEQ[step];
+          } else if (state.playback === "jump") {
+            jumpT += dt;
+            const u = Math.min(1, jumpT / JUMP_DUR);
+            jumpOffsetY = -Math.round(4 * u * (1 - u) * 76);
+            frameIdx = 3;
+            if (jumpT >= JUMP_DUR) {
+              jumpT = 0;
+              state.playback = "idle";
+            }
+          }
+
+          ctx.imageSmoothingEnabled = !state.pixelCrisp;
+          const dx = Math.round((w - CELL) / 2);
+          const dy = Math.round(h * 0.78 - CELL + 14 + jumpOffsetY);
+          ctx.drawImage(img, frameIdx * CELL, 0, CELL, CELL, dx, dy, CELL, CELL);
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

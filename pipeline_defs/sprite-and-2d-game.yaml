@@ -1,0 +1,159 @@
+name: sprite-and-2d-game
+version: "1.0"
+description: >
+  Nano Banana 3 RGBA sprite-sheet generation, live in-image specular surface text editing,
+  and single-image-to-playable-2D-RPG (Phaser 3) production pipeline. Supports Sprite Hop
+  multi-frame transparent sheets with TexturePacker JSON atlases and dense 2D scene perception
+  with foot-anchor colliders and y-sort layering.
+category: games
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/sprite-and-2d-game/executive-producer
+  - pipelines/sprite-and-2d-game/brief-director
+  - pipelines/sprite-and-2d-game/concept-director
+  - pipelines/sprite-and-2d-game/asset-director
+  - pipelines/sprite-and-2d-game/render-director
+  - pipelines/sprite-and-2d-game/review-director
+  - pipelines/sprite-and-2d-game/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/sprite-and-2d-game/executive-producer
+  budget_default_usd: 2.00
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 30
+
+compatible_playbooks:
+  recommended:
+    - flat-motion-graphics
+  also_works:
+    - clean-professional
+    - anime-ghibli
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/sprite-and-2d-game/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Mode locked (sprite_sheet, rpg_2d, or hybrid) with target engine and perspective
+      - Target sprite dimensions or RPG canvas resolution specified with Latin digits
+      - Locale rules pinned (ar-KW-u-nu-latn for Arabic/RTL UI, Latin digits 0-9 only)
+    success_criteria:
+      - Schema-valid brief with explicit mode and target view perspective
+
+  - name: concept
+    skill: pipelines/sprite-and-2d-game/concept-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - studio_proposal
+      - decision_log
+    tools_available:
+      - nanobanana_core
+      - gpu_preflight
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - At least two genuinely different visual/gameplay directions proposed
+      - Sprite action list or RPG entity taxonomy documented
+      - Cost estimate itemized per generation and retry
+    success_criteria:
+      - Schema-valid studio_proposal with approval.status approved or approved_with_changes
+
+  - name: assets
+    skill: pipelines/sprite-and-2d-game/asset-director
+    required_artifacts_in:
+      - brief
+      - studio_proposal
+    produces:
+      - asset_manifest
+      - game_manifest
+    tools_available:
+      - nanobanana_core
+      - sprite_sheet_builder
+      - rgba_asset_auditor
+      - live_surface_text
+      - image_to_2d_rpg
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Native 4-channel RGBA transparency verified with clean matte edges via rgba_asset_auditor
+      - Binary masks (0/255) used for any live_surface_text edits
+      - Rejected sprite or scene takes archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest and game_manifest with verified RGBA sheets or entity colliders
+
+  - name: build
+    skill: pipelines/sprite-and-2d-game/render-director
+    required_artifacts_in:
+      - game_manifest
+      - asset_manifest
+    produces:
+      - web_app_spec
+    tools_available:
+      - image_to_2d_rpg
+      - sprite_sheet_builder
+      - web_scaffold
+      - audio_mixer
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - TexturePacker JSON atlas or Phaser 3 y-sort + collider2d wiring complete
+      - Interactive canvas/game runs cleanly with keyboard/pointer controls
+      - Deploy target avoids Vercel (static bundle or Cloudflare Pages / local bundle)
+    success_criteria:
+      - Schema-valid web_app_spec and runnable game bundle
+
+  - name: qa
+    skill: pipelines/sprite-and-2d-game/review-director
+    required_artifacts_in:
+      - game_manifest
+      - web_app_spec
+    produces:
+      - quality_gate
+    tools_available:
+      - rgba_asset_auditor
+      - visual_qa_gate
+      - web_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Frame-by-frame animation tested on Studio/Checker/Dark backgrounds without alpha haloing
+      - Collision bounds and interactive triggers verified in playtest
+      - All numerals rendered as Latin digits 0-9
+    success_criteria:
+      - Schema-valid quality_gate with pass true
+
+  - name: publish
+    skill: pipelines/sprite-and-2d-game/publish-director
+    required_artifacts_in:
+      - quality_gate
+      - game_manifest
+    produces:
+      - publish_log
+    tools_available:
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Exported PNG sprite sheets, TexturePacker JSON atlas, and playable web bundle packaged
+      - Archived rejected takes preserved under components/
+    success_criteria:
+      - Schema-valid publish_log

@@ -92,25 +92,25 @@ _MIN_USABLE_BYTES = 1024
 def default_cache_dir() -> Path:
     """Resolve the cache directory.
 
-    Honors ``OPENMONTAGE_CACHE_DIR`` if set, else falls back to
-    ``~/.openmontage/clips_cache``. Does not create the directory —
+    Honors ``MONEBOD_CACHE_DIR`` if set, falls back to ``OPENMONTAGE_CACHE_DIR``,
+    else falls back to ``~/.monebod/clips_cache``. Does not create the directory —
     that happens in ``ClipCache.__init__`` on first use.
     """
-    override = os.environ.get("OPENMONTAGE_CACHE_DIR")
+    override = os.environ.get("MONEBOD_CACHE_DIR") or os.environ.get("OPENMONTAGE_CACHE_DIR")
     if override:
         return Path(override).expanduser()
-    return Path.home() / ".openmontage" / "clips_cache"
+    return Path.home() / ".monebod" / "clips_cache"
 
 
 def default_max_total_bytes() -> int:
     """Resolve the max-cache-size budget.
 
-    Honors ``OPENMONTAGE_CACHE_MAX_GB`` (float or int) if set, else
-    returns the default 20 GB. Invalid overrides silently fall back to
+    Honors ``MONEBOD_CACHE_MAX_GB`` or ``OPENMONTAGE_CACHE_MAX_GB`` (float or int)
+    if set, else returns the default 20 GB. Invalid overrides silently fall back to
     the default rather than crashing — the cache shouldn't bring down
     a production run over a bad env var.
     """
-    override = os.environ.get("OPENMONTAGE_CACHE_MAX_GB")
+    override = os.environ.get("MONEBOD_CACHE_MAX_GB") or os.environ.get("OPENMONTAGE_CACHE_MAX_GB")
     if override:
         try:
             return int(float(override) * 1024 * 1024 * 1024)

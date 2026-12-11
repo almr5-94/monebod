@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/web_app_spec",
+  "title": "Web App Spec",
+  "description": "Structured web application scaffold, design tokens, route architecture, QA gate, and packaging specification (non-Vercel targets).",
+  "type": "object",
+  "required": ["version", "name", "framework", "routes", "deploy_target"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "name": { "type": "string" },
+    "framework": {
+      "type": "string",
+      "enum": ["vite_react", "vite_vanilla", "astro", "static_html", "nextjs_standalone"]
+    },
+    "design_tokens": {
+      "type": "object",
+      "properties": {
+        "palette": { "type": "object" },
+        "typography": { "type": "object" },
+        "rtl_support": { "type": "boolean" },
+        "locale": { "type": "string" }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path", "title"],
+        "properties": {
+          "path": { "type": "string" },
+          "title": { "type": "string" },
+          "sections": { "type": "array", "items": { "type": "string" } },
+          "interactive_widgets": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "assets_dir": { "type": "string" },
+    "build_config": {
+      "type": "object",
+      "properties": {
+        "package_manager": { "type": "string", "enum": ["npm", "pnpm", "bun"] },
+        "build_cmd": { "type": "string" },
+        "out_dir": { "type": "string" }
+      }
+    },
+    "deploy_target": {
+      "type": "string",
+      "enum": ["cloudflare_pages", "nginx_static", "docker_caddy", "s3_cloudfront", "local_bundle"]
+    },
+    "qa_report": {
+      "type": "object",
+      "properties": {
+        "lighthouse_perf": { "type": "number", "minimum": 0, "maximum": 100 },
+        "lighthouse_a11y": { "type": "number", "minimum": 0, "maximum": 100 },
+        "broken_links": { "type": "integer", "minimum": 0 },
+        "console_errors": { "type": "integer", "minimum": 0 },
+        "responsive_viewports_pass": { "type": "boolean" },
+        "latin_digits_verified": { "type": "boolean" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

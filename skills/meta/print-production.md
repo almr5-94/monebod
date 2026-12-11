@@ -5,7 +5,7 @@ those two pipelines assumes it.
 
 ## What the print studio is
 
-OpenMontage started as a video system. The print studio reuses everything that is not
+Monebod started as a video system. The print studio reuses everything that is not
 video-specific — the pipeline/checkpoint machinery, the decision log, the Backlot board, the
 19 image-generation tools, stock sources and enhancement tools — and adds one engine:
 

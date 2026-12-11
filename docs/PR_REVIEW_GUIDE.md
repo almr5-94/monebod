@@ -1,20 +1,21 @@
-# Pull Request Review Guide
+# Monebod Pull Request Review Guide
 
 This guide is for community reviewers, maintainers, and AI assistants reviewing
-OpenMontage pull requests. It is a review framework, not a closed checklist.
+Monebod pull requests. It is a review framework, not a closed checklist.
 Use it to structure the review, then keep looking for issues that are specific
 to the PR in front of you.
 
-OpenMontage is an agent-orchestrated video production system. Many PRs affect
-more than the file they edit: a provider change can affect tool discovery,
-selector routing, setup instructions, pipeline decisions, cost reporting, and
-the user-visible production flow. Good reviews protect those contracts.
+Monebod is an agent-orchestrated omnimedia, 3D, interactive web, print, and mobile
+production system. Many PRs affect more than the file they edit: a provider or
+workbench change can affect tool discovery, selector routing, setup instructions,
+pipeline decisions, cost reporting, and the user-visible production flow. Good
+reviews protect those contracts.
 
 ## Review Mindset
 
 Start with these questions:
 
-- Does this PR move OpenMontage in the right direction?
+- Does this PR move Monebod in the right direction?
 - Is the scope focused, or is it mixing unrelated changes?
 - Can a user, maintainer, or agent understand the behavior after this lands?
 - Does the PR preserve the agent-first architecture?
@@ -44,7 +45,7 @@ Name the actual severity and explain the impact.
 
 ### Project Direction
 
-Check whether the PR solves a real OpenMontage problem.
+Check whether the PR solves a real Monebod problem.
 
 - Does it improve video production quality, reliability, speed, portability,
   provider coverage, local execution, docs, tests, or contributor experience?
@@ -108,7 +109,7 @@ Avoid public phrasing like:
 
 ### Performance and Resource Use
 
-OpenMontage works with video, audio, image generation, and local models. Small
+Monebod works with video, audio, image generation, 3D worlds, websites, mobile apps, and local models. Small
 code changes can create large runtime costs.
 
 - Does the PR add repeated model loads instead of reusing state?
@@ -118,11 +119,20 @@ code changes can create large runtime costs.
   in a way that could slow common paths?
 - Are resource profiles and cost estimates realistic?
 
-## OpenMontage Architecture Checks
+## Monebod Architecture & Owner-Rule Checks
+
+### Mandatory Owner Policy Checks
+
+- **Runway-MCP-only AI video**: Does any AI video path bypass `prepare_runway_call` → `record_election` → Runway MCP, or unlock policy-blocked local video diffusion? (Blocker)
+- **Subscription-first `claude -p`**: Does any orchestration path require `ANTHROPIC_API_KEY` instead of subscription-first `claude -p`? (Blocker)
+- **Keep-media `components/`**: Does any code or pipeline delete media instead of archiving superseded assets into `components/`? (Blocker)
+- **Latin digits `0-9` (`ar-KW-u-nu-latn`)**: Could any Arabic/RTL template, formatter, or UI emit Arabic-Indic (`٠-٩`) or Extended Arabic-Indic (`۰-۹`) numerals? (Blocker)
+- **Zero Vercel**: Does any web/mobile scaffold or doc introduce `vercel.json`, `@vercel/*`, or Vercel deployment steps? (Blocker)
+- **Related-tests-only**: Do CI/hooks/docs run only related tests covering changed files rather than the full suite? (Required)
 
 ### Agent-First Architecture
 
-OpenMontage's control plane is the agent following markdown skills and YAML
+Monebod's control plane is the agent following markdown skills and YAML
 manifests. Python should provide tools and persistence, not hidden orchestration.
 
 Flag PRs that:
@@ -243,7 +253,7 @@ PR proves otherwise.
 
 ### Checkpoints and Review Policy
 
-OpenMontage uses checkpoints for resume, human approval, audit trails, and
+Monebod uses checkpoints for resume, human approval, audit trails, and
 stage gating.
 
 Check:
@@ -260,7 +270,7 @@ mechanical validator.
 
 ### Composition Runtimes
 
-OpenMontage can compose with Remotion, HyperFrames, or FFmpeg. Runtime choices
+Monebod can compose with Remotion, HyperFrames, Motion Canvas, or FFmpeg. Runtime choices
 are user-visible production decisions.
 
 For render/composition PRs, check:
@@ -279,7 +289,7 @@ findings, not harmless implementation details.
 
 ### Cost, Budget, and Paid Providers
 
-OpenMontage should not silently spend money or imply a paid provider is free.
+Monebod should not silently spend money or imply a paid provider is free.
 
 Check:
 
@@ -309,10 +319,10 @@ Check:
 
 Ask:
 
-- Is this provider useful for OpenMontage workflows?
+- Is this provider useful for Monebod workflows?
 - Does it add real coverage or just duplicate an existing provider?
 - Is the provider internationally known, nationally or regionally important,
-  or otherwise clearly valuable to OpenMontage users?
+  or otherwise clearly valuable to Monebod users?
 - Is the tool discoverable through the registry?
 - Does the matching selector discover and route to it?
 - Are provider inputs compatible with selector inputs?
@@ -330,7 +340,7 @@ Minimum expected coverage:
 - Selector/routing test if it joins a selector-backed capability
 - Docs update for user-visible providers
 
-Provider viability matters. OpenMontage should not become a grab bag of
+Provider viability matters. Monebod should not become a grab bag of
 unmaintained or one-off integrations. A provider does not need to be globally
 dominant, but it should have a clear reason to belong here.
 
@@ -431,13 +441,12 @@ wrong behavior.
 Pick tests based on risk. Do not require expensive integration tests for every
 small doc fix, but do require evidence for changed behavior.
 
-Common checks:
+Common focused checks (run ONLY the test files covering what changed — never run the full suite):
 
 ```bash
-python -m pytest tests/contracts -q
-python -m pytest tests/tools -q
-python -m pytest tests/qa -q
-python -m py_compile path/to/changed_file.py
+.venv/bin/python -m pytest tests/contracts/test_phase0_contracts.py -q
+.venv/bin/python -m pytest tests/tools/test_specific_changed_tool.py -q
+.venv/bin/python -m py_compile path/to/changed_file.py
 ```
 
 For provider PRs, focused mocked tests are often better than expensive live API

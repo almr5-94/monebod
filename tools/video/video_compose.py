@@ -34,9 +34,11 @@ import contextlib
 import json
 import hashlib
 import logging
+import os
 import secrets
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -58,6 +60,68 @@ from tools.base_tool import (
 
 _LIGHT_CAPTION_BAR = "rgba(255, 255, 255, 0.85)"
 _DARK_CAPTION_BAR = "rgba(15, 23, 42, 0.75)"
+
+
+def prepare_motion_canvas_audio(
+    src: str | Path,
+    dst: Optional[str | Path] = None,
+) -> Path:
+    """Transcode any voiceover/audio (.mp3, .aac, etc.) to 48 kHz 16-bit stereo PCM .wav.
+
+    Motion Canvas waitUntil() markers drift 2-5 frames on .mp3/.aac due to
+    encoder priming padding and VBR seek approximation. Never pass raw .mp3
+    or .aac into Motion Canvas src/project.ts.
+    """
+    src_path = Path(src)
+    if not src_path.exists():
+        raise FileNotFoundError(f"Motion Canvas source audio not found: {src_path}")
+
+    dst_path = Path(dst) if dst is not None else src_path.with_suffix(".wav")
+    if dst_path.suffix.lower() != ".wav":
+        dst_path = dst_path.with_suffix(".wav")
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+
+    same_file = src_path.resolve() == dst_path.resolve()
+    target_path = (
+        Path(tempfile.NamedTemporaryFile(dir=dst_path.parent, suffix=".wav", delete=False).name)
+        if same_file
+        else dst_path
+    )
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", str(src_path),
+        "-acodec", "pcm_s16le",
+        "-ar", "48000",
+        "-ac", "2",
+        str(target_path),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        if same_file and target_path.exists():
+            target_path.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"FFmpeg failed transcoding Motion Canvas audio ({proc.returncode}): "
+            + (proc.stderr or "")[-1000:]
+        )
+    if same_file:
+        os.replace(target_path, dst_path)
+    return dst_path
+
+
+def hyperframes_worker_count(
+    has_webgl: bool = False,
+    has_video: bool = False,
+) -> int:
+    """Return the safe HyperFrames Chromium worker count.
+
+    Forces 1 worker (--workers 1) whenever a composition mounts WebGL/Three.js
+    canvases or <video> elements to prevent GPU/shared-memory contention and
+    audio/video drift across chunk boundaries.
+    """
+    if has_webgl or has_video:
+        return 1
+    return min(4, max(2, (os.cpu_count() or 4) // 2))
 
 
 def _caption_bar_for(text_hex: str, background_hex: str) -> str:
@@ -104,7 +168,11 @@ class VideoCompose(BaseTool):
         "overlay_assets",
         "encode_profile",
         "remotion_render",
+        "motion_canvas_render",
     ]
+
+    prepare_motion_canvas_audio = staticmethod(prepare_motion_canvas_audio)
+    hyperframes_worker_count = staticmethod(hyperframes_worker_count)
 
     input_schema = {
         "type": "object",
@@ -293,6 +361,10 @@ class VideoCompose(BaseTool):
         except Exception:
             return False
 
+    def _motion_canvas_available(self) -> bool:
+        """Check if Motion Canvas rendering prerequisites (node, npx, ffmpeg) exist."""
+        return bool(shutil.which("node") and shutil.which("npx") and shutil.which("ffmpeg"))
+
     def get_info(self) -> dict[str, Any]:
         """Extend base get_info to surface all available render runtimes.
 
@@ -304,10 +376,12 @@ class VideoCompose(BaseTool):
         ffmpeg_ok = self._ffmpeg_available()
         remotion_ok = self._remotion_available()
         hyperframes_ok = self._hyperframes_available()
+        motion_canvas_ok = self._motion_canvas_available()
         info["render_engines"] = {
             "ffmpeg": ffmpeg_ok,
             "remotion": remotion_ok,
             "hyperframes": hyperframes_ok,
+            "motion_canvas": motion_canvas_ok,
         }
         # Backwards-compat alias — some proposal skills inspect this name.
         info["render_runtimes"] = info["render_engines"]
@@ -352,6 +426,18 @@ class VideoCompose(BaseTool):
                 "npx on PATH, and the 'hyperframes' npm package to be resolvable. "
                 "Run `make hyperframes-doctor` to see the specific missing piece, "
                 "or call `hyperframes_compose` operation='doctor' directly."
+            )
+
+        if motion_canvas_ok:
+            info["motion_canvas_note"] = (
+                "Motion Canvas is available for TypeScript generator-coroutine 2D animation "
+                "(function*, yield*, createSignal, waitUntil) with @motion-canvas/ffmpeg. "
+                "Always transcode audio via prepare_motion_canvas_audio() to 48 kHz 16-bit "
+                "stereo PCM .wav before importing into src/project.ts."
+            )
+        else:
+            info["motion_canvas_note"] = (
+                "Motion Canvas is NOT available (requires Node.js, npx, and FFmpeg on PATH)."
             )
 
         # Governance note — agents and reviewers consume this.
@@ -1580,17 +1666,17 @@ class VideoCompose(BaseTool):
                     "it MUST be locked at proposal stage (proposal_packet."
                     "production_plan.render_runtime) and carried forward through "
                     "edit_decisions.render_runtime. Valid values: 'remotion', "
-                    "'hyperframes', 'ffmpeg'. Re-run the proposal stage with an "
-                    "explicit runtime choice — do NOT default this field."
+                    "'hyperframes', 'motion_canvas', 'ffmpeg'. Re-run the proposal "
+                    "stage with an explicit runtime choice — do NOT default this field."
                 ),
             )
 
-        if render_runtime not in {"remotion", "hyperframes", "ffmpeg"}:
+        if render_runtime not in {"remotion", "hyperframes", "motion_canvas", "ffmpeg"}:
             return ToolResult(
                 success=False,
                 error=(
                     f"Unknown render_runtime {render_runtime!r}. "
-                    f"Valid values: remotion, hyperframes, ffmpeg. "
+                    f"Valid values: remotion, hyperframes, motion_canvas, ffmpeg. "
                     f"render_runtime must be set at proposal stage."
                 ),
             )
@@ -1635,6 +1721,28 @@ class VideoCompose(BaseTool):
                 profile=profile,
             )
 
+        motion_canvas_atelier_requested = (
+            render_runtime == "motion_canvas"
+            and (
+                edit_decisions.get("composition_mode") == "atelier"
+                or edit_decisions.get("renderer_family") == "bespoke"
+                or bool(inputs.get("workspace_path") or inputs.get("project_dir"))
+                or bool(edit_decisions.get("bespoke", {}).get("entry"))
+            )
+        )
+        if motion_canvas_atelier_requested:
+            output_path = Path(inputs.get("output_path", "renders/output.mp4"))
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            profile = inputs.get("profile") or inputs.get("output_profile")
+            return self._render_via_motion_canvas(
+                inputs=inputs,
+                edit_decisions=edit_decisions,
+                asset_manifest=asset_manifest or {"version": "1.0", "assets": []},
+                resolved_cuts=list(edit_decisions.get("cuts") or []),
+                output_path=output_path,
+                profile=profile,
+            )
+
         if not asset_manifest:
             return ToolResult(success=False, error="asset_manifest required for render")
 
@@ -1668,6 +1776,15 @@ class VideoCompose(BaseTool):
 
         if render_runtime == "hyperframes":
             return self._render_via_hyperframes(
+                inputs=inputs,
+                edit_decisions=edit_decisions,
+                asset_manifest=asset_manifest,
+                resolved_cuts=resolved_cuts,
+                output_path=output_path,
+                profile=profile,
+            )
+        if render_runtime == "motion_canvas":
+            return self._render_via_motion_canvas(
                 inputs=inputs,
                 edit_decisions=edit_decisions,
                 asset_manifest=asset_manifest,
@@ -1869,7 +1986,62 @@ class VideoCompose(BaseTool):
         if "snapshots" in inputs:
             hf_inputs["snapshots"] = inputs["snapshots"]
 
-        render_result = HyperFramesCompose().execute(hf_inputs)
+        hf_tool = HyperFramesCompose()
+
+        # Detect WebGL / Three.js or <video> scenes so we enforce --workers 1
+        # to prevent Chromium GPU context contention and audio/video drift.
+        has_webgl = bool(inputs.get("has_webgl") or edit_decisions.get("has_webgl"))
+        has_video = bool(inputs.get("has_video") or edit_decisions.get("has_video"))
+        rf_lower = str(edit_decisions.get("renderer_family") or "").lower()
+        if any(tok in rf_lower for tok in ("webgl", "three", "3d")):
+            has_webgl = True
+
+        video_exts = {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"}
+        for cut in resolved_cuts:
+            ctype = str(cut.get("type") or "").lower()
+            src = str(cut.get("source") or "").lower()
+            if cut.get("has_webgl") or ctype in {"webgl", "threejs", "three", "3d"} or "three" in src:
+                has_webgl = True
+            if (
+                cut.get("has_video")
+                or ctype in {"video", "broll", "footage", "clip"}
+                or Path(src).suffix in video_exts
+            ):
+                has_video = True
+
+        for asset in (asset_manifest or {}).get("assets", []):
+            atype = str(asset.get("type") or "").lower()
+            apath = str(asset.get("path") or "").lower()
+            if atype in {"webgl", "threejs", "3d"}:
+                has_webgl = True
+            if atype == "video" or Path(apath).suffix in video_exts:
+                has_video = True
+
+        index_html = Path(workspace_path) / "index.html"
+        if index_html.is_file():
+            try:
+                html_lower = index_html.read_text(encoding="utf-8", errors="ignore").lower()
+                if any(tok in html_lower for tok in ("webgl", "three.", "webglrenderer", "<canvas")):
+                    has_webgl = True
+                if "<video" in html_lower:
+                    has_video = True
+            except OSError:
+                pass
+
+        workers = hyperframes_worker_count(has_webgl=has_webgl, has_video=has_video)
+        if workers == 1:
+            hf_inputs["workers"] = 1
+            orig_run_hf = getattr(hf_tool, "_run_hf", None)
+            if callable(orig_run_hf):
+                def _run_hf_single_worker(args: list[str], **kwargs: Any):
+                    patched = list(args)
+                    if patched and patched[0] == "render" and "--workers" not in patched:
+                        patched.extend(["--workers", "1"])
+                    return orig_run_hf(patched, **kwargs)
+
+                hf_tool._run_hf = _run_hf_single_worker  # type: ignore[method-assign]
+
+        render_result = hf_tool.execute(hf_inputs)
 
         if not render_result.success:
             return ToolResult(
@@ -1882,6 +2054,10 @@ class VideoCompose(BaseTool):
                 ),
                 data=render_result.data,
             )
+        if workers == 1:
+            if render_result.data is None:
+                render_result.data = {}
+            render_result.data.setdefault("workers", 1)
 
         # Post-render: mandatory final self-review (identical contract to the Remotion path).
         if output_path.exists():
@@ -1909,6 +2085,168 @@ class VideoCompose(BaseTool):
                 )
 
         return render_result
+
+    def _render_via_motion_canvas(
+        self,
+        inputs: dict[str, Any],
+        *,
+        edit_decisions: Optional[dict[str, Any]] = None,
+        asset_manifest: Optional[dict[str, Any]] = None,
+        resolved_cuts: Optional[list[dict]] = None,
+        output_path: Optional[Path] = None,
+        profile: Optional[str] = None,
+    ) -> ToolResult:
+        """Render a Motion Canvas TypeScript generator project.
+
+        Enforces the Motion Canvas PCM .wav invariant: any audio input (.mp3,
+        .aac, etc.) is transcoded via `prepare_motion_canvas_audio()` to
+        48 kHz 16-bit stereo PCM .wav before rendering. Never passes raw .mp3
+        into Motion Canvas.
+        """
+        if not self._motion_canvas_available():
+            return ToolResult(
+                success=False,
+                error=(
+                    "render_runtime='motion_canvas' was locked at proposal, but "
+                    "Motion Canvas prerequisites (node, npx, ffmpeg) are not available "
+                    "on this machine. Per governance this is a BLOCKER — wait for "
+                    "user approval before switching runtime."
+                ),
+            )
+
+        ed = edit_decisions if edit_decisions is not None else (inputs.get("edit_decisions") or {})
+        manifest = asset_manifest if asset_manifest is not None else (inputs.get("asset_manifest") or {})
+        out_path = Path(output_path or inputs.get("output_path") or "renders/output.mp4")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+
+        project_dir = Path(
+            inputs.get("workspace_path")
+            or inputs.get("project_dir")
+            or (out_path.parent.parent / "motion-canvas")
+        )
+
+        # Resolve optional audio source and enforce 48 kHz pcm_s16le stereo .wav
+        asset_lookup = {a["id"]: a["path"] for a in manifest.get("assets", []) if "id" in a and "path" in a}
+        raw_audio = (
+            inputs.get("audio_path")
+            or ed.get("audio_path")
+            or (ed.get("audio") or {}).get("voiceover")
+        )
+        if raw_audio and raw_audio in asset_lookup:
+            raw_audio = asset_lookup[raw_audio]
+
+        prepared_wav: Optional[Path] = None
+        if raw_audio:
+            wav_dst = Path(
+                inputs.get("motion_canvas_audio_dst")
+                or (project_dir / "src" / "audio" / "voiceover.wav")
+            )
+            prepared_wav = prepare_motion_canvas_audio(raw_audio, wav_dst)
+
+        pkg_json = project_dir / "package.json"
+        if not pkg_json.is_file():
+            return ToolResult(
+                success=False,
+                error=(
+                    f"Motion Canvas project not found at {project_dir} (missing package.json). "
+                    "Scaffold with `npm init @motion-canvas@latest` and enable @motion-canvas/ffmpeg."
+                ),
+            )
+
+        project_ts = project_dir / "src" / "project.ts"
+        if project_ts.is_file():
+            import re as _re
+
+            ts_text = project_ts.read_text(encoding="utf-8", errors="ignore")
+            bad_audio_ref = _re.search(
+                r"""(?:from\s+|audio\s*:\s*)(['"])[^'"]+\.(?:mp3|aac)\1""",
+                ts_text,
+                _re.IGNORECASE,
+            )
+            if bad_audio_ref:
+                return ToolResult(
+                    success=False,
+                    error=(
+                        f"Motion Canvas project {project_ts} references .mp3/.aac directly. "
+                        "Transcode to 48 kHz pcm_s16le .wav via prepare_motion_canvas_audio() "
+                        "to prevent waitUntil() marker drift."
+                    ),
+                )
+
+        scripts: dict[str, Any] = {}
+        try:
+            scripts = (json.loads(pkg_json.read_text(encoding="utf-8")) or {}).get("scripts") or {}
+        except Exception:
+            scripts = {}
+
+        if "render" in scripts:
+            cmd = ["npm", "run", "render", "--", "--output", str(out_path)]
+        else:
+            cmd = ["npx", "vite", "build"]
+
+        timeout = int(inputs.get("timeout", 1800))
+        proc = subprocess.run(
+            cmd,
+            cwd=str(project_dir),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return ToolResult(
+                success=False,
+                error=(
+                    f"Motion Canvas render failed (exit {proc.returncode}): "
+                    + (proc.stderr or proc.stdout or "")[-1200:]
+                ),
+            )
+
+        default_mc_out = project_dir / "output" / "project.mp4"
+        if not out_path.exists() and default_mc_out.exists():
+            shutil.copy2(default_mc_out, out_path)
+
+        if not out_path.exists():
+            return ToolResult(
+                success=False,
+                error=f"Motion Canvas exited 0 but output video missing: {out_path}",
+            )
+
+        result_data: dict[str, Any] = {
+            "render_runtime": "motion_canvas",
+            "project_dir": str(project_dir),
+            "output": str(out_path),
+        }
+        if prepared_wav is not None:
+            result_data["audio_wav_path"] = str(prepared_wav)
+
+        if ed:
+            final_review = self._run_final_review(
+                out_path,
+                ed,
+                inputs.get("proposal_packet"),
+                narration_transcript_path=inputs.get("narration_transcript_path"),
+                script_text=inputs.get("script_text") or self._read_text_file(
+                    inputs.get("script_path")
+                ),
+            )
+            result_data["final_review"] = final_review
+            result_data["final_review_status"] = final_review["status"]
+            if final_review["status"] == "fail":
+                return ToolResult(
+                    success=False,
+                    error=(
+                        "Post-render self-review FAILED (Motion Canvas). The output is not presentable.\n"
+                        + "\n".join(f"  • {i}" for i in final_review.get("issues_found", []))
+                    ),
+                    data=result_data,
+                )
+
+        return ToolResult(
+            success=True,
+            data=result_data,
+            artifacts=[str(out_path)],
+        )
 
     def _render_via_ffmpeg(
         self,

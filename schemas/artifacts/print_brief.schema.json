@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/print_brief",
+  "$id": "monebod/artifacts/print_brief",
   "title": "Print Brief",
   "description": "What the image set or publication is, who it is for, and what must be true of the finished file. Produced by the brief stage of image-studio and magazine.",
   "type": "object",

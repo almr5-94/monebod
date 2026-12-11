@@ -1,4 +1,4 @@
-"""BoardState derivation — turn a project directory into renderable state.
+"""Monebod Studio BoardState derivation — turn a project directory into renderable state.
 
 Everything here is read-only and defensive: a malformed JSON file, a missing
 artifact, or a half-written checkpoint must degrade the board, never crash it
@@ -8,20 +8,95 @@ artifact, or a half-written checkpoint must degrade the board, never crash it
 from __future__ import annotations
 
 import json
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
 
 from lib.events import read_events
-from lib.paths import PROJECTS_DIR, REPO_ROOT  # single source of truth (env-overridable)
+from lib.paths import REPO_ROOT
 
 MEDIA_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 MEDIA_VIDEO_EXT = {".mp4", ".webm", ".mov"}
 MEDIA_AUDIO_EXT = {".mp3", ".wav", ".m4a", ".ogg"}
 
+_ALL_IMAGE_EXT = MEDIA_IMAGE_EXT | {".tif", ".tiff", ".avif"}
+_ALL_VIDEO_EXT = MEDIA_VIDEO_EXT | {".mkv", ".m4v", ".avi"}
+_ALL_AUDIO_EXT = MEDIA_AUDIO_EXT | {".aac", ".flac", ".opus"}
+_MODEL_3D_EXT = {".glb", ".gltf", ".usdz", ".obj", ".fbx", ".blend", ".stl", ".ply", ".dae"}
+_GEO_EXT = {".geojson", ".topojson", ".kml", ".kmz", ".gpx", ".shp", ".mbtiles", ".pmtiles"}
+_MOBILE_EXT = {".apk", ".aab", ".ipa", ".hap"}
+_WEB_EXT = {".html", ".htm"}
+
+_QA_REPORT_PREFIXES = (
+    "qa_report",
+    "quality_gate",
+    "anti_ai_tells",
+    "face_gate",
+    "maison_critique",
+    "brand_lint",
+    "final_review",
+    "print_review",
+    "character_qa_report",
+)
+
+DELIVERABLE_CATEGORIES = (
+    "videos",
+    "audio_podcasts",
+    "stills_carousels",
+    "pdfs_magazines",
+    "models_3d",
+    "games_2d",
+    "scrollytelling_sites",
+    "maps_geospatial",
+    "cv_overlays",
+    "web_apps",
+    "mobile_apps",
+    "qa_reports",
+    "contact_sheets",
+    "checkpoints",
+    "decisions",
+    "events",
+    "artifact_files",
+)
+
 # Directories inside a project we never scan for media (build noise).
 SCAN_EXCLUDE = {"node_modules", ".git", "__pycache__", "history", ".cache"}
+_DELIVERABLE_EXCLUDE = SCAN_EXCLUDE | {"components", ".venv", "venv", ".backlot"}
+
+
+def _studio_projects_dir() -> Path:
+    """Resolve PROJECTS_DIR dynamically from lib.studio_api.projects_dir()."""
+    from lib import studio_api
+
+    resolved = Path(studio_api.projects_dir())
+    env_monebod = os.environ.get("MONEBOD_PROJECTS_DIR")
+    if env_monebod and not os.environ.get("OPENMONTAGE_PROJECTS_DIR"):
+        try:
+            if resolved.resolve() == (REPO_ROOT / "projects").resolve():
+                return Path(env_monebod)
+        except OSError:
+            pass
+    return resolved
+
+
+def get_projects_dir() -> Path:
+    """Active projects root (respects monkeypatch on PROJECTS_DIR and live env vars)."""
+    override = globals().get("PROJECTS_DIR")
+    if override is not None:
+        return Path(override)
+    return _studio_projects_dir()
+
+
+def __getattr__(name: str) -> Any:
+    if name == "PROJECTS_DIR":
+        return _studio_projects_dir()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | {"PROJECTS_DIR"})
 
 # Stages every pipeline shares (fallback rail when the manifest is unknown).
 FALLBACK_STAGES = [
@@ -233,13 +308,42 @@ ARTIFACT_FILES = {
     "brief": "brief.json",
     "proposal_packet": "proposal_packet.json",
     "script": "script.json",
+    "character_design": "character_design.json",
+    "rig_plan": "rig_plan.json",
+    "pose_library": "pose_library.json",
     "scene_plan": "scene_plan.json",
+    "action_timeline": "action_timeline.json",
     "asset_manifest": "asset_manifest.json",
     "edit_decisions": "edit_decisions.json",
     "render_report": "render_report.json",
     "final_review": "final_review.json",
     "publish_log": "publish_log.json",
+    "review": "review.json",
+    "cost_log": "cost_log.json",
     "decision_log": "decision_log.json",
+    "source_media_review": "source_media_review.json",
+    "character_qa_report": "character_qa_report.json",
+    "video_analysis_brief": "video_analysis_brief.json",
+    "print_brief": "print_brief.json",
+    "studio_proposal": "studio_proposal.json",
+    "editorial_copy": "editorial_copy.json",
+    "layout_plan": "layout_plan.json",
+    "print_render": "print_render.json",
+    "print_review": "print_review.json",
+    "quality_gate": "quality_gate.json",
+    "maison_critique": "maison_critique.json",
+    "maison_inventory": "maison_inventory.json",
+    "shot_list": "shot_list.json",
+    "game_manifest": "game_manifest.json",
+    "scrollytelling_spec": "scrollytelling_spec.json",
+    "relight_gbuffers": "relight_gbuffers.json",
+    "world_3d_spec": "world_3d_spec.json",
+    "cv_telemetry": "cv_telemetry.json",
+    "geospatial_map": "geospatial_map.json",
+    "web_app_spec": "web_app_spec.json",
+    "mobile_app_spec": "mobile_app_spec.json",
+    "podcast_episode": "podcast_episode.json",
+    "carousel_deck": "carousel_deck.json",
 }
 
 
@@ -247,10 +351,17 @@ def _collect_artifacts(project_dir: Path, checkpoints: dict[str, dict]) -> dict[
     """Artifacts from artifacts/*.json, backfilled from checkpoint payloads."""
     artifacts: dict[str, dict] = {}
     art_dir = project_dir / "artifacts"
-    for name, filename in ARTIFACT_FILES.items():
-        data = _read_json(art_dir / filename)
-        if data is not None:
-            artifacts[name] = data
+    if art_dir.is_dir():
+        try:
+            existing = {p.name: p for p in art_dir.iterdir() if p.is_file()}
+        except OSError:
+            existing = {}
+        for name, filename in ARTIFACT_FILES.items():
+            path = existing.get(filename)
+            if path is not None:
+                data = _read_json(path)
+                if data is not None:
+                    artifacts[name] = data
     # decision_log historically also lives at project root
     if "decision_log" not in artifacts:
         data = _read_json(project_dir / "decision_log.json")
@@ -534,6 +645,225 @@ def _scan_media(project_dir: Path) -> dict[str, list[dict]]:
     return {"renders": renders, "snapshots": snapshots, "music": music}
 
 
+def _is_qa_report_name(name_lower: str, ext: str) -> bool:
+    if ext not in {".json", ".md", ".html", ".htm", ".txt", ".pdf"}:
+        return False
+    return any(name_lower.startswith(prefix) for prefix in _QA_REPORT_PREFIXES)
+
+
+def _collect_decisions(project_dir: Path, artifacts: dict[str, dict]) -> list[dict[str, Any]]:
+    """Gather recorded decisions from decision_log.json and decisions/*.json."""
+    out: list[dict[str, Any]] = []
+    dl = artifacts.get("decision_log")
+    if not isinstance(dl, dict):
+        dl = _read_json(project_dir / "decision_log.json")
+    if isinstance(dl, dict) and isinstance(dl.get("decisions"), list):
+        out.extend(d for d in dl["decisions"] if isinstance(d, dict))
+
+    decisions_dir = project_dir / "decisions"
+    if decisions_dir.is_dir():
+        try:
+            for p in sorted(decisions_dir.glob("*.json")):
+                data = _read_json(p)
+                if isinstance(data, dict):
+                    if isinstance(data.get("decisions"), list):
+                        out.extend(d for d in data["decisions"] if isinstance(d, dict))
+                    else:
+                        out.append(data)
+        except OSError:
+            pass
+    return out
+
+
+def _classify_deliverable(
+    dir_parts: set[str],
+    top_dir: str,
+    name_lower: str,
+    ext: str,
+) -> Optional[str]:
+    """Map a project file to its omnimedia deliverable bucket (or None)."""
+    if top_dir == "artifacts":
+        return "artifact_files"
+    if not dir_parts and (
+        (name_lower.startswith("checkpoint_") and ext == ".json")
+        or name_lower in {"events.jsonl", "project.json", "meta.json", "decision_log.json", "house.yaml"}
+    ):
+        return None
+    if top_dir == "decisions":
+        return None
+
+    if (dir_parts & {"contact_sheets", "contact-sheets"}) or (
+        ext in _ALL_IMAGE_EXT
+        and any(tok in name_lower for tok in ("contact_sheet", "contact-sheet", "storyboard_sheet"))
+    ):
+        return "contact_sheets"
+
+    if (
+        (dir_parts & {"qa", "qa_reports", "reports"})
+        and ext in {".json", ".md", ".html", ".htm", ".txt", ".pdf", ".csv"}
+    ) or _is_qa_report_name(name_lower, ext):
+        return "qa_reports"
+
+    if (
+        (dir_parts & {"cv", "cv_overlays", "overlays"})
+        and ext in (_ALL_VIDEO_EXT | _ALL_IMAGE_EXT | {".json", ".html", ".htm"})
+    ) or (
+        any(
+            tok in name_lower
+            for tok in ("cv_overlay", "cv_telemetry", "pose_overlay", "skeleton_overlay", "telemetry_hud")
+        )
+        and ext in (_ALL_VIDEO_EXT | _ALL_IMAGE_EXT | {".json", ".html", ".htm"})
+    ):
+        return "cv_overlays"
+
+    if ext in _MODEL_3D_EXT or (
+        (dir_parts & {"models", "models_3d", "3d", "blender", "worlds"})
+        and ext in (_MODEL_3D_EXT | {".exr", ".hdr", ".mtl"})
+    ):
+        return "models_3d"
+
+    if ext in _GEO_EXT or (
+        (dir_parts & {"maps", "maps_geospatial", "geospatial", "geo"})
+        and ext in (_GEO_EXT | _WEB_EXT | _ALL_IMAGE_EXT | {".json", ".csv"})
+    ):
+        return "maps_geospatial"
+
+    if (
+        (dir_parts & {"games", "games_2d", "game", "sprites"})
+        and ext in (_WEB_EXT | _ALL_IMAGE_EXT | {".js", ".ts", ".json", ".wasm", ".zip"})
+    ) or (
+        ext in _ALL_IMAGE_EXT
+        and any(tok in name_lower for tok in ("sprite_sheet", "spritesheet", "tileset"))
+    ) or (ext in _WEB_EXT and "game" in name_lower):
+        return "games_2d"
+
+    if (
+        (dir_parts & {"scrollytelling", "scrollytelling_sites", "scrolly", "parallax"})
+        and ext in (_WEB_EXT | {".js", ".ts", ".css", ".json"})
+    ) or (ext in _WEB_EXT and ("scrolly" in name_lower or "parallax" in name_lower)):
+        return "scrollytelling_sites"
+
+    if ext in _MOBILE_EXT or (
+        (dir_parts & {"mobile", "mobile_apps", "flutter", "android", "ios"})
+        and ext in (_MOBILE_EXT | {".json", ".yaml", ".yml", ".dart", ".kt", ".swift", ".zip"})
+    ):
+        return "mobile_apps"
+
+    if (
+        ext in {".pdf", ".epub"}
+        or name_lower.endswith((".print.html", ".screen.html"))
+        or (
+            (dir_parts & {"magazines", "magazine", "pdfs", "pdfs_magazines", "print", "layout"})
+            and ext in {".pdf", ".epub", ".html", ".htm"}
+        )
+    ):
+        return "pdfs_magazines"
+
+    if (
+        (dir_parts & {"web", "web_apps", "webapp", "site", "sites"})
+        and ext in (_WEB_EXT | {".js", ".ts", ".css", ".json"})
+    ) or (
+        ext in _WEB_EXT
+        and (not dir_parts or bool(dir_parts & {"dist", "build", "exports", "deliverables", "out"}))
+    ):
+        return "web_apps"
+
+    if ext in _ALL_VIDEO_EXT:
+        return "videos"
+
+    if ext in _ALL_AUDIO_EXT or (
+        (dir_parts & {"podcasts", "audio_podcasts"})
+        and ext in (_ALL_AUDIO_EXT | {".rss", ".xml", ".json", ".txt", ".md"})
+    ):
+        return "audio_podcasts"
+
+    if ext in _ALL_IMAGE_EXT:
+        if (dir_parts & {"snapshots", "verify", "qa"}) and not (
+            dir_parts & {"deliverables", "exports", "stills", "carousels", "stills_carousels"}
+        ):
+            return None
+        return "stills_carousels"
+
+    return None
+
+
+def _scan_deliverables(
+    project_dir: Path,
+    checkpoints: dict[str, dict],
+    artifacts: dict[str, dict],
+    events: list[dict],
+) -> dict[str, list[dict[str, Any]]]:
+    """Single-pass scan of omnimedia deliverables across a project directory."""
+    deliverables: dict[str, list[dict[str, Any]]] = {k: [] for k in DELIVERABLE_CATEGORIES}
+
+    for stage, cp in sorted(checkpoints.items()):
+        cp_path = project_dir / f"checkpoint_{stage}.json"
+        try:
+            cp_size = cp_path.stat().st_size
+        except OSError:
+            cp_size = 0
+        deliverables["checkpoints"].append({
+            "path": f"checkpoint_{stage}.json",
+            "stage": stage,
+            "status": cp.get("status"),
+            "timestamp": cp.get("timestamp"),
+            "human_approved": cp.get("human_approved"),
+            "size": cp_size,
+            "mtime": cp.get("_mtime", 0.0),
+        })
+
+    deliverables["events"] = list(events)
+    deliverables["decisions"] = _collect_decisions(project_dir, artifacts)
+
+    if not project_dir.is_dir():
+        return deliverables
+
+    root_resolved = project_dir.resolve()
+    for dirpath, dirnames, filenames in os.walk(project_dir, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if d not in _DELIVERABLE_EXCLUDE)
+        cur_dir = Path(dirpath)
+        try:
+            rel_dir = cur_dir.resolve().relative_to(root_resolved)
+            dir_parts_list = [p.lower() for p in rel_dir.parts]
+        except (ValueError, OSError):
+            dir_parts_list = []
+        dir_parts = set(dir_parts_list)
+        top_dir = dir_parts_list[0] if dir_parts_list else ""
+
+        for filename in sorted(filenames):
+            fpath = cur_dir / filename
+            name_lower = filename.lower()
+            ext = fpath.suffix.lower()
+            bucket = _classify_deliverable(dir_parts, top_dir, name_lower, ext)
+            if bucket is None and not (top_dir == "artifacts" and _is_qa_report_name(name_lower, ext)):
+                continue
+            try:
+                st = fpath.stat()
+            except OSError:
+                continue
+            rel = (rel_dir / filename).as_posix() if dir_parts_list else filename
+            item: dict[str, Any] = {
+                "path": rel,
+                "name": filename,
+                "ext": ext,
+                "size": st.st_size,
+                "mtime": st.st_mtime,
+            }
+            if not dir_parts_list:
+                item["at_root"] = True
+            if bucket is not None:
+                deliverables[bucket].append({**item, "category": bucket})
+            if top_dir == "artifacts" and _is_qa_report_name(name_lower, ext):
+                deliverables["qa_reports"].append({**item, "category": "qa_reports"})
+
+    for key in DELIVERABLE_CATEGORIES:
+        if key in ("decisions", "events"):
+            continue
+        deliverables[key].sort(key=lambda item: (-float(item.get("mtime") or 0.0), str(item.get("path") or "")))
+
+    return deliverables
+
+
 def _find_poster(project_dir: Path, state: dict) -> Optional[str]:
     """Best poster for the library card (image path, or a video path —
     the /thumb endpoint extracts a frame from videos)."""
@@ -609,6 +939,7 @@ def load_board_state(project_dir: Path) -> dict[str, Any]:
     events = read_events(project_dir, limit=250)
     storyboard = _build_storyboard(project_dir, artifacts, events)
     media = _scan_media(project_dir)
+    deliverables = _scan_deliverables(project_dir, checkpoints, artifacts, events)
 
     stages = _build_stage_rail(pipeline_meta, checkpoints, history)
 
@@ -649,6 +980,7 @@ def load_board_state(project_dir: Path) -> dict[str, Any]:
         "artifacts": artifacts,
         "storyboard": storyboard,
         "media": media,
+        "deliverables": deliverables,
         "events": events,
         "cost": cost,
         "last_activity": last_activity,
@@ -680,12 +1012,13 @@ def summarize_project(project_dir: Path) -> dict[str, Any]:
         "completed_count": len(done),
         "render_count": len(state["media"]["renders"]),
         "scene_count": len((state["storyboard"] or {}).get("scenes", [])),
+        "deliverable_counts": {k: len(v) for k, v in state["deliverables"].items()},
     }
 
 
 def list_projects(projects_dir: Optional[Path] = None) -> list[dict[str, Any]]:
     """Library view: every project directory, live-first then recency."""
-    root = Path(projects_dir) if projects_dir else PROJECTS_DIR
+    root = Path(projects_dir) if projects_dir else get_projects_dir()
     if not root.is_dir():
         return []
     summaries = []

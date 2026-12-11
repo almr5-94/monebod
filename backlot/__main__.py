@@ -1,4 +1,4 @@
-"""Backlot CLI.
+"""Monebod Studio CLI (formerly Backlot).
 
     python -m backlot open [project-id]   # start server if needed, open browser
     python -m backlot serve [--port N]    # run the server in the foreground
@@ -21,10 +21,14 @@ from backlot import DEFAULT_PORT
 
 
 def _port() -> int:
-    try:
-        return int(os.environ.get("BACKLOT_PORT", DEFAULT_PORT))
-    except ValueError:
-        return DEFAULT_PORT
+    for env_var in ("MONEBOD_PORT", "BACKLOT_PORT"):
+        raw = os.environ.get(env_var)
+        if raw:
+            try:
+                return int(raw)
+            except ValueError:
+                continue
+    return DEFAULT_PORT
 
 
 def _server_alive(port: int) -> bool:
@@ -58,7 +62,7 @@ def cmd_open(project_id: str | None) -> int:
         try:
             _spawn_server(port)
         except Exception as exc:
-            print(f"backlot: could not start server ({exc}) — continuing without the board")
+            print(f"monebod-studio: could not start server ({exc}) — continuing without the board")
             return 1
         deadline = time.time() + 15
         while time.time() < deadline:
@@ -66,7 +70,7 @@ def cmd_open(project_id: str | None) -> int:
                 break
             time.sleep(0.4)
         else:
-            print("backlot: server did not come up in time — continuing without the board")
+            print("monebod-studio: server did not come up in time — continuing without the board")
             return 1
     url = f"http://127.0.0.1:{port}/"
     if project_id:
@@ -75,7 +79,7 @@ def cmd_open(project_id: str | None) -> int:
         webbrowser.open(url)
     except Exception:
         pass
-    print(f"backlot: {url}")
+    print(f"monebod-studio: {url}")
     return 0
 
 
@@ -90,10 +94,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="backlot", description=__doc__)
     sub = parser.add_subparsers(dest="command")
 
-    p_open = sub.add_parser("open", help="open the board in the browser (starts server if needed)")
+    p_open = sub.add_parser("open", help="open Monebod Studio in the browser (starts server if needed)")
     p_open.add_argument("project_id", nargs="?", default=None)
 
-    p_serve = sub.add_parser("serve", help="run the Backlot server in the foreground")
+    p_serve = sub.add_parser("serve", help="run the Monebod Studio server in the foreground")
     p_serve.add_argument("--port", type=int, default=_port())
 
     args = parser.parse_args(argv)

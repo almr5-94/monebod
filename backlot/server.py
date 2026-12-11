@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -18,7 +19,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from backlot.api_routes import create_api_router
 from backlot.state import PROJECTS_DIR, REPO_ROOT, list_projects, load_board_state, summarize_project
+from lib import studio_api
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 THUMB_CACHE_DIR = REPO_ROOT / ".backlot" / "thumbs"
@@ -76,6 +79,21 @@ hub = ChangeHub()
 # Library summaries are expensive to derive (full state parse per project);
 # cache per project and invalidate from the watcher.
 _summary_cache: dict[str, dict] = {}
+_summary_cache_root: Optional[Path] = None
+_DEFAULT_PROJECTS_DIR = PROJECTS_DIR
+
+
+def get_projects_dir() -> Path:
+    """Resolve projects root dynamically via lib.studio_api.projects_dir().
+
+    Honors explicit monkeypatches to backlot.server.PROJECTS_DIR when
+    OPENMONTAGE_PROJECTS_DIR is not set so existing server tests keep working.
+    """
+    if os.environ.get("OPENMONTAGE_PROJECTS_DIR"):
+        return studio_api.projects_dir()
+    if PROJECTS_DIR != _DEFAULT_PROJECTS_DIR:
+        return PROJECTS_DIR
+    return studio_api.projects_dir()
 
 
 def _invalidate_summary(project_id: str) -> None:
@@ -83,10 +101,16 @@ def _invalidate_summary(project_id: str) -> None:
 
 
 def _cached_summaries() -> list[dict]:
-    if not PROJECTS_DIR.is_dir():
+    global _summary_cache_root
+    pdir = get_projects_dir()
+    resolved_root = pdir.resolve()
+    if _summary_cache_root != resolved_root:
+        _summary_cache.clear()
+        _summary_cache_root = resolved_root
+    if not pdir.is_dir():
         return []
     summaries = []
-    for entry in sorted(PROJECTS_DIR.iterdir()):
+    for entry in sorted(pdir.iterdir()):
         if not entry.is_dir() or entry.name.startswith(("_", ".")):
             continue
         cached = _summary_cache.get(entry.name)
@@ -110,17 +134,16 @@ def _cached_summaries() -> list[dict]:
 
 # Watch-loop hot path: pure string comparison, no per-path filesystem calls
 # (change batches can be thousands of paths during a render).
-import os as _os
-
-_PROJECTS_ROOT_STR = _os.path.normcase(str(PROJECTS_DIR.resolve()))
+_PROJECTS_ROOT_STR = os.path.normcase(str(PROJECTS_DIR.resolve()))
 
 
-def _project_of_change(path_str: str) -> Optional[str]:
+def _project_of_change(path_str: str, projects_root_str: Optional[str] = None) -> Optional[str]:
     """Map a changed filesystem path to a project id (None = irrelevant)."""
-    norm = _os.path.normcase(_os.path.normpath(path_str))
-    if not norm.startswith(_PROJECTS_ROOT_STR):
+    root_str = projects_root_str or os.path.normcase(str(get_projects_dir().resolve()))
+    norm = os.path.normcase(os.path.normpath(path_str))
+    if not norm.startswith(root_str):
         return None
-    rel = norm[len(_PROJECTS_ROOT_STR):].lstrip("\\/")
+    rel = norm[len(root_str):].lstrip("\\/")
     if not rel:
         return None
     parts = rel.replace("\\", "/").split("/")
@@ -135,12 +158,14 @@ async def _watch_projects() -> None:
         from watchfiles import awatch
     except ImportError:
         return  # watcher unavailable → board still works via manual refresh
-    if not PROJECTS_DIR.is_dir():
+    pdir = get_projects_dir()
+    if not pdir.is_dir():
         return
-    async for changes in awatch(PROJECTS_DIR, recursive=True, step=400):
+    root_str = os.path.normcase(str(pdir.resolve()))
+    async for changes in awatch(pdir, recursive=True, step=400):
         touched: set[str] = set()
         for _change, path_str in changes:
-            pid = _project_of_change(path_str)
+            pid = _project_of_change(path_str, root_str)
             if pid:
                 touched.add(pid)
         for pid in touched:
@@ -169,7 +194,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     async def health() -> dict:
-        return {"ok": True, "app": "backlot"}
+        return {"ok": True, "app": "monebod"}
 
     @app.get("/api/projects")
     async def projects() -> list:
@@ -275,6 +300,16 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail="media not found")
         return FileResponse(target)
 
+    # ---- Co-Studio API & Preview routes --------------------------------
+
+    app.include_router(
+        create_api_router(
+            projects_dir_fn=get_projects_dir,
+            hub=hub,
+            invalidate_summary=_invalidate_summary,
+        )
+    )
+
     # ---- UI ------------------------------------------------------------
 
     @app.get("/p/{project_id}")
@@ -310,9 +345,14 @@ def create_app() -> FastAPI:
 def _safe_project_dir(project_id: str) -> Path:
     # ':' rejects Windows drive-relative ids like "C:" (PROJECTS_DIR / "C:"
     # collapses back to PROJECTS_DIR itself).
-    if any(c in project_id for c in "/\\:") or project_id in (".", ".."):
+    if not project_id or any(c in project_id for c in "/\\:") or project_id in (".", ".."):
         raise HTTPException(status_code=400, detail="invalid project id")
-    project_dir = PROJECTS_DIR / project_id
+    pdir = get_projects_dir()
+    project_dir = pdir / project_id
+    try:
+        project_dir.resolve().relative_to(pdir.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="path escapes projects root")
     if not project_dir.is_dir():
         raise HTTPException(status_code=404, detail=f"unknown project: {project_id}")
     return project_dir

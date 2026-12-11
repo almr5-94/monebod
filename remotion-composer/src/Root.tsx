@@ -16,6 +16,16 @@ import { ProductReveal, ProductRevealProps } from "./components/ProductReveal";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
 import { CollageBurst, CollageBurstProps } from "./CollageBurst";
 import { LyricOverlay, LyricOverlayProps } from "./LyricOverlay";
+import { PocketsflowCommercial } from "./compositions/PocketsflowCommercial";
+import { R3FDioramaComposition } from "./compositions/R3FDioramaComposition";
+import {
+  Scene14ClapperReveal,
+  scene14Schema,
+  defaultScene14Props,
+} from "./compositions/Scene14ClapperReveal";
+import { MotionFourCardComposition } from "./components/MotionFourCardChoreography";
+import { Act04SelfAttentionComposition } from "./acts/Act04_SelfAttention";
+import { ACT_MANIFESTS, FILM_FPS } from "./config/timelineRegistry";
 
 // ---------------------------------------------------------------------------
 // Theme System — prevents every video from looking like dark fintech
@@ -329,6 +339,69 @@ export const Root: React.FC = () => {
           fadeOutSeconds: 1.5,
           overlay: true,
         } as EndTagProps}
+      />
+      <Composition
+        id="PocketsflowCommercial"
+        component={PocketsflowCommercial}
+        durationInFrames={420}
+        fps={60}
+        width={1920}
+        height={1080}
+      />
+      <Composition
+        id="R3FDioramaComposition"
+        component={R3FDioramaComposition}
+        durationInFrames={180}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{
+          showHtmlPill: false,
+        }}
+      />
+      <Composition
+        id="Scene14ClapperReveal"
+        component={Scene14ClapperReveal}
+        durationInFrames={300}
+        fps={60}
+        width={1920}
+        height={1080}
+        schema={scene14Schema}
+        defaultProps={defaultScene14Props}
+      />
+      <Composition
+        id="Scene14OverlayAlpha"
+        component={Scene14ClapperReveal}
+        durationInFrames={300}
+        fps={60}
+        width={1920}
+        height={1080}
+        schema={scene14Schema}
+        defaultProps={{
+          ...defaultScene14Props,
+          transparentBackground: true,
+        }}
+      />
+      <Composition
+        id="MotionFourCardChoreography"
+        component={MotionFourCardComposition}
+        durationInFrames={180}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{
+          beatDurationSeconds: 1.5,
+        }}
+      />
+      <Composition
+        id="Act04SelfAttention"
+        component={Act04SelfAttentionComposition}
+        durationInFrames={
+          ACT_MANIFESTS.find((a) => a.id === "act04_self_attention")?.durationFrames ?? 1140
+        }
+        fps={FILM_FPS}
+        width={1920}
+        height={1080}
       />
     </>
   );

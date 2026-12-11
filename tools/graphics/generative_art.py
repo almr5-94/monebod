@@ -412,7 +412,7 @@ class GenerativeArt(BaseTool):
     version = "0.1.0"
     tier = ToolTier.GENERATE
     capability = "generative_art"
-    provider = "openmontage"
+    provider = "monebod"
     stability = ToolStability.BETA
     execution_mode = ExecutionMode.SYNC
     determinism = Determinism.SEEDED

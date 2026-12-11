@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/print_review",
+  "$id": "monebod/artifacts/print_review",
   "title": "Print Review",
   "description": "The self-review before the user sees the work: technical checks from page_render plus a human-style look at every page or frame.",
   "type": "object",

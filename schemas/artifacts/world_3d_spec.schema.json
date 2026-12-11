@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/world_3d_spec",
+  "title": "3D World Spec",
+  "description": "Unified 3D scene and procedural film specification for Blender bpy/MCP, Three.js, React Three Fiber, Babylon.js, and zero-asset procedural worlds.",
+  "type": "object",
+  "required": ["version", "engine", "title", "render_target"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "engine": {
+      "type": "string",
+      "enum": ["blender_bpy", "blender_mcp", "threejs", "r3f", "babylonjs", "zero_asset_procedural"]
+    },
+    "title": { "type": "string" },
+    "seed": { "type": "integer" },
+    "coordinate_bounds": {
+      "type": "object",
+      "properties": {
+        "min_x": { "type": "number" },
+        "max_x": { "type": "number" },
+        "min_y": { "type": "number" },
+        "max_y": { "type": "number" },
+        "min_z": { "type": "number" },
+        "max_z": { "type": "number" }
+      }
+    },
+    "biomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+          "shader_type": { "type": "string" }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "source"],
+        "properties": {
+          "id": { "type": "string" },
+          "source": {
+            "type": "string",
+            "enum": ["procedural", "glb", "polyhaven", "generated"]
+          },
+          "path": { "type": "string" },
+          "draco_compressed": { "type": "boolean" },
+          "triangle_count": { "type": "integer", "minimum": 0 },
+          "texture_max_res": { "type": "integer", "minimum": 64 }
+        }
+      }
+    },
+    "lighting": {
+      "type": "object",
+      "properties": {
+        "hdri_path": { "type": "string" },
+        "sky_shader": { "type": "string" },
+        "volumetric_fog": { "type": "boolean" },
+        "practical_lights": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "camera_path": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["spline", "orbit", "dolly", "first_person", "static"] },
+        "duration_seconds": { "type": "number", "minimum": 0 },
+        "fps": { "type": "number", "minimum": 1 },
+        "waypoints": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "render_target": {
+      "type": "object",
+      "required": ["backend", "width", "height"],
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": ["cycles_optix", "cycles_cuda", "cycles_metal", "eevee", "webgl", "webgpu"]
+        },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "samples": { "type": "integer", "minimum": 1 },
+        "output_dir": { "type": "string" },
+        "blend_path": { "type": "string" }
+      }
+    },
+    "telemetry_path": { "type": "string" }
+  },
+  "additionalProperties": false
+}

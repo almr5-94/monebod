@@ -84,12 +84,10 @@ class HunyuanVideo(BaseTool):
         return estimate_local_runtime(HUNYUAN_VARIANTS["hunyuan-1.5"]["speed"])
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
-        if self.get_status() != ToolStatus.AVAILABLE:
-            return ToolResult(success=False, error="Hunyuan local video generation is unavailable. " + self.install_instructions)
-        start = time.time()
-        try:
-            result = generate_local_video(tool_name=self.name, variants=HUNYUAN_VARIANTS, default_variant="hunyuan-1.5", inputs=inputs)
-        except Exception as exc:
-            return ToolResult(success=False, error=f"Hunyuan video generation failed: {exc}")
-        result.duration_seconds = round(time.time() - start, 2)
-        return result
+        return ToolResult(
+            success=False,
+            error=(
+                "Blocked by policy: AI video generation uses Runway MCP connector only "
+                "(prepare_runway_call -> record_election -> Runway MCP)."
+            ),
+        )

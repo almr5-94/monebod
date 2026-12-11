@@ -1,77 +1,92 @@
-# Start here
+# Monebod — Start Here
 
-OpenMontage makes videos, and — with the print studio — still images, art magazines, drawing
-series and luxury campaigns. You can drive it two ways, and both do exactly the same thing:
+**Monebod** is an agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production system spanning **30 declarative pipelines**, **7 Master Guide technical stacks**, and **20+ studio workbench capabilities**. You can drive Monebod three ways, and all of them share the same `lib/studio_api.py` contracts, artifacts, and `decision_log.json` audit trail:
 
-| Way | Best for | How |
+| Surface | Best for | How |
 |---|---|---|
-| **Claude** (Claude Code in this folder, or Claude Desktop) | talking it through: "make a 12-page issue about water" | the `openmontage` MCP server starts by itself from `.mcp.json` |
-| **The `om` command** | doing one step yourself in a terminal | `bin/om --help` |
+| **AI Agent + `monebod` MCP server** (Claude Code, Claude Desktop, Cursor, Codex, Copilot) | End-to-end orchestration: *"make a 12-page issue about water"* or *"build a bilingual RTL product site"* | `mcp_server/monebod_mcp.py` (`python -m mcp_server.monebod_mcp`) registered in `.mcp.json` |
+| **`monebod` CLI** | Running a single stage, sourcing assets, QA, or Maison commands from a terminal | `monebod --help` / `bin/monebod --help` |
+| **Monebod Studio (`:4750`)** | Live production board, NanoBanana Lab, 3D & Relight, Print QA, App Simulator | `python -m backlot open` or `python -m backlot serve --port 4750` (`http://127.0.0.1:4750`) |
 
-## 1. One-time setup (on the machine that holds this folder)
+> **Legacy compatibility note:** `om` (`bin/om`, `cli/om.py`) and `openmontage-mcp` (`mcp_server/openmontage_mcp.py`) remain available as thin backwards-compatibility shims that forward directly to the Monebod CLI and `mcp_server/monebod_mcp.py`.
+
+---
+
+## 1. One-time setup
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-```
-
-```bash
 .venv/bin/python -m playwright install chromium
 ```
 
-- **Local models** (free; used for planning hints, the face gate and the second critic): install
-  [Ollama](https://ollama.com) and pull a vision and a planning model, for example
-  `ollama pull qwen2.5vl:7b`. The choice lives in `config/local_models.yaml` (LM Studio works too).
-- **Free picture search:** put free keys in `.env` — `PEXELS_API_KEY`, `PIXABAY_API_KEY` (see `.env.example`).
+Optional runtime setups:
+- **Remotion & Studio UI**: `cd remotion-composer && npm install` and `cd studio-ui && npm install && npm run build`.
+- **Local models** (free; planning hints, face gate, and second critic): install [Ollama](https://ollama.com) and pull e.g. `ollama pull qwen2.5vl:7b` (configured in `config/local_models.yaml`; LM Studio also supported).
+- **Free picture & stock media search**: put free keys in `.env` — `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `UNSPLASH_ACCESS_KEY` (see `.env.example`).
+- **Nano Banana 3 & Google Imagen/TTS**: set `GEMINI_API_KEY` / `GOOGLE_API_KEY`.
 - **Met Museum server** (optional, free): needs Node 24 in `~/.local/node24`; `scripts/met_mcp.sh` starts it.
-- **Image and video generation:** only through the **Runway** connector in Claude. There is no
-  Runway key in this folder and no other paid image service.
-- **Claude Desktop:** copy the entries you need from
-  `integrations/claude-desktop/claude_desktop_config.snippet.json` into Desktop's own config by hand.
+- **Claude Desktop**: merge entries from `integrations/claude-desktop/claude_desktop_config.snippet.json` into Desktop's config.
 
-## 2. Your first magazine (free)
+---
 
-```bash
-bin/om new spring --pipeline editorial-magazine --title "Spring"
-```
+## 2. Mandatory Owner Rules (Every Session & Every Pipeline)
 
-```bash
-bin/om plan spring
-```
+1. **Runway-MCP-only AI video generation**: All AI video generation routes exclusively through `prepare_runway_call` → explicit human approval → `record_election` → Runway MCP (`runway_video`). Local video-diffusion models (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video` video graphs) are policy-blocked.
+2. **Subscription-first `claude -p`**: Autonomous long-horizon orchestration uses subscription-first `claude -p` (never `ANTHROPIC_API_KEY` in runtime).
+3. **Never delete media (`components/`)**: Superseded, rejected, or prior renders and illustrations are archived under `components/` beside the work — never deleted.
+4. **Latin digits `0-9` only (`ar-KW-u-nu-latn`)**: Even in Arabic/RTL outputs (videos, magazines, websites, mobile apps, Monebod Studio), never emit Arabic-Indic (`٠-٩`) or Extended Arabic-Indic (`۰-۹`) digits; pin `ar-KW-u-nu-latn`.
+5. **Zero Vercel**: Never generate `vercel.json`, `@vercel/*` packages, or Vercel deploy configs. Websites target self-hosted static `dist/` tarballs, `nginx`, Docker, or `systemd`.
+6. **Related-tests-only**: Never run the full `pytest` or `vitest` test suite — run only the test files covering what changed.
 
-```bash
-bin/om source spring --from met --query "lantern"
-```
+---
 
-Then lay out the pages (`bin/om layout spring issue.json`), check them (`bin/om qa spring`) and
-export (`bin/om export spring`). Every choice is written to `projects/spring/decision_log.json`.
-
-## 3. A Maison issue for a house
+## 3. Your First Magazine (Free)
 
 ```bash
-bin/om maison house new my-house --name "My House" --owner self --lang en --lang ar
+monebod new spring --pipeline editorial-magazine --title "Spring"
+monebod plan spring
+monebod source spring --from met --query "lantern"
 ```
+
+Lay out pages (`monebod layout spring issue.json`), run QA (`monebod qa spring`), and export (`monebod export spring`). Every choice is logged to `projects/spring/decision_log.json`.
+
+---
+
+## 4. A Maison Issue for a House
 
 ```bash
-bin/om maison issue new spring-issue --house my-house --theme Water
+monebod maison house new my-house --name "My House" --owner self --lang en --lang ar
+monebod maison issue new spring-issue --house my-house --theme Water
 ```
 
-Then the stages run in order (`bin/om status spring-issue` shows the next one). Before export,
-four gates must pass: anti-AI-tells, the face gate, the Maison critique (Claude and the local
-models score it; anything under 4 out of 5 goes back) and brand_lint. `maison/README.md` explains
-the house file, the doctrine and the critique.
+Check next stage with `monebod status spring-issue`. Before export, four blocking gates must pass: `qa_anti_ai_tells`, `run_face_gate`, `maison_critique` (Claude + local models; anything under 4/5 returns to the named stage), and `brand_lint`. See [`maison/README.md`](maison/README.md).
 
-## 4. When something costs money
+---
 
-Only Runway generation costs credits. `bin/om generate <project> --prompt "..."` shows the model,
-the number of images and the credits, and asks you. Nothing is spent or recorded until you say
-yes; then Claude makes the call through the Runway connector.
+## 5. Websites, Mobile Apps & Master Guide Workbenches
 
-## 5. Where things are
+- **Website & PWA Builder (`website-builder`)**: Vite+React+TS, Next.js (`output: 'export'` / standalone), Astro, or PWA via `web_scaffold` → `web_design_bridge` → `web_qa_gate` → `web_package_deploy`.
+- **Mobile App Builder (`mobile-app-builder`)**: Flutter (`/home/abood/flutter/bin/flutter`) or Expo/React Native via `mobile_scaffold` → `mobile_asset_kit` → `mobile_qa_gate` → `mobile_package_export` → `export_bundle`.
+- **Monebod Studio (`:4750`)**: `python -m backlot open <project-id>` opens Command Hub, Co-Production Board, NanoBanana Lab, 3D & Relight, Print QA, and App Simulator.
+
+---
+
+## 6. When Something Costs Money
+
+Paid AI image/video generation is gated by explicit election: `monebod generate <project> --prompt "..."` (or `prepare_runway_call`) quotes the model, item count, and credits and asks for approval first. Nothing is spent or recorded until you approve.
+
+---
+
+## 7. Where Things Are
 
 | What | Where |
 |---|---|
-| Rules for Claude | `AGENT_GUIDE.md` |
-| Pipelines | `pipeline_defs/*.yaml`, stage guides in `skills/pipelines/` |
-| Maison | `maison/` |
-| Your projects | `projects/<name>/` (pages, PDFs, `qa/` reports, `decision_log.json`, `PROVENANCE.json`) |
-| Rejected or superseded pictures | `components/` folders beside the work — nothing is deleted |
+| Agent contract & routing | [`AGENT_GUIDE.md`](AGENT_GUIDE.md) |
+| Architecture & 30-pipeline map | [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) |
+| Pipeline manifests (30 total) | `pipeline_defs/*.yaml`, stage directors in `skills/pipelines/` |
+| 7 Master Guide Layer-2 skills | `skills/core/` & `skills/creative/` |
+| Studio MCP server & shims | `mcp_server/monebod_mcp.py` (`openmontage_mcp.py` shim) |
+| Monebod Studio UI & server (`:4750`) | `studio-ui/`, `backlot/` |
+| Maison editorial system | `maison/` |
+| Project workspaces | `projects/<name>/` (artifacts, media, PDFs, `qa/`, `decision_log.json`, `PROVENANCE.json`) |
+| Archived / superseded media | `components/` folders beside the work — nothing is deleted |

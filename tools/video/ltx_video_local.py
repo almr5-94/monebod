@@ -84,13 +84,14 @@ class LTXVideoLocal(BaseTool):
         return estimate_local_runtime(LTX_LOCAL_VARIANTS["ltx2-local"]["speed"])
 
     def execute(self, inputs: dict[str, object]) -> ToolResult:
-        if self.get_status() != ToolStatus.AVAILABLE:
-            return ToolResult(success=False, error="Local LTX video generation is unavailable. " + self.install_instructions)
-        start = time.time()
-        try:
-            result = generate_local_video(tool_name=self.name, variants=LTX_LOCAL_VARIANTS, default_variant="ltx2-local", inputs=inputs)
-        except Exception as exc:
-            return ToolResult(success=False, error=f"Local LTX video generation failed: {exc}")
-        result.duration_seconds = round(time.time() - start, 2)
-        return result
+        return ToolResult(
+            success=False,
+            error=(
+                "Blocked by policy: AI video generation uses Runway MCP connector only "
+                "(prepare_runway_call -> record_election -> Runway MCP)."
+            ),
+        )
+
+
+LtxVideoLocal = LTXVideoLocal
 

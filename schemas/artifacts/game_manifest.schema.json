@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/game_manifest",
+  "title": "Game Manifest",
+  "description": "Structured 2D sprite sheet and playable 2D RPG scene decomposition manifest (Sprite Hop RGBA sheets and Single-Image-to-RPG Phaser 3 builds).",
+  "type": "object",
+  "required": ["version", "mode", "engine", "title", "image_width", "image_height"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "mode": {
+      "type": "string",
+      "enum": ["sprite_sheet", "rpg_2d", "hybrid"]
+    },
+    "engine": {
+      "type": "string",
+      "enum": ["phaser3", "canvas2d", "godot", "html5"]
+    },
+    "title": { "type": "string" },
+    "view_perspective": {
+      "type": "string",
+      "enum": ["platformer", "isometric", "top_down", "side_scroller"]
+    },
+    "background_asset": { "type": "string" },
+    "image_width": { "type": "integer", "minimum": 1 },
+    "image_height": { "type": "integer", "minimum": 1 },
+    "sprite_sheets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "frame_width", "frame_height", "columns", "rows"],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string" },
+          "atlas_path": { "type": "string" },
+          "frame_width": { "type": "integer", "minimum": 1 },
+          "frame_height": { "type": "integer", "minimum": 1 },
+          "columns": { "type": "integer", "minimum": 1 },
+          "rows": { "type": "integer", "minimum": 1 },
+          "fps": { "type": "number", "minimum": 1 },
+          "actions": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "rgba_verified": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "role", "box2d", "collider2d", "y_sort_layer"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "role": {
+            "type": "string",
+            "enum": ["player", "npc", "obstacle", "interactive", "bridge", "water", "walkable", "portal", "item"]
+          },
+          "box2d": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "collider2d": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "y_sort_layer": { "type": "boolean" },
+          "interaction_text": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "controls": {
+      "type": "object",
+      "properties": {
+        "movement": { "type": "string" },
+        "interact_key": { "type": "string" },
+        "jump_key": { "type": "string" }
+      }
+    },
+    "qa_status": {
+      "type": "object",
+      "properties": {
+        "rgba_border_clean": { "type": "boolean" },
+        "atlas_valid": { "type": "boolean" },
+        "playtest_pass": { "type": "boolean" }
+      }
+    },
+    "archived_takes_dir": {
+      "type": "string",
+      "description": "Directory under components/ where rejected sprite takes are archived instead of deleted."
+    }
+  },
+  "additionalProperties": false
+}

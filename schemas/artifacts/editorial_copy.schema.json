@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/editorial_copy",
+  "$id": "monebod/artifacts/editorial_copy",
   "title": "Editorial Copy",
   "description": "All words of a publication, written to the lengths the flatplan allows. Produced by the magazine editorial stage.",
   "type": "object",

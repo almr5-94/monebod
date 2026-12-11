@@ -1,9 +1,20 @@
 {
   "mcpServers": {
-    "openmontage": {
+    "monebod": {
       "command": "./.venv/bin/python",
-      "args": ["-m", "mcp_server.openmontage_mcp"],
+      "args": ["-m", "mcp_server.monebod_mcp"],
       "env": {}
+    },
+    "blender": {
+      "command": "/home/abood/.local/bin/uvx",
+      "args": ["mcp-for-blender"],
+      "env": {
+        "BLENDER_HOST": "127.0.0.1",
+        "BLENDER_PORT": "9876"
+      }
+    },
+    "motion": {
+      "url": "https://mcp.motion.dev"
     },
     "met-museum": {
       "command": "./scripts/met_mcp.sh",

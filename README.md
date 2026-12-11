@@ -1,29 +1,24 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/monty-dark.svg">
-    <img src="assets/monty-light.svg" alt="Monty the Clapper — the official mascot of OpenMontage" width="200">
+    <img src="assets/monty-light.svg" alt="Monty the Clapper — the official mascot of Monebod" width="200">
   </picture>
 </p>
 
-<p align="center"><sub><em>Monty the Clapper — the official mascot of OpenMontage</em></sub></p>
+<p align="center"><sub><em>Monty the Clapper — the official mascot of Monebod</em></sub></p>
 
-<h1 align="center">OpenMontage</h1>
+# Monebod
 
-<p align="center"><strong>The first open-source, agentic video production system.</strong></p>
-
-<p align="center">
-  <a href="https://openmontage.video"><img src="https://img.shields.io/badge/Website-openmontage.video-d14a28?style=for-the-badge" alt="openmontage.video"></a>
-</p>
+**Agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production system — 30 pipelines, 7 Master Guide stacks, Website & Mobile App builders, `monebod` CLI, `monebod` MCP server, and `Monebod Studio` (`:4750`).**
 
 <p align="center">
   <a href="#start-from-a-video-you-already-love">Paste A Video</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
-  <a href="#try-these-prompts">Try These Prompts</a> &nbsp;·&nbsp;
-  <a href="#pipelines">Pipelines</a> &nbsp;·&nbsp;
-  <a href="#how-it-works">How It Works</a> &nbsp;·&nbsp;
-  <a href="#sponsors">Sponsors</a> &nbsp;·&nbsp;
+  <a href="#monebod-studio-4750-cli--mcp-server">Studio (:4750)</a> &nbsp;·&nbsp;
+  <a href="#pipelines-all-30">30 Pipelines</a> &nbsp;·&nbsp;
+  <a href="#the-7-master-guide-technical-stacks">7 Master Guide Stacks</a> &nbsp;·&nbsp;
+  <a href="#website--mobile-app-builders">Web & Mobile Builders</a> &nbsp;·&nbsp;
   <a href="docs/PROVIDERS.md">Providers</a> &nbsp;·&nbsp;
-  <a href="docs/PR_REVIEW_GUIDE.md">Review Guide</a> &nbsp;·&nbsp;
   <a href="AGENT_GUIDE.md">Agent Guide</a>
 </p>
 
@@ -50,7 +45,7 @@
 
 ## Sponsors
 
-> Want to support OpenMontage? [Sponsor the project](https://github.com/sponsors/calesthio).
+> Want to support Monebod? [Sponsor the project](https://github.com/sponsors/calesthio).
 
 <details open>
 <summary>Click to collapse</summary>
@@ -72,13 +67,13 @@
 
 Turn your AI coding assistant into a full video production studio. Describe what you want in plain language — your agent handles research, scripting, asset generation, editing, and final composition.
 
-**Important distinction:** OpenMontage can make image-based videos, but it can also make a real **video video** for free/open-source workflows: the agent builds a corpus from free stock footage and open archives, retrieves actual motion clips, edits them into a timeline, and renders a finished piece. That is not the usual "animate a handful of stills and call it video" trick.
+**Important distinction:** Monebod can produce image-based videos, full **real-footage video** from free stock and open archives, **Blender / Three.js / Babylon.js 3D worlds**, **Nano Banana 3 sprites & 2D games**, **print magazines & Maison campaigns**, **interactive parallax websites**, and **Flutter / Expo mobile apps** — all through one unified pipeline and quality-gate contract.
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/f77ce7a4-68b8-4f94-a287-e94bf50a32e1" width="100%" controls></video>
 </div>
 
-> **"SIGNAL FROM TOMORROW"** — a cinematic sci-fi trailer fully produced through OpenMontage: concept, script, scene plan, Veo-generated motion clips, soundtrack, and Remotion composition.
+> **"SIGNAL FROM TOMORROW"** — a cinematic sci-fi trailer produced through Monebod: concept, script, scene plan, motion clips, soundtrack, and Remotion composition.
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/8daca07f-cdf8-4bec-89c3-9dc2176363fa" width="100%" controls></video>
@@ -108,7 +103,7 @@ Turn your AI coding assistant into a full video production studio. Describe what
   <video src="https://github.com/user-attachments/assets/6815c2d2-17a3-4057-b9a0-893fc9c05bef" width="100%" controls></video>
 </div>
 
-> **"Imagine the Possibilities with OpenMontage"** — seven generated worlds collected into one music-only showcase. Three image models supply campaign, fashion, and miniature-world artwork; four video models expand the journey through architecture, material transformation, a living greenhouse, and a creature encounter. OpenMontage animates the stills, edits the motion, unifies the soundtrack, and closes with Monty the Clapper. Source generation cost: **about $5**.
+> **"Imagine the Possibilities with Monebod"** — seven generated worlds collected into one showcase spanning campaign, fashion, miniature-world, architectural, and creature-encounter sequences, unified in soundtrack and closed with Monty the Clapper.
 
 <div align="center">
   <video src="https://github.com/user-attachments/assets/a524f02a-2d18-42ca-a2c4-d3dc09503546" width="100%" controls></video>
@@ -132,7 +127,7 @@ Turn your AI coding assistant into a full video production studio. Describe what
 
 Starting from a reference video is often faster than starting from a blank prompt.
 
-OpenMontage can start from a **YouTube video, Short, Reel, TikTok, or local clip** and turn it into a grounded production plan:
+Monebod can start from a **YouTube video, Short, Reel, TikTok, or local clip** and turn it into a grounded production plan:
 
 1. **Paste a reference video**
 2. **The agent analyzes transcript, pacing, scenes, keyframes, and style**
@@ -153,33 +148,51 @@ Works with **Claude Code, Cursor, Copilot, Windsurf, Codex** — any AI coding a
 
 ---
 
-## Watch It Happen — The Backlot Living Storyboard
+## Monebod Studio (`:4750`), CLI & MCP Server
 
-Chat tells you what the agent *said*. **Backlot shows you what the production is actually doing** — a local board that fills itself in as the pipeline runs. Stages light up, the script lands as a screenplay page, scene cards shimmer while assets generate, and every provider decision and dollar spent is on the wall.
+Chat tells you what the agent *said*. **Monebod Studio (`http://127.0.0.1:4750`)** (formerly Backlot) shows you what the production is actually doing — a local React/FastAPI/SSE omnimedia workbench (`studio-ui/` + `backlot/`) that watches `projects/` live and surfaces six workspaces: **Command Hub**, **Co-Production Board**, **NanoBanana Lab**, **3D & Relight**, **Print QA**, and **App Simulator** (with dark/light theme and EN/AR `ar-KW-u-nu-latn` Latin-digit localization).
 
-When a production starts, the agent opens it for you automatically. No setup, no reporting — the board derives everything from the project files the pipeline already writes.
+```bash
+python -m backlot open                  # launch Monebod Studio (:4750) — library & workbenches
+python -m backlot open <project-id>     # open one production's live board
+python -m backlot serve --port 4750     # run the server in the foreground (MONEBOD_PORT=4750)
+python scripts/backlot_simulate_run.py  # watch a simulated production live
+```
 
-<p align="center"><img src="docs/images/backlot/board-live.png" alt="Backlot live board — assets generating" width="920"></p>
+### Control Surfaces & Legacy Shims
 
-**The storyboard is now a real approval gate.** Asset generation pauses on a scene-by-scene contact sheet — takes, prompts, per-asset cost, quality scores — so you approve the visuals *before* the render, not after it's too late:
+| Surface | Entrypoint | Purpose |
+|---|---|---|
+| **`monebod` CLI** | `monebod` / `bin/monebod` | Terminal interface calling `lib/studio_api.py` (`actor="human"`): `new`, `status`, `plan`, `stage`, `source`, `generate`, `layout`, `qa`, `export`, `maison` |
+| **`monebod` MCP server** | `python -m mcp_server.monebod_mcp` | Stdio MCP server registered in `.mcp.json` exposing pipeline control, Print/Maison gates, Runway elections, and `run_workbench_tool` (20 studio workbenches) |
+| **Monebod Studio (`:4750`)** | `python -m backlot open` | Local browser UI on port `4750` (`MONEBOD_PORT`, legacy `BACKLOT_PORT` fallback) |
 
-<p align="center"><img src="docs/images/backlot/storyboard.png" alt="Backlot storyboard — filmstrip with takes and renders" width="920"></p>
+> **Legacy compatibility note:** `om` (`bin/om`, `cli/om.py`) and `openmontage-mcp` (`mcp_server/openmontage_mcp.py`) remain available as backwards-compatibility shims forwarding to the `monebod` CLI and `mcp_server/monebod_mcp.py`.
 
-Creative gates hold until you answer. The board shows what's waiting and why; you reply in chat:
+<p align="center"><img src="docs/images/backlot/board-live.png" alt="Monebod Studio live board — assets generating" width="920"></p>
 
-<p align="center"><img src="docs/images/backlot/script-gate.png" alt="Backlot script gate — awaiting approval" width="920"></p>
+**The storyboard is a real approval gate.** Asset generation pauses on a scene-by-scene contact sheet — takes, prompts, per-asset cost, quality scores — so you approve visuals *before* the render:
+
+<p align="center"><img src="docs/images/backlot/storyboard.png" alt="Monebod Studio storyboard — filmstrip with takes and renders" width="920"></p>
+
+Creative gates hold until you answer:
+
+<p align="center"><img src="docs/images/backlot/script-gate.png" alt="Monebod Studio script gate — awaiting approval" width="920"></p>
 
 Every production on your machine, live-first, in the library:
 
-<p align="center"><img src="docs/images/backlot/library.png" alt="Backlot library" width="920"></p>
+<p align="center"><img src="docs/images/backlot/library.png" alt="Monebod Studio library" width="920"></p>
 
-```bash
-python -m backlot open                  # the library — every project on disk
-python -m backlot open <project-id>     # one production's live board
-python scripts/backlot_simulate_run.py  # no production yet? watch a simulated one live
-```
+And when a run finishes, **▶ REPLAY RUN** scrubs the production end-to-end from checkpoint timestamps. See [`backlot/README.md`](backlot/README.md) for the underlying SSE board contract.
 
-And when a run is done, hit **▶ REPLAY RUN** — the whole production replays from its timestamps, scrubbable end to end. See [`backlot/README.md`](backlot/README.md) for how it works.
+## Mandatory Owner Rules
+
+1. **Runway-MCP-only AI video generation**: All AI video generation routes exclusively through `prepare_runway_call` → explicit user approval → `record_election` → Runway MCP (`runway_video`). Local video-diffusion tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video` diffusion graphs) are blocked by policy.
+2. **Subscription-first `claude -p`**: Autonomous long-horizon orchestration uses subscription-first `claude -p` (never `ANTHROPIC_API_KEY` in runtime).
+3. **Never delete media (`components/`)**: Superseded, rejected, or prior media assets are archived under `components/` beside the project — never deleted.
+4. **Latin digits `0-9` only (`ar-KW-u-nu-latn`)**: Even in Arabic/RTL interfaces, PDFs, videos, websites, and mobile apps, never emit Arabic-Indic (`٠-٩`) or Extended Arabic-Indic (`۰-۹`) numerals; always pin `ar-KW-u-nu-latn`.
+5. **Zero Vercel**: Never generate `vercel.json`, `@vercel/*` packages, or Vercel deploy configs. Websites target self-hosted static `dist/` tarballs, `nginx`, Docker, or `systemd`.
+6. **Related-tests-only**: Never run the full `pytest` or `vitest` suite; run only tests covering the modules and files changed.
 
 ---
 
@@ -227,7 +240,7 @@ This repo is built for agentic operation. If you're an OpenClaw-style agent, her
 1. **Read the contract first**
    Start with [`AGENT_GUIDE.md`](AGENT_GUIDE.md), then [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
 2. **Do not improvise the production workflow**
-   OpenMontage is pipeline-driven. Real work goes through `pipeline_defs/`, stage director skills in `skills/pipelines/`, and tool discovery via the registry.
+   Monebod is pipeline-driven. Real work goes through `pipeline_defs/`, stage director skills in `skills/pipelines/`, and tool discovery via the registry.
 3. **Check the actual capability envelope**
    Run:
    ```bash
@@ -261,25 +274,16 @@ SUNO_API_KEY=your-key          # Full songs, instrumentals, any genre
 # Voice & images:
 ELEVENLABS_API_KEY=your-key    # Premium TTS, AI music, sound effects
 OPENAI_API_KEY=your-key        # OpenAI TTS, GPT Image 2 images
-XAI_API_KEY=your-key           # xAI Grok image edits/generation + Grok video generation
-GOOGLE_API_KEY=your-key        # Google Imagen images, Google TTS (700+ voices)
-
-# More video providers:
-ARK_API_KEY=your-key           # Volcengine Ark direct — Seedance 2.0 Standard/Fast/Mini
-HEYGEN_API_KEY=your-key        # HeyGen — VEO, Sora, Runway, Kling via single gateway
-RUNWAY_API_KEY=your-key        # Runway Gen-4 direct
+XAI_API_KEY=your-key           # xAI Grok image edits/generation
+GEMINI_API_KEY=your-key        # Google Nano Banana 3 (RGBA sprites, relighting), Imagen, Google TTS (700+ voices)
+# Note: AI video generation routes exclusively through the Runway MCP connector (prepare_runway_call -> record_election).
+# Note: Autonomous orchestration uses subscription-first `claude -p` (never ANTHROPIC_API_KEY).
 ```
 
 <details>
-<summary><strong>Have a GPU? Unlock free local video generation</strong></summary>
+<summary><strong>Have a GPU? Unlock free local still-image, relight, upscale & Blender rendering</strong></summary>
 
-```bash
-make install-gpu
-
-# Then add to .env:
-VIDEO_GEN_LOCAL_ENABLED=true
-VIDEO_GEN_LOCAL_MODEL=wan2.2-ti2v-5b  # or wan2.1-1.3b, wan2.1-14b, hunyuan-1.5, ltx2-local, cogvideo-5b
-```
+Local GPUs power Real-ESRGAN upscaling, CodeFormer/GFPGAN face restoration, ComfyUI still-image/LoRA/relight workflows, and Blender Cycles/EEVEE Next 3D renders (`tools/analysis/gpu_preflight.py`). Local AI video-diffusion models remain blocked by Monebod's Runway-MCP-only AI video policy.
 
 </details>
 
@@ -294,12 +298,13 @@ You don't need paid API keys to make real videos. Out of the box, `make setup` g
 | **Narration** | Piper TTS | Free offline text-to-speech — real human-sounding narration |
 | **Open footage** | Archive.org + NASA + Wikimedia Commons | Free/open archival footage, educational media, and documentary texture |
 | **Extra stock** | Pexels + Unsplash + Pixabay | Free stock footage/images (developer keys are free to get) |
-| **Composition (React)** | Remotion | React-based rendering — spring-animated image scenes, text cards, stat cards, charts, TikTok-style word-level captions, TalkingHead |
-| **Composition (HTML/GSAP)** | HyperFrames | HTML/CSS/GSAP rendering — kinetic typography, product promos, launch reels, registry blocks, website-to-video, rigged SVG character animation |
-| **Post-production** | FFmpeg | Encoding, subtitle burn-in, audio mixing, color grading |
+| **Composition (React)** | Remotion | React-based rendering — spring-animated scenes, charts, R3F `<ThreeCanvas>`, TikTok-style word captions, TalkingHead |
+| **Composition (HTML/GSAP)** | HyperFrames | HTML/CSS/GSAP rendering — kinetic typography, product promos, website-to-video, rigged SVG character animation (`--workers 1` for WebGL/`<video>`) |
+| **Composition (Generators)** | Motion Canvas | TypeScript generator coroutine choreography (`yield*`, `waitUntil()`) with 48 kHz 16-bit PCM `.wav` pre-sync |
+| **Post-production** | FFmpeg | Encoding, 2-pass linear EBU R128 (`-14 LUFS`) mastering, subtitle burn-in, color grading |
 | **Subtitles** | Built-in | Auto-generated captions with word-level timing |
 
-OpenMontage picks between Remotion and HyperFrames at proposal time (locked as `render_runtime`). Remotion is the default for data-driven explainers and anything using the existing React scene stack; HyperFrames is the default for motion-graphics-heavy briefs that express naturally as HTML + GSAP, including the `character-animation` pipeline's SVG/GSAP rig output. See `skills/core/hyperframes.md` for the full decision matrix.
+Monebod presents available composition runtimes at proposal time and locks `render_runtime`. See [`skills/core/hyperframes.md`](skills/core/hyperframes.md) and [`skills/core/motion-canvas-and-ffmpeg-mastering.md`](skills/core/motion-canvas-and-ffmpeg-mastering.md) for the full engine selection matrix.
 
 **Two free-ish paths:**
 
@@ -359,25 +364,61 @@ Want more? See the full **[Prompt Gallery](PROMPT_GALLERY.md)** for tested promp
 
 ---
 
-## Pipelines
+## Pipelines (All 30)
 
-Each pipeline is a complete production workflow, from idea to finished video — or, for the two print-studio pipelines, from idea to finished images and publications.
+Each pipeline is a complete production workflow in `pipeline_defs/*.yaml`, covering video, 3D worlds, interactive relighting, sprites/2D games, CV telemetry, geospatial maps, print/Maison, websites, and mobile apps:
 
-| Pipeline | What It Produces | Best For |
-|----------|-----------------|----------|
-| **Animated Explainer** | AI-generated explainer with research, narration, visuals, music | Educational content, tutorials, topic breakdowns |
-| **Animation** | Motion graphics, kinetic typography, animated sequences | Social media, product demos, abstract concepts |
-| **Avatar Spokesperson** | Avatar-driven presenter videos | Corporate comms, training, announcements |
-| **Cinematic** | Trailer, teaser, and mood-driven edits | Brand films, teasers, promotional content |
-| **Clip Factory** | Batch of ranked short-form clips from one long source | Repurposing long content for social media |
-| **Documentary Montage** | Thematic montage cut from a CLIP-indexed corpus of free stock footage and open archives (Pexels, Archive.org, NASA, Wikimedia, Unsplash) | Video essays, mood pieces, retrieval-first B-roll edits, real-footage videos without paid generation APIs |
-| **Hybrid** | Source footage + AI-generated support visuals | Enhancing existing footage with graphics |
-| **Localization & Dub** | Subtitle, dub, and translate existing video | Multi-language distribution |
-| **Podcast Repurpose** | Podcast highlights to video | Podcast marketing, audiogram videos |
-| **Screen Demo** | Polished software screen recordings and walkthroughs | Product demos, tutorials, documentation |
-| **Talking Head** | Footage-led speaker videos | Presentations, vlogs, interviews |
-| **Image Studio** | Finished still images at exact sizes: posts, carousels, posters, ad sets, thumbnails — pictures from any image provider, typography set in HTML | Social media, ads, announcements, Arabic and English graphics |
-| **Magazine** | Multi-page magazines, zines, brochures, catalogs and reports as print/screen PDF plus page PNGs | Publications, lookbooks, company magazines, illustrated reports |
+| # | Pipeline | What It Produces | Best For |
+|---|---|---|---|
+| 1 | **`animated-explainer`** | AI-generated explainer with research, narration, visuals, music | Educational content, tutorials, topic breakdowns |
+| 2 | **`animation`** | Motion graphics, kinetic typography, animated sequences | Social media, product demos, abstract concepts |
+| 3 | **`motion-canvas-explainer`** | Motion Canvas generator choreography + HyperFrames + Remotion | Technical & mathematical explainers |
+| 4 | **`character-animation`** | Local rigged SVG/GSAP cartoon character acting | Story-driven explainers & character shorts |
+| 5 | **`avatar-spokesperson`** | Presenter-led avatar & lip-sync videos | Corporate comms, training, announcements |
+| 6 | **`cinematic`** | Trailer, teaser, and mood-driven edits | Brand films, teasers, promotional content |
+| 7 | **`clip-factory`** | Batch of ranked short-form clips from one long source | Repurposing long content for social media |
+| 8 | **`documentary-montage`** | Thematic montage cut from a CLIP-indexed corpus of free stock & open archives | Video essays, mood pieces, real-footage edits |
+| 9 | **`hybrid`** | Source footage + generated support visuals | Enhancing existing footage with graphics |
+| 10 | **`localization-dub`** | Translated subtitles, dubbed audio, optional lip-sync | Multi-language distribution |
+| 11 | **`podcast-repurpose`** | Podcast highlights, waveform videos, EBU R128 mastering | Podcast marketing, audiograms |
+| 12 | **`screen-demo`** | Real software captures & synthetic `TerminalScene` walkthroughs | Product demos, CLI tutorials, docs |
+| 13 | **`talking-head`** | Footage-led speaker edits, silence cuts & captions | Presentations, vlogs, interviews |
+| 14 | **`kli-daily-reel`** | Unattended Arabic 9:16 daily reel (`ar-KW-u-nu-latn`) | Automated daily Arabic reels |
+| 15 | **`beat-synced-mv`** | Beat-synced 2D anime MV (Whisper + `librosa` 8-beat bars, `claude -p`) | Music videos & stylized lyric reels |
+| 16 | **`3d-world-and-film`** | Blender MCP (`:9876`) / pure `bpy` films, Three.js, R3F, Babylon.js | 3D worlds, architectural fly-throughs, procedural films |
+| 17 | **`sprite-and-2d-game`** | Nano Banana 3 RGBA Sprite Hop sheets, live text, Phaser 3 2D RPG | Game prototypes, interactive sprite atlases |
+| 18 | **`parallax-scrollytelling`** | 5-plane RGBA parallax sites & scroll-scrubbed product scrollytelling | Luxury product launches & interactive stories |
+| 19 | **`dynamic-relighting`** | Single-photo G-buffer extraction & Three.js Cook-Torrance relighting | Interactive product/interior relighting |
+| 20 | **`cv-biomechanics-hud`** | 33-keypoint MediaPipe pose, barbell tracking & Savitzky-Golay HUD | Sports form grading & coaching overlays |
+| 21 | **`geospatial-strategy-map`** | Public-data (USGS/MRLC/Census) H3 hex strategy maps | MapLibre GL JS / Three.js data maps |
+| 22 | **`website-builder`** | Vite/React, Next.js (`output: 'export'`), Astro, PWA (`ar-KW-u-nu-latn`, zero Vercel) | Self-hosted production websites & PWAs |
+| 23 | **`mobile-app-builder`** | Flutter & Expo iOS/Android apps (`ar-KW-u-nu-latn`, `AppIcon`/`mipmap-*`) | Cross-platform mobile apps & store kits |
+| 24 | **`image-studio`** | Finished stills, carousels, posters, ad sets, thumbnails | Social media, ads, bilingual graphics |
+| 25 | **`magazine`** | Multi-page magazines, zines, brochures, catalogs, reports (PDF + PNGs) | Publications, lookbooks, illustrated reports |
+| 26 | **`editorial-magazine`** | Art-led magazines: museum art, collage, fashion direction (12 stages) | High-craft art & editorial publications |
+| 27 | **`maison-issue`** | Collectible house art magazine (Maison doctrine & critique gate) | Brand/house collectible issues |
+| 28 | **`maison-drawing-series`** | Numbered drawing plates in one fixed hand with style-lock sheet | Fine-art & editorial illustration series |
+| 29 | **`maison-campaign`** | One-idea luxury campaign: master composition + placement variants | High-art luxury campaigns |
+| 30 | **`framework-smoke`** | Minimal 2-stage Phase 0 contract smoke test | Framework contract verification |
+
+## The 7 Master Guide Technical Stacks
+
+Monebod embeds all 7 Master Guide stacks across Layer-2 skills (`skills/core/`, `skills/creative/`) and `run_workbench_tool` in `mcp_server/monebod_mcp.py`:
+
+1. **Part 1 — Nano Banana 3 Core, RGBA Sprites, Live Text & 2D Games** ([`skills/core/nanobanana-3.md`](skills/core/nanobanana-3.md)): `gemini-nano-banana-3` Interactions & `generateContent` APIs, 8K `output_gcs_uri` guard, `nanobanana_core`, `rgba_asset_auditor` (`caBX` C2PA + alpha QA), `live_surface_text` (`{0,255}` binary masks), `sprite_sheet_builder` (`1024x256` RGBA + TexturePacker `atlas.json`), `image_to_2d_rpg` (Phaser 3), WebGL2 halftone reveal shaders.
+2. **Part 2 — Parallax Web, Scrollytelling, Dynamic Relighting & Thumbnails** ([`skills/creative/parallax-and-scrollytelling.md`](skills/creative/parallax-and-scrollytelling.md), [`skills/creative/dynamic-relighting.md`](skills/creative/dynamic-relighting.md)): 5-plane RGBA optical occlusion (`L0..L4`) with 4:4:4 AVIF/WebP + Vite/GSAP/Lenis, Maison Crumb scroll-scrubbed sequences, Three.js deferred Cook-Torrance G-buffer relighting (`albedo`, `normal`, `depth`, `roughness`), dual-conditioned `@img1`+`@img2` thumbnails.
+3. **Part 3 — 3D Engines & Blender MCP** ([`skills/core/blender-mcp-and-3d-engines.md`](skills/core/blender-mcp-and-3d-engines.md)): Three.js WebGL2/WebGPU + TSL (`three/addons/`), React Three Fiber v8/v9 strict React pairing, Blender 4.5 LTS + `uvx mcp-for-blender` (`127.0.0.1:9876`) with detached `--background --render-anim` deadlock guard, pure-`bpy`/`bmesh` procedural films (`blender_procedural_film`), Babylon.js + Havok, `glb_optimizer` + `gltfjsx`.
+4. **Part 4 — Programmatic Renderers, Motion Engines & FFmpeg Mastering** ([`skills/core/motion-canvas-and-ffmpeg-mastering.md`](skills/core/motion-canvas-and-ffmpeg-mastering.md)): 4-engine `video_compose` (`remotion`, `hyperframes` with `--workers 1` WebGL/`<video>` guard, `motion_canvas` with mandatory 48 kHz 16-bit PCM `.wav` pre-sync, `ffmpeg`), companion timelines (GSAP, Motion, Anime.js v4, Lottie, Theatre.js), 2-pass linear EBU R128 (`-14 LUFS`, `sidechaincompress`), `5x4` visual QA contact sheets.
+5. **Part 5 — Local Open-Source Media & GPU Preflight** ([`skills/creative/beat-synced-anime-mv.md`](skills/creative/beat-synced-anime-mv.md), [`docs/apple-silicon-mps.md`](docs/apple-silicon-mps.md)): `gpu_preflight` (CUDA / SM 12.0 / Apple Silicon MPS) and ComfyUI headless API for still images, LoRA, relight, and upscaling (local AI video diffusion remains blocked under Runway-MCP-only).
+6. **Part 6 — Autonomous Long-Horizon Video & Beat-Synced 2D Anime MV** ([`skills/creative/beat-synced-anime-mv.md`](skills/creative/beat-synced-anime-mv.md)): subscription-first `claude -p` autonomous loop, `beat_shotlist_planner` (Whisper word timestamps + `librosa` HPSS/beat track, 8-beat bar quantization), pure-`bpy` procedural films.
+7. **Part 7 — Procedural 3D Worlds, Zero-Asset DSP Audio, CV Biomechanics & H3 Maps** ([`skills/creative/procedural-worlds-and-dsp-audio.md`](skills/creative/procedural-worlds-and-dsp-audio.md), [`skills/creative/cv-biomechanics-and-h3-maps.md`](skills/creative/cv-biomechanics-and-h3-maps.md)): zero-asset Three.js worlds (`turtle_black_hole`, `twisted_skyline`, `stone_murmuration`), `procedural_dsp_synth` & `podcast_master`, MediaPipe 33-keypoint + Lucas-Kanade/Savitzky-Golay `biomechanics_grader`, USGS/MRLC/Census -> H3 `h3_strategy_map`.
+
+## Website & Mobile App Builders
+
+Documented in [`skills/core/website-and-mobile-engineering.md`](skills/core/website-and-mobile-engineering.md):
+
+- **Website & PWA Builder (`website-builder`)**: Vite + React + TypeScript, Next.js (`output: 'export'` or standalone server — **zero Vercel**), Astro, and PWA via `web_scaffold` → `web_design_bridge` (maps `styles/*.yaml` & `maison/houses/*.yaml` tokens + `ar-KW-u-nu-latn` `formatters.ts`) → `web_qa_gate` (`tsc --noEmit`, build, zero-Vercel scan, `arabic_indic_count == 0`, RTL + Playwright check) → `web_package_deploy` (static `dist/` tarball + `nginx.conf` / `Dockerfile` / `systemd`).
+- **Mobile App Builder (`mobile-app-builder`)**: Flutter (`/home/abood/flutter/bin/flutter`, `DEVELOPMENT_TEAM` signing config, `lib/utils/formatters.dart` with `ar-KW-u-nu-latn`) or Expo/React Native via `mobile_scaffold` → `mobile_asset_kit` (iOS `AppIcon.appiconset` + Android adaptive `mipmap-*` + framed store screenshots) → `mobile_qa_gate` → `mobile_package_export` → `export_bundle` (SHA-256 checksummed omnimedia archive).
 
 Every pipeline follows the same structured flow:
 
@@ -391,17 +432,17 @@ Each stage has a dedicated **director skill** — a markdown instruction file th
 
 ---
 
-## Why OpenMontage?
+## Why Monebod?
 
-Most AI video tools give you a single clip from a prompt. OpenMontage gives you an **end-to-end production pipeline** — the same structured process a real production team follows, automated by your AI agent.
+Most AI tools give you a single clip, image, or page from a prompt. Monebod gives you an **end-to-end omnimedia production system** — the same structured process a real studio team follows, automated by your AI agent.
 
-Most "free AI video" stacks quietly mean "animate still images." OpenMontage can do that too, but it can also build a finished video from **real footage** pulled from free/open sources, ranked semantically, edited intentionally, and rendered as a proper timeline.
+Most "free AI video" stacks quietly mean "animate still images." Monebod can do that too, but it can also build a finished video from **real footage** pulled from free/open sources, **Blender / Three.js / Babylon.js 3D worlds**, **editorial magazines**, **interactive parallax websites**, and **cross-platform mobile apps**.
 
-Edit your own talking-head footage. Generate a fully animated explainer from scratch. Cut a 2-hour podcast into a dozen social clips. Translate and dub your content into 10 languages. Build a cinematic brand teaser from stock footage and AI-generated scenes. **If a production team can make it, OpenMontage can orchestrate it.**
+Edit your own talking-head footage. Generate a fully animated explainer or Motion Canvas lesson from scratch. Cut a 2-hour podcast into social clips. Translate and dub into 10 languages. Ship a bilingual RTL website or Flutter app with Latin digits `0-9` and zero Vercel lock-in. **If a studio can build it, Monebod can orchestrate it.**
 
-- **10+ production pipelines** — explainers, talking heads, screen demos, cinematic trailers, animations, podcasts, localization, documentary montages, character animation, and more
-- **100+ production tools** — spanning video generation, image creation, text-to-speech, music, audio mixing, subtitles, enhancement, and analysis
-- **60+ provider integrations** — cloud APIs, local models, stock libraries, open archives, and production runtimes behind one scored selection layer
+- **30 production pipelines** — video, 3D worlds, Nano Banana 3 sprites/games, CV biomechanics, geospatial H3 maps, Print Studio/Maison, websites, and mobile apps
+- **136+ registry tools & 20 studio workbenches** — spanning video/audio/image, 3D, Motion Canvas, FFmpeg mastering, web/mobile scaffolding, and SHA-256 export bundling
+- **7 Master Guide stacks** — deep Layer-2 & Layer-3 production skills encoding exact invariants, deadlocks, and QA gates
 - **700+ agent skill and production-knowledge files** — pipeline directors, creative techniques, quality checklists, and deep technology knowledge packs that teach the agent how to use every tool like an expert
 - **Reference-driven creation** — paste a video you like and the agent turns it into a grounded, differentiated production plan instead of forcing you to invent the perfect prompt from scratch
 - **Real-footage documentary creation without paid video models** — build actual edited videos from free/open motion footage and archival sources, not just Ken Burns over images
@@ -415,7 +456,7 @@ Edit your own talking-head footage. Generate a fully animated explainer from scr
 
 ## How It Works
 
-OpenMontage uses an **agent-first architecture**. There is no code orchestrator. Your AI coding assistant IS the orchestrator.
+Monebod uses an **agent-first architecture**. There is no code orchestrator. Your AI coding assistant IS the orchestrator.
 
 ```
 You: "Make an explainer video about how black holes form"
@@ -458,39 +499,43 @@ Final video output -- only if self-review passes
 ## Architecture
 
 ```
-OpenMontage/
-├── tools/              # 100+ registered production tools (the agent's hands)
-│   ├── video/          # 20+ generation providers + compose, stitch, trim
+Monebod/
+├── tools/              # 136+ registered production tools (the agent's hands)
+│   ├── video/          # Composition (Remotion, HyperFrames, Motion Canvas, FFmpeg), Runway MCP, stock
 │   ├── audio/          # 10+ speech providers + music, mixing, enhancement
-│   ├── graphics/       # 15+ image providers + diagrams, code snippets, math
+│   ├── graphics/       # Image providers, Blender MCP/bpy, Three.js, Babylon, diagrams, math
 │   ├── enhancement/    # Upscale, bg remove, face enhance, color grade
-│   ├── analysis/       # Transcription, scene detect, frame sampling
+│   ├── analysis/       # Transcription, scene detect, frame sampling, CV/GPU preflight
 │   ├── avatar/         # Talking head, lip sync
+│   ├── publishers/     # Omnimedia export_bundle (SHA-256)
 │   └── subtitle/       # SRT/VTT generation
 │
-├── pipeline_defs/      # YAML pipeline manifests (the agent's playbook)
-├── skills/             # Markdown skill files (the agent's knowledge)
+├── mcp_server/         # monebod MCP server (openmontage_mcp.py backwards-compat shim)
+├── studio-ui/          # Monebod Studio React/Tailwind UI (Command Hub, NanoBanana Lab, etc.)
+├── backlot/            # Monebod Studio FastAPI/SSE server (:4750)
+├── pipeline_defs/      # 30 YAML pipeline manifests (the agent's playbook)
+├── skills/             # Layer 2 Markdown skill files (including 7 Master Guide stacks)
 │   ├── pipelines/      # Per-pipeline stage director skills
 │   ├── creative/       # Creative technique skills
-│   ├── core/           # Core tool skills
-│   └── meta/           # Reviewer, checkpoint protocol
+│   ├── core/           # Core tool & Master Guide skills
+│   └── meta/           # Reviewer, checkpoint protocol, taste direction, print production
 │
-├── schemas/            # 20+ JSON Schemas (contract validation)
+├── schemas/            # 40+ JSON Schemas (contract validation)
 ├── styles/             # Visual style playbooks (YAML)
 ├── remotion-composer/  # React/Remotion video composition engine
-├── lib/                # Core infrastructure (config, checkpoints, pipeline loader)
+├── lib/                # Core infrastructure (studio_api, config, checkpoints, pipeline loader)
 └── tests/              # Contract tests, QA integration tests, eval harness
 ```
 
 ### Three-Layer Knowledge Architecture
 
 ```
-Layer 1: tools/ + pipeline_defs/     "What exists" — executable capabilities + orchestration
-Layer 2: skills/                     "How to use it" — OpenMontage conventions and quality bars
+Layer 1: tools/ + pipeline_defs/     "What exists" — executable capabilities + 30 manifests
+Layer 2: skills/                     "How to use it" — Monebod conventions, 7 Master Guide stacks & QA bars
 Layer 3: .agents/skills/             "How it works" — external technology knowledge packs
 ```
 
-Each tool declares which Layer 3 skills it relies on. The agent reads Layer 1 to know what's available, Layer 2 to know how OpenMontage wants it used, and Layer 3 for deep technical knowledge when needed.
+Each tool declares which Layer 3 skills it relies on. The agent reads Layer 1 to know what's available, Layer 2 to know how Monebod wants it used, and Layer 3 for deep technical knowledge when needed.
 
 ---
 
@@ -659,11 +704,11 @@ Built-in render profiles for every major platform:
 
 ## Production Governance
 
-OpenMontage treats video production like real engineering — with quality gates, audit trails, and enforcement at every stage.
+Monebod treats omnimedia, web, and mobile production like real engineering — with quality gates, audit trails, and policy enforcement at every stage.
 
 ### Quality Gates
 
-- **Human approval gates are enforced, not suggested** — proposal, script, scene plan, generated assets, and publish all pause for your sign-off. The checkpoint writer rejects a "completed" gated stage without recorded approval, and every superseded checkpoint is archived so the audit trail (including gate transitions) survives revisions. Review happens visually on the [Backlot board](#watch-it-happen--the-backlot-living-storyboard).
+- **Human approval gates are enforced, not suggested** — proposal, script, scene plan, generated assets, and publish all pause for your sign-off. The checkpoint writer rejects a "completed" gated stage without recorded approval, and every superseded checkpoint is archived so the audit trail survives revisions. Superseded media is archived to `components/`, never deleted. Review happens visually on [Monebod Studio (`:4750`)](#monebod-studio-4750-cli--mcp-server).
 - **Pre-compose validation** — blocks render if the delivery promise is violated (e.g. "motion-led" video with 80% still images), slideshow risk score is critical, or renderer family is missing. Catches broken plans before wasting GPU time.
 - **Post-render self-review** — after every render, the runtime runs ffprobe validation, extracts frames at 4 positions to check for black frames and broken overlays, analyzes audio levels for silence and clipping, verifies the delivery promise was honored, and checks subtitle presence. If the review fails, the video is not presented.
 - **Slideshow risk scoring** — 6-dimension analysis (repetition, decorative visuals, weak motion, shot intent, typography overreliance, unsupported cinematic claims) prevents "animated PowerPoint" outputs.
@@ -696,7 +741,7 @@ No surprise bills. The agent tells you what it will cost before it spends.
 
 ## Agent Compatibility
 
-OpenMontage works with any AI coding assistant that can read files and execute Python. Dedicated instruction files are included for:
+Monebod works with any AI coding assistant that can read files and execute Python. Dedicated instruction files are included for:
 
 | Platform | Config File |
 |----------|------------|
@@ -714,7 +759,7 @@ All platform files point to the shared `AGENT_GUIDE.md` (operating guide and age
 
 ## Contributing
 
-OpenMontage is built to be extended. The two most common contributions:
+Monebod is built to be extended. The two most common contributions:
 
 ### Adding a New Tool
 
@@ -753,12 +798,11 @@ For bugs, feature requests, and workflow discussions, use [GitHub Issues](https:
 
 ## Testing
 
-```bash
-# Run contract tests (no API keys needed)
-make test-contracts
+Run **only the related tests covering your changed files** — never run the full `pytest` or `vitest` test suite:
 
-# Run all tests
-make test
+```bash
+# Run targeted contract tests covering your changed files
+.venv/bin/python -m pytest tests/contracts/test_phase0_contracts.py tests/contracts/test_pipeline_catalog.py
 ```
 
 ---
@@ -781,8 +825,8 @@ make test
 
 ---
 
-**OpenMontage** — Production-grade video with real quality enforcement, orchestrated by your AI assistant.
+**Monebod** — Production-grade omnimedia, 3D, web, and mobile orchestration with real quality enforcement, driven by your AI assistant.
 
 If this project looks useful to you, a ⭐ would really mean a lot — it helps others discover it too.
 
-If you'd like to go further, [sponsor the project](https://github.com/sponsors/calesthio) — OpenMontage is built nights and weekends, and your support makes that sustainable.
+If you'd like to go further, [sponsor the project](https://github.com/sponsors/calesthio) — Monebod is built nights and weekends, and your support makes that sustainable.

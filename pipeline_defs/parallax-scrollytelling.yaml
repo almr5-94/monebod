@@ -1,0 +1,158 @@
+name: parallax-scrollytelling
+version: "1.0"
+description: >
+  Multi-plane RGBA parallax website and scroll-scrubbed product scrollytelling pipeline
+  (BRIO multi-layer z-stack + Maison Crumb scroll-scrubbed frame sequence). Generates
+  registered transparent PNG/WebP depth layers, weaves semantic HTML typography between
+  raster planes, optimizes Core Web Vitals, and exports social carousels/thumbnails.
+category: interactive
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/parallax-scrollytelling/executive-producer
+  - pipelines/parallax-scrollytelling/brief-director
+  - pipelines/parallax-scrollytelling/concept-director
+  - pipelines/parallax-scrollytelling/asset-director
+  - pipelines/parallax-scrollytelling/render-director
+  - pipelines/parallax-scrollytelling/review-director
+  - pipelines/parallax-scrollytelling/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/parallax-scrollytelling/executive-producer
+  budget_default_usd: 2.50
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 30
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - premium-minimalist
+  also_works:
+    - flat-motion-graphics
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/parallax-scrollytelling/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Narrative arc and scroll progress milestones (0.00 to 1.00) defined
+      - Master resolution (e.g. 2560x1440) and Core Web Vitals targets locked
+      - Language, RTL support (ar-KW-u-nu-latn), and Latin digits 0-9 requirement recorded
+    success_criteria:
+      - Schema-valid brief with scroll scene outline
+
+  - name: concept
+    skill: pipelines/parallax-scrollytelling/concept-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - studio_proposal
+      - scrollytelling_spec
+      - decision_log
+    tools_available:
+      - nanobanana_core
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Architecture chosen (multi_plane_parallax, scrubbed_sequence, or hybrid)
+      - Deterministic z-index and data-depth stack planned with typography occlusion layers
+      - Non-Vercel deployment target selected
+    success_criteria:
+      - Schema-valid studio_proposal and initial scrollytelling_spec
+
+  - name: assets
+    skill: pipelines/parallax-scrollytelling/asset-director
+    required_artifacts_in:
+      - scrollytelling_spec
+      - studio_proposal
+    produces:
+      - asset_manifest
+      - carousel_deck
+    tools_available:
+      - nanobanana_core
+      - rgba_asset_auditor
+      - multimodal_thumbgen
+      - carousel_slicer
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - All multi-plane layers share identical master dimensions and register at scrollProgress=0.5
+      - Alpha transparency verified via rgba_asset_auditor and compressed cleanly
+      - Rejected layer takes archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest and optional carousel_deck
+
+  - name: build
+    skill: pipelines/parallax-scrollytelling/render-director
+    required_artifacts_in:
+      - scrollytelling_spec
+      - asset_manifest
+    produces:
+      - web_app_spec
+    tools_available:
+      - parallax_site_builder
+      - crumb_scrollytelling
+      - web_scaffold
+      - web_design_bridge
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Vite + GSAP ScrollTrigger + Lenis smooth scroll wired cleanly
+      - HTML typography interleaves between L0..L3 z-index planes for true optical occlusion
+      - Zero Vercel references in scaffold or deploy config
+    success_criteria:
+      - Schema-valid web_app_spec and runnable Vite bundle
+
+  - name: qa
+    skill: pipelines/parallax-scrollytelling/review-director
+    required_artifacts_in:
+      - scrollytelling_spec
+      - web_app_spec
+    produces:
+      - quality_gate
+    tools_available:
+      - web_qa_gate
+      - visual_qa_gate
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Scroll checkpoints verified visually across desktop and mobile viewports
+      - Core Web Vitals (LCP, CLS) and Latin digits 0-9 verified
+    success_criteria:
+      - Schema-valid quality_gate with pass true
+
+  - name: publish
+    skill: pipelines/parallax-scrollytelling/publish-director
+    required_artifacts_in:
+      - quality_gate
+      - web_app_spec
+    produces:
+      - publish_log
+    tools_available:
+      - web_package_deploy
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Static site package built for non-Vercel target and companion carousel/thumbnails bundled
+    success_criteria:
+      - Schema-valid publish_log

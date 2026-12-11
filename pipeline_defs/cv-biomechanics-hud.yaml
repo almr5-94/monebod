@@ -1,0 +1,181 @@
+name: cv-biomechanics-hud
+version: "1.0"
+description: >
+  Computer-vision sports and exercise biomechanics analyzer and coaching HUD video pipeline.
+  Runs 33-keypoint pose tracking on workout footage, segments reps and movement phases,
+  computes joint-angle deductions and bar velocity metrics, and renders an annotated
+  telemetry HUD video with synchronized coaching callouts.
+category: cv
+stability: beta
+
+default_checkpoint_policy: guided
+
+reference_input:
+  supported: true
+  analysis_depth: standard
+  analysis_tools:
+    - video_analyzer
+    - frame_sampler
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/cv-biomechanics-hud/executive-producer
+  - pipelines/cv-biomechanics-hud/idea-director
+  - pipelines/cv-biomechanics-hud/script-director
+  - pipelines/cv-biomechanics-hud/scene-director
+  - pipelines/cv-biomechanics-hud/asset-director
+  - pipelines/cv-biomechanics-hud/edit-director
+  - pipelines/cv-biomechanics-hud/compose-director
+  - pipelines/cv-biomechanics-hud/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+  - meta/animation-runtime-selector
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/cv-biomechanics-hud/executive-producer
+  budget_default_usd: 1.00
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 25
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - minimalist-diagram
+  also_works:
+    - flat-motion-graphics
+  custom_allowed: true
+
+stages:
+  - name: idea
+    skill: pipelines/cv-biomechanics-hud/idea-director
+    produces:
+      - brief
+      - decision_log
+    tools_available:
+      - gpu_preflight
+      - biomechanics_grader
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Exercise type, camera view (side/front/rear/45_deg), and grading rubric defined
+      - Both Remotion and HyperFrames runtimes presented for HUD overlay rendering
+      - Latin digits 0-9 enforced for all live joint angles, speeds, and scores
+    success_criteria:
+      - Schema-valid brief and decision_log
+
+  - name: script
+    skill: pipelines/cv-biomechanics-hud/script-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - script
+      - cv_telemetry
+    tools_available:
+      - biomechanics_grader
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Pose Landmarker keypoint extraction and rep segmentation verified on source footage
+      - Coaching cues derived directly from measured joint deductions and velocity drops
+    success_criteria:
+      - Schema-valid script and cv_telemetry
+
+  - name: scene_plan
+    skill: pipelines/cv-biomechanics-hud/scene-director
+    required_artifacts_in:
+      - script
+      - cv_telemetry
+    produces:
+      - scene_plan
+    tools_available:
+      - cv_tracked_overlay
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - HUD layout zones (phase bar, live joint telemetry, rep summary card, cue banner) avoid occluding lifter
+    success_criteria:
+      - Schema-valid scene_plan
+
+  - name: assets
+    skill: pipelines/cv-biomechanics-hud/asset-director
+    required_artifacts_in:
+      - scene_plan
+      - cv_telemetry
+    produces:
+      - asset_manifest
+    tools_available:
+      - biomechanics_grader
+      - cv_tracked_overlay
+      - tts_selector
+      - music_library
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Tracked skeleton/bar-path overlay frames and optional coaching voiceover generated cleanly
+      - Rejected render overlays archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest
+
+  - name: edit
+    skill: pipelines/cv-biomechanics-hud/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+      - cv_telemetry
+    produces:
+      - edit_decisions
+    tools_available:
+      - audio_mixer
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Phase transitions and coaching banner triggers aligned to exact rep timestamps
+    success_criteria:
+      - Schema-valid edit_decisions
+
+  - name: compose
+    skill: pipelines/cv-biomechanics-hud/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    produces:
+      - render_report
+      - final_review
+    tools_available:
+      - cv_tracked_overlay
+      - video_compose
+      - hyperframes_compose
+      - remotion_caption_burn
+      - ffmpeg_mastering
+      - audio_mixer
+      - visual_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Telemetry values, units (deg, m/s, cm, mm), and phase bar verified in sampled frames
+      - All numerals rendered as Latin digits 0-9
+    success_criteria:
+      - Schema-valid render_report and final_review
+
+  - name: publish
+    skill: pipelines/cv-biomechanics-hud/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+    produces:
+      - publish_log
+    tools_available:
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Annotated HUD video and cv_telemetry JSON report bundled cleanly
+    success_criteria:
+      - Schema-valid publish_log

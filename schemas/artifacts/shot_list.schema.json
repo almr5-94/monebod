@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/shot_list",
+  "$id": "monebod/artifacts/shot_list",
   "title": "Shot List",
   "description": "Fashion / campaign direction (fashion-direction skill): treatments, cast notes and one entry per shot with a Runway-ready prompt. No brand or living-artist names (brand_lint).",
   "type": "object",

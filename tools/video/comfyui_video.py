@@ -409,6 +409,13 @@ class ComfyUIVideo(BaseTool):
         return 240.0  # ~4 min
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
+        return ToolResult(
+            success=False,
+            error=(
+                "Blocked by policy: AI video generation uses Runway MCP connector only "
+                "(prepare_runway_call -> record_election -> Runway MCP)."
+            ),
+        )
         custom_workflow = bool(
             inputs.get("workflow_json") or inputs.get("workflow_path")
         )

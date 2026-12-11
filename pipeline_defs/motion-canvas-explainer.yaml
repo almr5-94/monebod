@@ -1,0 +1,198 @@
+name: motion-canvas-explainer
+version: "1.0"
+description: >
+  Programmatic motion-graphics explainer pipeline combining generator-based choreography
+  (Motion Canvas), HTML-native motion (HyperFrames), and React/Three.js halftone 3D
+  compositing (Remotion). Built for technical explainers, POCKETSFLOW-style commercial
+  sequences, and algorithm/architecture visualizations with strict visual QA gates.
+category: animation
+stability: beta
+
+default_checkpoint_policy: guided
+
+reference_input:
+  supported: true
+  analysis_depth: standard
+  analysis_tools:
+    - video_analyzer
+    - transcript_fetcher
+    - scene_detect
+    - frame_sampler
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/motion-canvas-explainer/executive-producer
+  - pipelines/motion-canvas-explainer/research-director
+  - pipelines/motion-canvas-explainer/proposal-director
+  - pipelines/motion-canvas-explainer/script-director
+  - pipelines/motion-canvas-explainer/scene-director
+  - pipelines/motion-canvas-explainer/asset-director
+  - pipelines/motion-canvas-explainer/edit-director
+  - pipelines/motion-canvas-explainer/compose-director
+  - pipelines/motion-canvas-explainer/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+  - meta/animation-runtime-selector
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/motion-canvas-explainer/executive-producer
+  budget_default_usd: 1.50
+  max_revisions_per_stage: 3
+  max_send_backs: 3
+  max_wall_time_minutes: 30
+
+compatible_playbooks:
+  recommended:
+    - flat-motion-graphics
+    - minimalist-diagram
+  also_works:
+    - clean-professional
+    - premium-minimalist
+  custom_allowed: true
+
+stages:
+  - name: research
+    skill: pipelines/motion-canvas-explainer/research-director
+    produces:
+      - research_brief
+    tools_available: []
+    checkpoint_required: false
+    human_approval_default: false
+    review_focus:
+      - Core technical concepts decomposed into visualizable primitives and signal flows
+      - Audience level and misconception hooks grounded in sourced research
+    success_criteria:
+      - Schema-valid research_brief
+
+  - name: proposal
+    skill: pipelines/motion-canvas-explainer/proposal-director
+    required_artifacts_in:
+      - research_brief
+    produces:
+      - proposal_packet
+      - decision_log
+    tools_available:
+      - gpu_preflight
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Both Remotion and HyperFrames (plus Motion Canvas coroutine option) presented to user
+      - render_runtime_selection recorded in decision_log
+      - Deterministic render contract (fps, resolution, typography, palette) locked
+    success_criteria:
+      - Schema-valid proposal_packet with explicit render_runtime selection
+
+  - name: script
+    skill: pipelines/motion-canvas-explainer/script-director
+    required_artifacts_in:
+      - proposal_packet
+    produces:
+      - script
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Narration sections timed cleanly with visual cue markers and Latin digits 0-9
+      - Arabic/RTL sections pinned to ar-KW-u-nu-latn where applicable
+    success_criteria:
+      - Schema-valid script
+
+  - name: scene_plan
+    skill: pipelines/motion-canvas-explainer/scene-director
+    required_artifacts_in:
+      - script
+      - proposal_packet
+    produces:
+      - scene_plan
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Every scene defines explicit generator transitions, signal bindings, or halftone 3D overlays
+      - Timecode HUD and card choreography prevent static slideshow frames
+    success_criteria:
+      - Schema-valid scene_plan
+
+  - name: assets
+    skill: pipelines/motion-canvas-explainer/asset-director
+    required_artifacts_in:
+      - scene_plan
+      - script
+    produces:
+      - asset_manifest
+    tools_available:
+      - tts_selector
+      - music_library
+      - procedural_dsp_synth
+      - threejs_world
+      - multimodal_thumbgen
+      - nanobanana_core
+      - rgba_asset_auditor
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Voiceover pacing, music bed, and optional 3D halftone or RGBA assets verified
+      - Rejected takes archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest
+
+  - name: edit
+    skill: pipelines/motion-canvas-explainer/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    produces:
+      - edit_decisions
+    tools_available:
+      - audio_mixer
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Narration-to-motion sync points and beat cues locked frame-accurately
+    success_criteria:
+      - Schema-valid edit_decisions
+
+  - name: compose
+    skill: pipelines/motion-canvas-explainer/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    produces:
+      - render_report
+      - final_review
+    tools_available:
+      - hyperframes_compose
+      - video_compose
+      - remotion_caption_burn
+      - ffmpeg_mastering
+      - audio_mixer
+      - visual_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Rendered via elected runtime (HyperFrames, Remotion, or Motion Canvas + FFmpeg)
+      - Visual QA gate sampled key frames for text legibility, overlap, and Latin digits 0-9
+    success_criteria:
+      - Schema-valid render_report and final_review
+
+  - name: publish
+    skill: pipelines/motion-canvas-explainer/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+    produces:
+      - publish_log
+    tools_available:
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Master MP4, captions, and thumbnail exported with clean naming
+    success_criteria:
+      - Schema-valid publish_log

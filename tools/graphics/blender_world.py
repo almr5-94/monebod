@@ -24,18 +24,28 @@ from tools.base_tool import (
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_PORTABLE_BLENDER = (
+_PORTABLE_BLENDER_WINDOWS = (
     _REPO_ROOT / ".runtime" / "blender" / "blender-4.5.10-windows-x64" / "blender.exe"
 )
+_PORTABLE_BLENDER_LINUX = (
+    _REPO_ROOT / ".runtime" / "blender" / "blender-4.5-linux-x64" / "blender"
+)
+_SYSTEM_BLENDER_LINUX = Path("/opt/blender-4.5/blender")
 _RUNTIME_SCRIPT = Path(__file__).resolve().parent / "templates" / "blender-world-runtime.py"
 
 
 def find_blender() -> Path | None:
+    """Locate the Blender 4.5+ executable across Linux, portable, and PATH installs."""
     configured = os.environ.get("BLENDER_PATH")
-    if configured and Path(configured).is_file():
-        return Path(configured).resolve()
-    if _PORTABLE_BLENDER.is_file():
-        return _PORTABLE_BLENDER.resolve()
+    if configured:
+        configured_path = Path(configured).expanduser()
+        if configured_path.is_file():
+            return configured_path.resolve()
+
+    for candidate in (_SYSTEM_BLENDER_LINUX, _PORTABLE_BLENDER_LINUX, _PORTABLE_BLENDER_WINDOWS):
+        if candidate.is_file():
+            return candidate.resolve()
+
     discovered = shutil.which("blender")
     return Path(discovered).resolve() if discovered else None
 
@@ -55,15 +65,15 @@ class BlenderWorld(BaseTool):
     version = "0.3.0"
     tier = ToolTier.GENERATE
     capability = "3d_world_rendering"
-    provider = "blender"
+    provider = "monebod"
     stability = ToolStability.BETA
     execution_mode = ExecutionMode.SYNC
     determinism = Determinism.SEEDED
     runtime = ToolRuntime.LOCAL_GPU
     dependencies: list[str] = []
     install_instructions = (
-        "Install Blender 4.5 LTS, set BLENDER_PATH, or place the portable runtime at "
-        ".runtime/blender/blender-4.5.10-windows-x64/blender.exe."
+        "Install Blender 4.5 LTS at /opt/blender-4.5/blender, ensure 'blender' is on PATH, "
+        "set BLENDER_PATH, or place a portable runtime under .runtime/blender/."
     )
     agent_skills = [
         "3d-asset-generation", "threejs-world-generation", "threejs-loaders", "threejs-materials",
@@ -135,13 +145,37 @@ class BlenderWorld(BaseTool):
         operation = str(inputs.get("operation") or "")
         if operation == "doctor":
             process = subprocess.run(
-                [str(blender), "--background", "--python-expr", "import bpy; print('OPENMONTAGE_BLENDER=' + bpy.app.version_string)"],
+                [
+                    str(blender),
+                    "--background",
+                    "--python-expr",
+                    "import bpy; print('MONEBOD_BLENDER=' + bpy.app.version_string); "
+                    "print('OPENMONTAGE_BLENDER=' + bpy.app.version_string)",
+                ],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
             )
-            ok = process.returncode == 0 and "OPENMONTAGE_BLENDER=" in process.stdout
+            version_line = next(
+                (
+                    line for line in process.stdout.splitlines()
+                    if line.startswith("MONEBOD_BLENDER=")
+                ),
+                "",
+            )
+            if not version_line:
+                version_line = next(
+                    (
+                        line for line in process.stdout.splitlines()
+                        if line.startswith("OPENMONTAGE_BLENDER=")
+                    ),
+                    "",
+                )
+            ok = process.returncode == 0 and bool(version_line)
             return ToolResult(
                 success=ok,
-                data={"blender_path": str(blender), "version_line": next((line for line in process.stdout.splitlines() if line.startswith("OPENMONTAGE_BLENDER=")), "")},
+                data={
+                    "blender_path": str(blender),
+                    "version_line": version_line,
+                },
                 error=None if ok else (process.stderr or process.stdout)[-1000:],
                 model="blender-4.5-lts",
             )

@@ -61,9 +61,10 @@ def test_default_cache_dir_uses_env_override(monkeypatch, tmp_path):
 
 
 def test_default_cache_dir_falls_back_to_home(monkeypatch):
+    monkeypatch.delenv("MONEBOD_CACHE_DIR", raising=False)
     monkeypatch.delenv("OPENMONTAGE_CACHE_DIR", raising=False)
     result = default_cache_dir()
-    assert result == Path.home() / ".openmontage" / "clips_cache"
+    assert result == Path.home() / ".monebod" / "clips_cache"
 
 
 def test_default_max_total_bytes_respects_env_override(monkeypatch):

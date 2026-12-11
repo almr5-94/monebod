@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/studio_proposal",
+  "$id": "monebod/artifacts/studio_proposal",
   "title": "Studio Proposal",
   "description": "Concept options, the elected tool plan and an honest cost estimate for a print or image job. The approval gate: no paid generation before approval.status is approved.",
   "type": "object",

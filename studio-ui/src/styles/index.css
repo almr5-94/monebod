@@ -1,0 +1,357 @@
+/* ==========================================================================
+   OPENMONTAGE BACKLOT STUDIO UI
+   Cinema Dark-Room + Warm Archival Paper Design System
+   Local OFL-1.1 typography only — zero external CDN requests.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodonimoda/BodoniModa-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodonimoda/BodoniModa-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodonimoda/BodoniModa-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bodoni Moda Display";
+  src: url("/fonts/bodonimoda/BodoniModa-Display.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bodoni Moda Display";
+  src: url("/fonts/bodonimoda/BodoniModa-DisplayItalic.ttf") format("truetype");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("/fonts/ebgaramond/EBGaramond-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("/fonts/ebgaramond/EBGaramond-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("/fonts/ebgaramond/EBGaramond-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("/fonts/ebgaramond/EBGaramond-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/fonts/cormorantgaramond/CormorantGaramond-Light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/fonts/cormorantgaramond/CormorantGaramond-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/fonts/cormorantgaramond/CormorantGaramond-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/fonts/cormorantgaramond/CormorantGaramond-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/hankengrotesk/HankenGrotesk-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/hankengrotesk/HankenGrotesk-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibmplexmono/IBMPlexMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibmplexmono/IBMPlexMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/amiri/Amiri_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/amiri/Amiri_700Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("/fonts/ibmplexsansarabic/IBMPlexSansArabic_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("/fonts/ibmplexsansarabic/IBMPlexSansArabic_700Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cairo";
+  src: url("/fonts/cairo/Cairo_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cairo";
+  src: url("/fonts/cairo/Cairo_700Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almarai";
+  src: url("/fonts/almarai/Almarai_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Almarai";
+  src: url("/fonts/almarai/Almarai_700Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0c;
+  --surface: #101013;
+  --surface-2: #16161a;
+  --surface-3: #1c1c21;
+  --border: #232329;
+  --border-soft: #1a1a1f;
+  --text: #ececef;
+  --text-2: #a0a0a9;
+  --text-3: #686873;
+  --amber: #f0a83c;
+  --amber-dim: rgba(240, 168, 60, 0.14);
+  --green: #4fc283;
+  --green-dim: rgba(79, 194, 131, 0.12);
+  --red: #e5544b;
+  --red-dim: rgba(229, 84, 75, 0.12);
+  --blue: #6aa1ff;
+  --cream: #f2e9d5;
+  --cream-shade: #e5d9be;
+  --cream-ink: #29231a;
+  --cream-ink-2: #6b5f4a;
+  --bg-vignette: radial-gradient(1200px 620px at 50% -110px, #131319 0%, var(--bg) 72%);
+  --grain-opacity: 0.032;
+  --scroll-thumb: #26262e;
+  --scroll-thumb-hover: #34343e;
+  --clapper-a: #2c2c33;
+  --clapper-b: #101013;
+  --script-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --modal-backdrop: rgba(5, 5, 7, 0.82);
+
+  --sans: "Hanken Grotesk", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --display: "Bodoni Moda Display", "Bodoni Moda", "Amiri", Georgia, serif;
+  --editorial: "EB Garamond", "Cormorant Garamond", "Amiri", Georgia, serif;
+  --arabic: "IBM Plex Sans Arabic", "Cairo", "Almarai", sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #efe4c9;
+  --surface: #fff9ec;
+  --surface-2: #f7edda;
+  --surface-3: #ead8b5;
+  --border: #d7c291;
+  --border-soft: #e7d7b1;
+  --text: #2c2419;
+  --text-2: #766750;
+  --text-3: #998768;
+  --amber: #b8522d;
+  --amber-dim: rgba(184, 82, 45, 0.12);
+  --green: #2f7b4e;
+  --green-dim: rgba(47, 123, 78, 0.12);
+  --red: #b84a3b;
+  --red-dim: rgba(184, 74, 59, 0.11);
+  --blue: #3f6f8f;
+  --cream: #fff1c8;
+  --cream-shade: #ead39d;
+  --cream-ink: #2b251b;
+  --cream-ink-2: #806f50;
+  --bg-vignette:
+    radial-gradient(1200px 560px at 50% -120px, rgba(255, 248, 224, 0.8), transparent 72%),
+    linear-gradient(180deg, rgba(255, 248, 229, 0.96) 0%, rgba(244, 230, 195, 0.94) 54%, rgba(232, 213, 171, 0.98) 100%),
+    repeating-linear-gradient(90deg, rgba(116, 83, 41, 0.035) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(0deg, rgba(116, 83, 41, 0.028) 0 1px, transparent 1px 28px);
+  --grain-opacity: 0.024;
+  --scroll-thumb: #c5ad78;
+  --scroll-thumb-hover: #9b7b47;
+  --clapper-a: #2f2619;
+  --clapper-b: #d9a836;
+  --script-shadow: 0 34px 80px -48px rgba(93, 68, 35, 0.65), 0 1px 0 rgba(255, 252, 238, 0.86) inset;
+  --modal-backdrop: rgba(52, 38, 22, 0.44);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image: var(--bg-vignette);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[dir="rtl"] body {
+  font-family: var(--arabic);
+}
+
+/* Subtle dark-room film grain */
+body::after {
+  content: "";
+  position: fixed;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 90;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+  opacity: var(--grain-opacity);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 6px;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.clapper-bar {
+  background: repeating-linear-gradient(
+    -52deg,
+    var(--clapper-a) 0 8px,
+    var(--clapper-b) 8px 16px
+  );
+}
+
+.studio-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+}
+
+.paper-card {
+  background: linear-gradient(180deg, var(--cream) 0%, var(--cream-shade) 100%);
+  color: var(--cream-ink);
+  box-shadow: var(--script-shadow);
+}
+
+.keycap {
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  box-shadow: 0 1px 0 var(--border);
+}
+
+@keyframes tallyPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+.tally-pulse {
+  animation: tallyPulse 1.8s ease-in-out infinite;
+}

@@ -842,3 +842,47 @@ def validate_accessibility(playbook: dict) -> dict:
         "total_issues": len(issues),
         "issues": issues,
     }
+
+
+# ---------------------------------------------------------------------------
+# Locale & Latin-digit helpers (ar-KW-u-nu-latn, ASCII 0-9 everywhere)
+# ---------------------------------------------------------------------------
+
+AR_KW_LATN_LOCALE = "ar-KW-u-nu-latn"
+
+_ARABIC_INDIC_DIGIT_TRANS = str.maketrans(
+    {
+        **{chr(0x0660 + i): str(i) for i in range(10)},
+        **{chr(0x06F0 + i): str(i) for i in range(10)},
+    }
+)
+
+
+def format_latin_digits(text_or_num: Any) -> str:
+    """Normalize Arabic-Indic and Extended Arabic-Indic numerals to ASCII 0-9.
+
+    Preserves all non-digit characters and handles strings, numbers, or None.
+    """
+    if text_or_num is None:
+        return ""
+    return str(text_or_num).translate(_ARABIC_INDIC_DIGIT_TRANS)
+
+
+def ar_kw_latn_hint(
+    locale: Optional[str] = None,
+    rtl: bool = True,
+) -> dict[str, Any]:
+    """Return locale/typography hints pinning Arabic/RTL numerals to ``ar-KW-u-nu-latn``."""
+    raw_locale = (locale or "").strip()
+    if not raw_locale or raw_locale.lower().startswith("ar"):
+        pinned_locale = AR_KW_LATN_LOCALE
+    else:
+        pinned_locale = raw_locale
+    return {
+        "locale": pinned_locale,
+        "numerals": "latn",
+        "digits": "0-9",
+        "direction": "rtl" if rtl else "ltr",
+        "font_variant_numeric": "lining-nums tabular-nums",
+        "unicode_bidi": "isolate",
+    }

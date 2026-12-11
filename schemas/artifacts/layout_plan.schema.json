@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/layout_plan",
+  "$id": "monebod/artifacts/layout_plan",
   "title": "Layout Plan",
   "description": "The flatplan (magazine) or frame list (image set): every page or frame, its format, its text and its image slots. The asset stage fills the image slots; the render stage typesets it.",
   "type": "object",

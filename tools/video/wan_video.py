@@ -228,17 +228,10 @@ class WanVideo(BaseTool):
         return round(plan["segments"] * plan["steps"] * per_step + _MODEL_LOAD_SECONDS, 1)
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
-        if self.get_status() != ToolStatus.AVAILABLE:
-            return ToolResult(success=False, error="Wan local video generation is unavailable. " + self.install_instructions)
-        start = time.time()
-        try:
-            result = generate_wan(
-                tool_name=self.name,
-                variants=WAN_VARIANTS,
-                default_variant=DEFAULT_VARIANT,
-                inputs=inputs,
-            )
-        except Exception as exc:
-            return ToolResult(success=False, error=f"Wan video generation failed: {exc}")
-        result.duration_seconds = round(time.time() - start, 2)
-        return result
+        return ToolResult(
+            success=False,
+            error=(
+                "Blocked by policy: AI video generation uses Runway MCP connector only "
+                "(prepare_runway_call -> record_election -> Runway MCP)."
+            ),
+        )

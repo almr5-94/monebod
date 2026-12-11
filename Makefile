@@ -6,7 +6,7 @@ PIP = $(RUN_PYTHON) -m pip
 
 .DEFAULT_GOAL := setup
 
-.PHONY: setup install install-dev install-gpu test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv
+.PHONY: setup install install-dev install-gpu test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv studio doctor
 
 # ---- Virtual environment ----
 
@@ -26,7 +26,7 @@ ensure-venv:
 			exit 1; \
 		fi; \
 		"$(BASE_PYTHON)" -c "import sys; required=tuple(map(int, '$(PYTHON_VERSION)'.split('.')[:2])); raise SystemExit(0 if sys.version_info[:2] >= required else 1)" || { \
-			echo "ERROR: OpenMontage requires Python $(PYTHON_VERSION)+."; \
+			echo "ERROR: Monebod requires Python $(PYTHON_VERSION)+."; \
 			echo "Install uv or Python $(PYTHON_VERSION)+, then run make again."; \
 			exit 1; \
 		}; \
@@ -37,7 +37,7 @@ ensure-venv:
 		}; \
 	fi
 	@$(RUN_PYTHON) -c "import sys; required=tuple(map(int, '$(PYTHON_VERSION)'.split('.')[:2])); raise SystemExit(0 if sys.version_info[:2] >= required else 1)" || { \
-		echo "ERROR: OpenMontage requires Python $(PYTHON_VERSION)+."; \
+		echo "ERROR: Monebod requires Python $(PYTHON_VERSION)+."; \
 		echo "Current interpreter is $$($(RUN_PYTHON) -c 'import sys; print(\".\".join(map(str, sys.version_info[:3])))' 2>/dev/null || echo unavailable): $(RUN_PYTHON)"; \
 		echo "Activate a compatible environment or remove it so make can create $(VENV_DIR)."; \
 		exit 1; \
@@ -69,7 +69,7 @@ setup: ensure-venv
 	@echo ""
 	$(RUN_PYTHON) -c "import shutil, os; e=os.path.exists('.env'); shutil.copy('.env.example','.env') if not e else None; print('==> Created .env from .env.example — add your API keys there.' if not e else '==> .env already exists — skipping.')"
 	@echo ""
-	@echo "Done! Open this project in your AI coding assistant and start creating."
+	@echo "Done! Open Monebod in your AI coding assistant and start creating."
 	@echo "  Optional: add API keys to .env to unlock cloud providers."
 	@echo "  Optional: run 'make install-gpu' if you have an NVIDIA GPU."
 	@echo "  Optional: run 'make hyperframes-doctor' to fully validate the HyperFrames runtime."
@@ -87,13 +87,37 @@ install-gpu: ensure-venv
 	$(PIP) install -r requirements-gpu.txt
 	$(PIP) install diffusers transformers accelerate
 
-# ---- Testing ----
+# ---- Testing (related tests only — never the full suite) ----
+
+FILES ?=
 
 test: ensure-venv
-	$(RUN_PYTHON) -m pytest tests/ -v
+	@if [ -n "$(FILES)" ]; then \
+		$(RUN_PYTHON) -m pytest $(FILES) -v; \
+	else \
+		$(RUN_PYTHON) -c "import pathlib, subprocess, sys; \
+changed = subprocess.check_output(['git', 'diff', '--name-only', 'HEAD'], text=True).splitlines(); \
+untracked = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard'], text=True).splitlines(); \
+paths = [p.strip() for p in [*changed, *untracked] if p.strip()]; \
+all_tests = [str(p) for p in sorted(pathlib.Path('tests').rglob('test_*.py'))]; \
+selected = []; \
+[selected.append(p) for p in paths if p.startswith('tests/') and p.endswith('.py') and pathlib.Path(p).exists() and p not in selected]; \
+stems = {pathlib.Path(p).stem for p in paths if not p.startswith('tests/') and p.endswith('.py')}; \
+[selected.append(t) for t in all_tests if any(s and s in t for s in stems) and t not in selected]; \
+print('Related tests:', ' '.join(selected) if selected else '(none — pass FILES=tests/...)'); \
+sys.exit(0 if not selected else subprocess.call([sys.executable, '-m', 'pytest', *selected, '-v']))"; \
+	fi
 
 test-contracts: ensure-venv
 	$(RUN_PYTHON) -m pytest tests/contracts/ -v
+
+# ---- Studio & Doctor ----
+
+studio: ensure-venv
+	$(RUN_PYTHON) cli/monebod.py studio
+
+doctor: ensure-venv
+	$(RUN_PYTHON) cli/monebod.py doctor --json
 
 # ---- Utilities ----
 

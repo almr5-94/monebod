@@ -1,0 +1,26 @@
+{
+  "name": "monebod-engine-3d-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Runnable Three.js TSL paper-craft diorama, Babylon.js orbital diorama, and deterministic Playwright-to-FFmpeg capture harness",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "render:three": "tsx render_3d_mp4.ts --engine three",
+    "render:babylon": "tsx render_3d_mp4.ts --engine babylon"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^8.0.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.50.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

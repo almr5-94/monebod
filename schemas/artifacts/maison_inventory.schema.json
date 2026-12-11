@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/maison_inventory",
+  "$id": "monebod/artifacts/maison_inventory",
   "title": "Maison Inventory",
   "description": "An issue framed as an incomplete inventory of a place or idea: 20-40 candidate stories and objects, sequenced along the arc story -> character -> influence, then elected.",
   "type": "object",

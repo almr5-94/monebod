@@ -1,9 +1,11 @@
-# Apple Silicon (MPS) Support
+# Monebod Apple Silicon (MPS) Support
 
-OpenMontage supports Apple Silicon Macs (M1/M2/M3/M4/M5) via PyTorch's
-Metal Performance Shaders (MPS) backend. Local GPU tools — video generation,
-upscaling, and face restoration — automatically detect and use MPS when
-available.
+Monebod supports Apple Silicon Macs (M1/M2/M3/M4/M5) via PyTorch's
+Metal Performance Shaders (MPS) backend. Local GPU tools — upscaling,
+face restoration, still-image diffusion, and Blender Metal rendering — automatically
+detect and use MPS when available.
+
+> **Policy note:** Under Monebod's Runway-MCP-only AI video policy, local AI video-diffusion tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video`) are blocked. MPS is used for local upscaling (`upscale`), face restoration (`face_restore`), still-image models, and 3D rendering.
 
 ## Requirements
 

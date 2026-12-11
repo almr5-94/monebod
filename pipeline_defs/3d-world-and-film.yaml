@@ -1,0 +1,207 @@
+name: 3d-world-and-film
+version: "1.0"
+description: >
+  End-to-end 3D world and procedural animated film pipeline supporting Blender MCP / pure bpy
+  procedural films (Cycles/EEVEE), Three.js / React Three Fiber / Babylon.js WebGL/WebGPU
+  scenes, GLB Draco optimization, and zero-asset procedural worlds with synchronized DSP sound.
+category: "3d"
+stability: beta
+
+default_checkpoint_policy: guided
+
+reference_input:
+  supported: true
+  analysis_depth: standard
+  analysis_tools:
+    - video_analyzer
+    - scene_detect
+    - frame_sampler
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/3d-world-and-film/executive-producer
+  - pipelines/3d-world-and-film/research-director
+  - pipelines/3d-world-and-film/proposal-director
+  - pipelines/3d-world-and-film/script-director
+  - pipelines/3d-world-and-film/scene-director
+  - pipelines/3d-world-and-film/asset-director
+  - pipelines/3d-world-and-film/edit-director
+  - pipelines/3d-world-and-film/compose-director
+  - pipelines/3d-world-and-film/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/3d-world-and-film/executive-producer
+  budget_default_usd: 2.00
+  max_revisions_per_stage: 3
+  max_send_backs: 3
+  max_wall_time_minutes: 45
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - premium-minimalist
+  also_works:
+    - flat-motion-graphics
+    - minimalist-diagram
+  custom_allowed: true
+
+stages:
+  - name: research
+    skill: pipelines/3d-world-and-film/research-director
+    produces:
+      - research_brief
+    tools_available:
+      - gpu_preflight
+    checkpoint_required: false
+    human_approval_default: false
+    review_focus:
+      - GPU hardware capability (OptiX/CUDA/WebGPU) probed before engine selection
+      - 3D engine tradeoffs (Blender bpy/MCP vs Three.js/R3F vs Babylon.js vs zero-asset) mapped
+    success_criteria:
+      - Schema-valid research_brief with hardware preflight findings
+
+  - name: proposal
+    skill: pipelines/3d-world-and-film/proposal-director
+    required_artifacts_in:
+      - research_brief
+    produces:
+      - proposal_packet
+      - world_3d_spec
+      - decision_log
+    tools_available:
+      - gpu_preflight
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Engine, deterministic PRNG seed, coordinate bounds, and render target locked
+      - Composition runtime selection (Remotion vs HyperFrames vs direct Blender/FFmpeg) presented clearly
+    success_criteria:
+      - Schema-valid proposal_packet and world_3d_spec approved by user
+
+  - name: script
+    skill: pipelines/3d-world-and-film/script-director
+    required_artifacts_in:
+      - proposal_packet
+      - world_3d_spec
+    produces:
+      - script
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Narration, soundscape beats, and camera/world narrative pacing timed cleanly
+    success_criteria:
+      - Schema-valid script
+
+  - name: scene_plan
+    skill: pipelines/3d-world-and-film/scene-director
+    required_artifacts_in:
+      - script
+      - world_3d_spec
+    produces:
+      - scene_plan
+    tools_available:
+      - blender_mcp_bridge
+      - procedural_zero_asset_worlds
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Camera splines, lighting keyframes, biome transitions, and telemetry hooks locked
+    success_criteria:
+      - Schema-valid scene_plan aligned with world_3d_spec
+
+  - name: assets
+    skill: pipelines/3d-world-and-film/asset-director
+    required_artifacts_in:
+      - scene_plan
+      - world_3d_spec
+    produces:
+      - asset_manifest
+    tools_available:
+      - blender_world
+      - blender_mcp_bridge
+      - blender_procedural_film
+      - threejs_world
+      - babylon_scene
+      - glb_optimizer
+      - procedural_zero_asset_worlds
+      - procedural_dsp_synth
+      - tts_selector
+      - music_library
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - GLB meshes Draco-compressed and triangle/texture budgets enforced via glb_optimizer
+      - Zero-asset procedural audio/geometry derived from shared simulation telemetry when selected
+      - Rejected renders or takes archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest
+
+  - name: edit
+    skill: pipelines/3d-world-and-film/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    produces:
+      - edit_decisions
+    tools_available:
+      - audio_mixer
+      - podcast_master
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Frame sequences, DSP/music stems, and narration aligned to camera waypoints
+    success_criteria:
+      - Schema-valid edit_decisions
+
+  - name: compose
+    skill: pipelines/3d-world-and-film/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+      - world_3d_spec
+    produces:
+      - render_report
+      - final_review
+    tools_available:
+      - blender_procedural_film
+      - blender_world
+      - threejs_world
+      - babylon_scene
+      - ffmpeg_mastering
+      - video_compose
+      - hyperframes_compose
+      - remotion_caption_burn
+      - audio_mixer
+      - visual_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Visual QA frames inspected for lighting, volumetric depth, geometry clipping, and Latin digits 0-9
+      - Master video encoded cleanly at target fps and resolution
+    success_criteria:
+      - Schema-valid render_report and final_review
+
+  - name: publish
+    skill: pipelines/3d-world-and-film/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+    produces:
+      - publish_log
+    tools_available:
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Final MP4, .blend/GLB scene sources, and interactive web viewer bundled for delivery
+    success_criteria:
+      - Schema-valid publish_log

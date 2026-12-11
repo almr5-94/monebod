@@ -1,7 +1,7 @@
-# OpenMontage - Global Configuration
+# Monebod - Global Configuration
 
 llm:
-  provider: anthropic            # anthropic | openai | gemini | openrouter | ollama | mistral | minimax
+  provider: claude_subscription  # claude_subscription | anthropic | openai | gemini | openrouter | ollama | mistral | minimax
   model: null                    # null = use provider default
   temperature: 0.7
   max_tokens: 4096
@@ -24,6 +24,8 @@ output:
   default_resolution: "1920x1080"
   default_fps: 30
   default_crf: 23
+
+render_engines: [ffmpeg, remotion, hyperframes, motion_canvas]
 
 paths:
   pipeline_dir: pipeline

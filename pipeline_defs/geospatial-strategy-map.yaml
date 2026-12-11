@@ -1,0 +1,147 @@
+name: geospatial-strategy-map
+version: "1.0"
+description: >
+  Public-data hexagonal strategy map pipeline (USGS 3DEP DEMs, MRLC NLCD land cover,
+  Census TIGER/Line boundaries) tessellated onto an H3 hex grid with terrain/yield
+  classification and GPU-accelerated MapLibre GL JS / Three.js rendering.
+category: geospatial
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/geospatial-strategy-map/executive-producer
+  - pipelines/geospatial-strategy-map/brief-director
+  - pipelines/geospatial-strategy-map/concept-director
+  - pipelines/geospatial-strategy-map/asset-director
+  - pipelines/geospatial-strategy-map/render-director
+  - pipelines/geospatial-strategy-map/review-director
+  - pipelines/geospatial-strategy-map/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/geospatial-strategy-map/executive-producer
+  budget_default_usd: 1.00
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 35
+
+compatible_playbooks:
+  recommended:
+    - minimalist-diagram
+    - clean-professional
+  also_works:
+    - premium-minimalist
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/geospatial-strategy-map/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Geographic bounds, projection, H3 hex resolution, and authoritative public datasets named
+      - Yield/biome classification rules and map UI language (Latin digits 0-9) specified
+    success_criteria:
+      - Schema-valid brief with bounds and public dataset plan
+
+  - name: ingest
+    skill: pipelines/geospatial-strategy-map/concept-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - geospatial_map
+      - decision_log
+    tools_available:
+      - h3_strategy_map
+      - gpu_preflight
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Public DEM, landcover, and boundary sources verified with provenance and licenses
+    success_criteria:
+      - Schema-valid geospatial_map with populated data_sources
+
+  - name: assets
+    skill: pipelines/geospatial-strategy-map/asset-director
+    required_artifacts_in:
+      - geospatial_map
+    produces:
+      - asset_manifest
+    tools_available:
+      - h3_strategy_map
+      - threejs_world
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - H3 hex tessellation, elevation relief shading, and biome/yield vectors generated cleanly
+      - Rejected map tile builds archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest and updated hex_cells_summary
+
+  - name: build
+    skill: pipelines/geospatial-strategy-map/render-director
+    required_artifacts_in:
+      - geospatial_map
+      - asset_manifest
+    produces:
+      - web_app_spec
+    tools_available:
+      - h3_strategy_map
+      - web_scaffold
+      - web_design_bridge
+      - page_render
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - GPU-accelerated MapLibre GL / deck.gl / Three.js map style and hex borders wired
+      - Non-Vercel deploy target configured
+    success_criteria:
+      - Schema-valid web_app_spec and interactive map app
+
+  - name: qa
+    skill: pipelines/geospatial-strategy-map/review-director
+    required_artifacts_in:
+      - geospatial_map
+      - web_app_spec
+    produces:
+      - quality_gate
+    tools_available:
+      - visual_qa_gate
+      - web_qa_gate
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Mountain relief shading, desert/forest biome contrast, hex borders, and capital labels verified
+      - All coordinates, populations, and yield numbers use Latin digits 0-9
+    success_criteria:
+      - Schema-valid quality_gate with pass true
+
+  - name: publish
+    skill: pipelines/geospatial-strategy-map/publish-director
+    required_artifacts_in:
+      - quality_gate
+      - geospatial_map
+    produces:
+      - publish_log
+    tools_available:
+      - web_package_deploy
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Interactive strategy map bundle, GeoJSON/Parquet H3 tiles, and static poster render packaged
+    success_criteria:
+      - Schema-valid publish_log

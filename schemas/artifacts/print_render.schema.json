@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/print_render",
+  "$id": "monebod/artifacts/print_render",
   "title": "Print Render",
   "description": "Every file the render stage produced with page_render, with the tool's own check results per file.",
   "type": "object",

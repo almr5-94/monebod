@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nano Banana 3 — WebGL2 Halftone Reveal Preview</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0d10;
+      --card: #141517;
+      --border: #252830;
+      --text: #eef1f6;
+      --muted: #98a2b3;
+      --accent: #a3e635;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #171920 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .layout {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: 512px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .reveal-card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .reveal-status {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 4px 8px;
+    }
+    .reveal-status strong { color: var(--text); font-weight: 600; }
+    canvas#halftone-canvas {
+      display: block;
+      width: 488px;
+      height: 488px;
+      max-width: 100%;
+      border-radius: 12px;
+      background: #0e0f12;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .phase-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #1b1d22;
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: #3f4554; }
+    button[data-active="true"] {
+      background: #23291b;
+      border-color: var(--accent);
+      color: #ecfccb;
+    }
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .control-row label {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    .control-row label span.val { color: var(--text); font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .upload-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px dashed #3b404d;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      background: #17191e;
+    }
+    .upload-label:hover { border-color: var(--accent); }
+    .diag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #0d0e11;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .badge-ok { color: #a3e635; }
+    .badge-err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <section class="reveal-card">
+      <div class="reveal-status">
+        <strong id="status-text">Envisioning the neon banana concept</strong>
+        <span id="phase-pill">phase: creating</span>
+      </div>
+      <canvas id="halftone-canvas" width="512" height="512"></canvas>
+    </section>
+
+    <aside class="panel">
+      <div>
+        <h1>Halftone Reveal Shader (GLSL ES 3.00)</h1>
+        <p class="subtitle">
+          Bufferless fullscreen triangle (<code>POS[gl_VertexID]</code>), 4-octave <code>fbm</code> diagonal sweep,
+          chromatic RGB Gaussian dispersion (<code>delta = 0.036</code>), and wave-coupled target reveal.
+        </p>
+      </div>
+
+      <div class="phase-grid" id="phase-buttons">
+        <button data-phase="envisioning">envisioning</button>
+        <button data-phase="creating" data-active="true">creating</button>
+        <button data-phase="revealing">revealing</button>
+        <button data-phase="complete">complete</button>
+      </div>
+
+      <div class="control-row">
+        <label>Reveal progress <span class="val" id="reveal-val">0.35</span></label>
+        <input id="reveal-slider" type="range" min="0" max="1" step="0.01" value="0.35" />
+      </div>
+
+      <div class="control-row">
+        <label>Dot pitch (px) <span class="val" id="pitch-val">8.0</span></label>
+        <input id="pitch-slider" type="range" min="4" max="20" step="0.5" value="8" />
+      </div>
+
+      <div class="control-row">
+        <label>Wave width <span class="val" id="width-val">0.26</span></label>
+        <input id="width-slider" type="range" min="0.08" max="0.55" step="0.01" value="0.26" />
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button id="toggle-anim" style="flex:1;">Pause</button>
+        <button id="reset-tex" style="flex:1;">Procedural Texture</button>
+      </div>
+
+      <label class="upload-label">
+        Upload Target Image (PNG / JPG / WebP)
+        <input id="file-input" type="file" accept="image/*" hidden />
+      </label>
+
+      <div class="diag" id="diag-box">Initializing WebGL2...</div>
+    </aside>
+  </div>
+
+  <script>
+    window.__halftoneCompiled = false;
+    window.__halftoneNonBlank = false;
+    window.__halftoneStats = { compiled: false, linked: false, nonBlank: false, nonZeroPixels: 0, maxChannel: 0 };
+
+    const VERT_SRC = `#version 300 es
+precision highp float;
+const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+out vec2 vUv;
+void main() {
+  vec2 p = POS[gl_VertexID];
+  vUv = p * 0.5 + 0.5;
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
+
+    const FRAG_SRC = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2 uResolution;
+uniform float uTime;
+uniform float uDotPitch;
+uniform float uWaveCenter;
+uniform float uWaveWidth;
+uniform float uReveal;
+uniform float uHasTexture;
+uniform sampler2D uTargetTex;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1, 0)), u.x),
+    mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), u.x),
+    u.y
+  );
+}
+
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(17.1, 31.7);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float roundedMask(vec2 uv, vec2 sz, float r) {
+  vec2 q = abs(uv - 0.5) - sz + r;
+  return 1.0 - smoothstep(-0.025, 0.015, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r);
+}
+
+void main() {
+  vec2 fragPx = vUv * uResolution;
+  vec2 cellIdx = floor(fragPx / uDotPitch);
+  vec2 cellLocal = fract(fragPx / uDotPitch) - 0.5;
+  vec2 cellUv = (cellIdx + 0.5) * uDotPitch / uResolution;
+
+  float diag = 0.58 * cellUv.x + 0.72 * (1.0 - cellUv.y);
+  float field = diag + (fbm(cellUv * 2.8 + vec2(uTime * 0.14, -uTime * 0.11)) - 0.5) * 0.34;
+
+  float inv2s2 = 1.0 / (2.0 * uWaveWidth * uWaveWidth);
+  float d = 0.036;
+  float eR = exp(-pow(field - (uWaveCenter - d), 2.0) * inv2s2);
+  float eG = exp(-pow(field - uWaveCenter, 2.0) * inv2s2);
+  float eB = exp(-pow(field - (uWaveCenter + d), 2.0) * inv2s2);
+  float energy = clamp((eR + eG + eB) / 3.0, 0.0, 1.0);
+
+  float radius = mix(0.11, 0.43, pow(energy, 0.85));
+  float aa = 1.15 / uDotPitch;
+  float dotCov = 1.0 - smoothstep(radius - aa, radius + aa, length(cellLocal));
+
+  vec3 bgDark = vec3(0.078, 0.082, 0.090);
+  vec3 waveTint = vec3(0.72 * eR + 0.22 * energy, 0.84 * eG + 0.18 * energy, 0.92 * eB + 0.24 * energy);
+
+  vec2 texUv = vec2(vUv.x, 1.0 - vUv.y);
+  vec2 cellTexUv = vec2(cellUv.x, 1.0 - cellUv.y);
+  vec3 targetRgb = uHasTexture > 0.5 ? texture(uTargetTex, texUv).rgb : vec3(0.0);
+  vec3 cellRgb = uHasTexture > 0.5 ? texture(uTargetTex, cellTexUv).rgb : waveTint;
+
+  vec3 dotCol = mix(waveTint, cellRgb, smoothstep(0.0, 0.55, uReveal) * uHasTexture);
+  vec3 halftone = mix(bgDark, dotCol, dotCov * (0.14 + 0.86 * max(energy, uReveal)));
+  halftone = mix(vec3(0.055, 0.058, 0.064), halftone, roundedMask(vUv, vec2(0.47), 0.07));
+
+  float revealWave = smoothstep(field - 0.22, field + 0.18, uReveal * 1.45 - 0.12);
+  float finalMix = clamp(revealWave * smoothstep(0.15, 0.95, uReveal), 0.0, 1.0) * uHasTexture;
+  fragColor = vec4(mix(halftone, targetRgb, finalMix), 1.0);
+}`;
+
+    function createProceduralTextureCanvas() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      const bg = ctx.createRadialGradient(256, 230, 20, 256, 256, 300);
+      bg.addColorStop(0, "#1d2b3a");
+      bg.addColorStop(0.55, "#111827");
+      bg.addColorStop(1, "#090b10");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Luminous studio rings
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 4;
+      for (const r of [110, 158, 206]) {
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Stylized neon banana silhouette
+      ctx.save();
+      ctx.translate(256, 260);
+      ctx.rotate(-0.35);
+      const grad = ctx.createLinearGradient(-130, -80, 130, 80);
+      grad.addColorStop(0, "#fde047");
+      grad.addColorStop(0.55, "#a3e635");
+      grad.addColorStop(1, "#22d3ee");
+      ctx.fillStyle = grad;
+      ctx.shadowColor = "rgba(163, 230, 53, 0.7)";
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.moveTo(-125, -20);
+      ctx.bezierCurveTo(-60, 95, 70, 95, 132, -28);
+      ctx.bezierCurveTo(75, 42, -55, 42, -125, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      return c;
+    }
+
+    (function init() {
+      const canvas = document.getElementById("halftone-canvas");
+      const diagBox = document.getElementById("diag-box");
+      const statusText = document.getElementById("status-text");
+      const phasePill = document.getElementById("phase-pill");
+      const revealSlider = document.getElementById("reveal-slider");
+      const pitchSlider = document.getElementById("pitch-slider");
+      const widthSlider = document.getElementById("width-slider");
+      const revealVal = document.getElementById("reveal-val");
+      const pitchVal = document.getElementById("pitch-val");
+      const widthVal = document.getElementById("width-val");
+      const toggleAnimBtn = document.getElementById("toggle-anim");
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const logicalSize = 488;
+      canvas.width = Math.round(logicalSize * dpr);
+      canvas.height = Math.round(logicalSize * dpr);
+
+      const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+      if (!gl) {
+        diagBox.innerHTML = `<span class="badge-err">WebGL2 context unavailable.</span>`;
+        return;
+      }
+
+      function compileShader(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(sh) || "Shader compile error");
+        }
+        return sh;
+      }
+
+      let prog, vs, fs;
+      try {
+        vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
+        fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
+        prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(prog) || "Program link error");
+        }
+        window.__halftoneCompiled = true;
+        window.__halftoneStats.compiled = true;
+        window.__halftoneStats.linked = true;
+      } catch (err) {
+        diagBox.innerHTML = `<span class="badge-err">Compile/Link failed: ${String(err.message || err)}</span>`;
+        return;
+      }
+
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      const tex = gl.createTexture();
+      function uploadTextureSource(source) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      }
+
+      uploadTextureSource(createProceduralTextureCanvas());
+
+      const loc = {
+        res: gl.getUniformLocation(prog, "uResolution"),
+        time: gl.getUniformLocation(prog, "uTime"),
+        pitch: gl.getUniformLocation(prog, "uDotPitch"),
+        waveC: gl.getUniformLocation(prog, "uWaveCenter"),
+        waveW: gl.getUniformLocation(prog, "uWaveWidth"),
+        reveal: gl.getUniformLocation(prog, "uReveal"),
+        hasTex: gl.getUniformLocation(prog, "uHasTexture"),
+        tex: gl.getUniformLocation(prog, "uTargetTex"),
+      };
+
+      const state = {
+        phase: "creating",
+        reveal: 0.35,
+        pitch: 8.0,
+        waveWidth: 0.26,
+        playing: true,
+        manualReveal: false,
+      };
+
+      const PHASE_STATUS = {
+        envisioning: "Envisioning the neon banana concept",
+        creating: "Creating your image with Nano Banana 3",
+        revealing: "Revealing target image across halftone wave",
+        complete: "Reveal complete",
+      };
+
+      function renderFrame(elapsed, waveC) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform2f(loc.res, canvas.width, canvas.height);
+        gl.uniform1f(loc.time, elapsed);
+        gl.uniform1f(loc.pitch, state.pitch * dpr);
+        gl.uniform1f(loc.waveC, waveC);
+        gl.uniform1f(loc.waveW, state.waveWidth);
+        gl.uniform1f(loc.reveal, state.reveal);
+        gl.uniform1f(loc.hasTex, 1.0);
+        gl.uniform1i(loc.tex, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      // Immediate first render & gl.readPixels non-blank verification
+      renderFrame(0.85, 0.55);
+      const px = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let nonZero = 0;
+      let maxCh = 0;
+      const distinct = new Set();
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        if (r > 16 || g > 16 || b > 16) nonZero++;
+        if (r > maxCh) maxCh = r;
+        if (g > maxCh) maxCh = g;
+        if (b > maxCh) maxCh = b;
+        if (distinct.size < 32) distinct.add((r >> 4) | ((g >> 4) << 4) | ((b >> 4) << 8));
+      }
+      const isNonBlank = nonZero > 100 && maxCh > 32 && distinct.size >= 4;
+      window.__halftoneNonBlank = isNonBlank;
+      window.__halftoneStats.nonBlank = isNonBlank;
+      window.__halftoneStats.nonZeroPixels = nonZero;
+      window.__halftoneStats.maxChannel = maxCh;
+      window.__halftoneStats.distinctBuckets = distinct.size;
+
+      diagBox.innerHTML = [
+        `compiled: <span class="badge-ok">${String(window.__halftoneCompiled)}</span>`,
+        `nonBlank (readPixels): <span class="${isNonBlank ? "badge-ok" : "badge-err"}">${String(window.__halftoneNonBlank)}</span>`,
+        `buffer: ${canvas.width}x${canvas.height} (dpr=${dpr.toFixed(2)})`,
+        `activePixels: ${nonZero} | maxRGB: ${maxCh}`,
+      ].join("<br/>");
+
+      document.getElementById("phase-buttons").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-phase]");
+        if (!btn) return;
+        state.phase = btn.dataset.phase;
+        state.manualReveal = false;
+        if (state.phase === "envisioning") state.reveal = 0.0;
+        if (state.phase === "creating") state.reveal = 0.25;
+        if (state.phase === "revealing") state.reveal = 0.15;
+        if (state.phase === "complete") state.reveal = 1.0;
+        revealSlider.value = state.reveal.toFixed(2);
+        revealVal.textContent = state.reveal.toFixed(2);
+        statusText.textContent = PHASE_STATUS[state.phase];
+        phasePill.textContent = `phase: ${state.phase}`;
+        document.querySelectorAll("#phase-buttons button").forEach((b) => {
+          b.dataset.active = String(b === btn);
+        });
+      });
+
+      revealSlider.addEventListener("input", (e) => {
+        state.manualReveal = true;
+        state.reveal = Number(e.target.value);
+        revealVal.textContent = state.reveal.toFixed(2);
+      });
+      pitchSlider.addEventListener("input", (e) => {
+        state.pitch = Number(e.target.value);
+        pitchVal.textContent = state.pitch.toFixed(1);
+      });
+      widthSlider.addEventListener("input", (e) => {
+        state.waveWidth = Number(e.target.value);
+        widthVal.textContent = state.waveWidth.toFixed(2);
+      });
+      toggleAnimBtn.addEventListener("click", () => {
+        state.playing = !state.playing;
+        toggleAnimBtn.textContent = state.playing ? "Pause" : "Resume";
+      });
+      document.getElementById("reset-tex").addEventListener("click", () => {
+        uploadTextureSource(createProceduralTextureCanvas());
+      });
+      document.getElementById("file-input").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const img = new Image();
+        img.onload = () => {
+          uploadTextureSource(img);
+          URL.revokeObjectURL(img.src);
+        };
+        img.src = URL.createObjectURL(f);
+      });
+
+      const t0 = performance.now();
+      let prev = t0;
+      let elapsed = 0.85;
+      function tick(now) {
+        const dt = Math.min(0.05, (now - prev) / 1000);
+        prev = now;
+        if (state.playing) {
+          elapsed += dt;
+          if (!state.manualReveal && (state.phase === "revealing" || state.phase === "complete")) {
+            state.reveal = Math.min(1, state.reveal + dt * 0.45);
+            revealSlider.value = state.reveal.toFixed(2);
+            revealVal.textContent = state.reveal.toFixed(2);
+          }
+        }
+        let waveC = 0.22 + 0.16 * Math.sin(elapsed * 0.9);
+        if (state.phase === "creating") waveC = 0.55 + 0.48 * Math.sin(elapsed * 1.15);
+        else if (state.phase === "revealing" || state.phase === "complete") waveC = 0.2 + state.reveal * 1.1;
+
+        renderFrame(elapsed, waveC);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

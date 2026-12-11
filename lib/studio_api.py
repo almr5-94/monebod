@@ -16,17 +16,24 @@ Rules enforced here, not in the wrappers:
 
 from __future__ import annotations
 
+import importlib.metadata
+import importlib.util
 import json
-import re
 import os
+import re
 import shutil
+import subprocess
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 import yaml
 
 from lib import decision_log, election
-from lib.paths import REPO_ROOT
+from lib.paths import REPO_ROOT, get_projects_dir
 
 HOUSES = REPO_ROOT / "maison" / "houses"
 IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")
@@ -41,7 +48,7 @@ class StudioError(ValueError):
 
 # ---------------------------------------------------------------- projects
 def projects_dir() -> Path:
-    return Path(os.environ.get("OPENMONTAGE_PROJECTS_DIR") or (REPO_ROOT / "projects"))
+    return get_projects_dir()
 
 
 def project_dir(project_id: str) -> Path:
@@ -62,20 +69,347 @@ def _registry():
     return registry
 
 
+def list_pipelines(category: Optional[str] = None) -> list[dict[str, Any]]:
+    """Return all pipeline manifests with stage metadata. Read-only."""
+    from lib.pipeline_loader import PIPELINE_DEFS_DIR, list_pipelines as _list_pipeline_names, load_pipeline_readonly
+
+    entries: list[dict[str, Any]] = []
+    for name in sorted(_list_pipeline_names()):
+        try:
+            manifest = load_pipeline_readonly(name)
+        except Exception:
+            raw_path = PIPELINE_DEFS_DIR / f"{name}.yaml"
+            manifest = yaml.safe_load(raw_path.read_text(encoding="utf-8")) if raw_path.exists() else {}
+        if not isinstance(manifest, dict):
+            continue
+        cat = manifest.get("category", "custom")
+        if category and cat != category:
+            continue
+        raw_stages = manifest.get("stages") or []
+        stage_names = [s["name"] if isinstance(s, dict) else str(s) for s in raw_stages]
+        stage_details = [
+            {
+                "name": s["name"],
+                "description": s.get("description", ""),
+                "tools_available": list(s.get("tools_available") or []),
+                "human_approval_default": bool(s.get("human_approval_default", False)),
+            }
+            for s in raw_stages
+            if isinstance(s, dict) and s.get("name")
+        ]
+        entries.append({
+            "id": name,
+            "name": manifest.get("name", name),
+            "version": manifest.get("version"),
+            "category": cat,
+            "description": manifest.get("description", ""),
+            "stages": stage_names,
+            "stage_names": stage_names,
+            "stage_details": stage_details,
+            "stage_count": len(stage_names),
+        })
+    return entries
+
+
 def list_capabilities(families_only: bool = False) -> dict[str, Any]:
-    """Tool families, their tools and status, plus the pipelines. Read-only."""
-    from lib.pipeline_loader import list_pipelines
+    """Tool families, their tools and status, plus pipelines and profiles. Read-only."""
+    from lib.media_profiles import ALL_PROFILES
+    from lib.pipeline_loader import list_pipelines as _list_pipeline_names
 
     reg = _registry()
     cat = reg.capability_catalog()
-    fams = {cap: [{"name": t["name"], "provider": t["provider"], "status": t.get("status"),
-                   "stability": t.get("stability")} for t in tools] for cap, tools in cat.items()}
+    fams = {
+        cap: [
+            {
+                "name": t["name"],
+                "provider": t["provider"],
+                "status": t.get("status"),
+                "stability": t.get("stability"),
+                "tier": t.get("tier"),
+                "runtime": t.get("runtime"),
+                "capability": t.get("capability"),
+            }
+            for t in tools
+        ]
+        for cap, tools in cat.items()
+    }
     if families_only:
         fams = {k: v for k, v in fams.items() if k in NEW_FAMILIES}
-    return {"families": fams, "tool_count": sum(len(v) for v in cat.values()),
-            "pipelines": list_pipelines(), "print_pipelines": list(PRINT_PIPELINES),
-            "new_families": {k: k in cat for k in NEW_FAMILIES},
-            "image_generation": "Runway MCP connector only, after an election (see prepare_runway_call)"}
+    pipeline_names = sorted(_list_pipeline_names())
+    all_tools = [t for tools in cat.values() for t in tools]
+    return {
+        "families": fams,
+        "family_count": len(fams),
+        "tool_count": len(all_tools),
+        "available_count": sum(1 for t in all_tools if t.get("status") == "available"),
+        "providers": sorted({t["provider"] for t in all_tools if t.get("provider")}),
+        "tier_summary": reg.tier_summary(),
+        "pipelines": pipeline_names,
+        "pipeline_count": len(pipeline_names),
+        "print_pipelines": list(PRINT_PIPELINES),
+        "new_families": {k: k in cat for k in NEW_FAMILIES},
+        "media_profiles": sorted(ALL_PROFILES.keys()),
+        "profile_count": len(ALL_PROFILES),
+        "workbenches": [
+            "command-hub",
+            "co-production",
+            "nanobanana-lab",
+            "3d-relight",
+            "print-qa",
+            "app-simulator",
+        ],
+        "image_generation": "Runway MCP connector only, after an election (see prepare_runway_call)",
+        "video_generation": "Runway MCP connector only, after an election (see prepare_runway_call)",
+    }
+
+
+def _probe_cmd(cmd: list[str], timeout: float = 4.0) -> tuple[bool, str]:
+    """Run a quick version/status probe command without ever throwing."""
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        out = (proc.stdout or proc.stderr or "").strip()
+        return proc.returncode == 0, out.splitlines()[0].strip() if out else ""
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc)
+
+
+def _doctor_entry(
+    check_id: str,
+    name: str,
+    category: str,
+    ok: bool,
+    version: str,
+    detail: str,
+    status: Optional[str] = None,
+) -> dict[str, Any]:
+    resolved_status = status or ("ready" if ok else "offline")
+    return {
+        "id": check_id,
+        "name": name,
+        "category": category,
+        "ok": ok,
+        "status": resolved_status,
+        "version": version,
+        "detail": detail,
+    }
+
+
+def doctor_report() -> dict[str, Any]:
+    """Probe local studio runtimes, GPU CUDA capability, and ToolRegistry count."""
+    checks: list[dict[str, Any]] = []
+
+    # 1. Blender 4.5
+    blender_bin = shutil.which("blender") or ("/usr/local/bin/blender" if Path("/usr/local/bin/blender").exists() else None)
+    if blender_bin:
+        ok, line = _probe_cmd([blender_bin, "--version"])
+        ver = line.replace("Blender", "").strip() if line else "detected"
+        is_45 = "4.5" in ver
+        checks.append(_doctor_entry(
+            "blender-4.5", "Blender 4.5", "3D / MCP", ok and is_45, ver,
+            f"{blender_bin} ({line})" if line else blender_bin,
+            status="ready" if (ok and is_45) else ("standby" if ok else "offline"),
+        ))
+    else:
+        checks.append(_doctor_entry("blender-4.5", "Blender 4.5", "3D / MCP", False, "missing", "blender not on PATH"))
+
+    # 2. FFmpeg
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        ok, line = _probe_cmd([ffmpeg_bin, "-version"])
+        m = re.search(r"ffmpeg version\s+([^\s]+)", line)
+        ver = m.group(1) if m else (line or "detected")
+        checks.append(_doctor_entry("ffmpeg", "FFmpeg", "Mux / Encode", ok, ver, line or ffmpeg_bin))
+    else:
+        checks.append(_doctor_entry("ffmpeg", "FFmpeg", "Mux / Encode", False, "missing", "ffmpeg not on PATH"))
+
+    # 3. Node 22
+    node_bin = shutil.which("node")
+    if node_bin:
+        ok, line = _probe_cmd([node_bin, "-v"])
+        major = 0
+        m = re.match(r"v?(\d+)", line)
+        if m:
+            major = int(m.group(1))
+        node_ok = ok and major >= 22
+        checks.append(_doctor_entry(
+            "node-22", "Node 22", "JS Runtime", node_ok, line or "detected",
+            f"{node_bin} ({line})", status="ready" if node_ok else ("standby" if ok else "offline"),
+        ))
+    else:
+        checks.append(_doctor_entry("node-22", "Node 22", "JS Runtime", False, "missing", "node not on PATH"))
+
+    # 4. HyperFrames
+    hf_bin = shutil.which("hyperframes") or (
+        str(REPO_ROOT / "node_modules" / ".bin" / "hyperframes")
+        if (REPO_ROOT / "node_modules" / ".bin" / "hyperframes").exists()
+        else None
+    )
+    if hf_bin:
+        ok, line = _probe_cmd([hf_bin, "--version"])
+        checks.append(_doctor_entry("hyperframes", "HyperFrames", "HTML -> MP4", ok, line or "installed", hf_bin))
+    else:
+        npx_bin = shutil.which("npx")
+        if npx_bin:
+            ok, line = _probe_cmd([npx_bin, "--no-install", "hyperframes", "--version"], timeout=5.0)
+            checks.append(_doctor_entry(
+                "hyperframes", "HyperFrames", "HTML -> MP4", ok, line if ok else "missing",
+                f"npx hyperframes {line}" if ok else "hyperframes not installed",
+            ))
+        else:
+            checks.append(_doctor_entry("hyperframes", "HyperFrames", "HTML -> MP4", False, "missing", "npx/hyperframes unavailable"))
+
+    # 5. Remotion
+    rem_pkg = REPO_ROOT / "remotion-composer" / "package.json"
+    if rem_pkg.is_file():
+        try:
+            pkg_data = json.loads(rem_pkg.read_text(encoding="utf-8"))
+            rem_ver = (pkg_data.get("dependencies") or {}).get("remotion", "declared")
+        except Exception:
+            rem_ver = "declared"
+        rem_installed = (REPO_ROOT / "remotion-composer" / "node_modules" / "remotion").exists()
+        checks.append(_doctor_entry(
+            "remotion", "Remotion", "React Video", rem_installed, rem_ver,
+            f"remotion-composer ({'node_modules ready' if rem_installed else 'manifest present, install node_modules'})",
+            status="ready" if rem_installed else "standby",
+        ))
+    else:
+        checks.append(_doctor_entry("remotion", "Remotion", "React Video", False, "missing", "remotion-composer missing"))
+
+    # 6. ComfyUI
+    comfy_url = os.environ.get("COMFYUI_URL", "http://127.0.0.1:8188").rstrip("/")
+    comfy_ok = False
+    comfy_ver = "offline"
+    comfy_detail = f"unreachable at {comfy_url}"
+    try:
+        with urllib.request.urlopen(f"{comfy_url}/system_stats", timeout=0.6) as resp:
+            if resp.status == 200:
+                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                comfy_ok = True
+                comfy_ver = (payload.get("system") or {}).get("comfyui_version", "online")
+                comfy_detail = comfy_url
+    except Exception:
+        comfy_dir = os.environ.get("COMFYUI_DIR")
+        if comfy_dir and Path(comfy_dir).exists():
+            comfy_ver = "installed"
+            comfy_detail = f"installed at {comfy_dir}, server offline"
+    checks.append(_doctor_entry(
+        "comfyui", "ComfyUI", "Local Diffusion", comfy_ok, comfy_ver, comfy_detail,
+        status="ready" if comfy_ok else "standby",
+    ))
+
+    # 7. Playwright
+    pw_spec = importlib.util.find_spec("playwright")
+    if pw_spec is not None:
+        try:
+            pw_ver = importlib.metadata.version("playwright")
+        except importlib.metadata.PackageNotFoundError:
+            pw_ver = "installed"
+        checks.append(_doctor_entry("playwright", "Playwright", "Browser / Capture", True, pw_ver, "python playwright module ready"))
+    else:
+        checks.append(_doctor_entry("playwright", "Playwright", "Browser / Capture", False, "missing", "playwright package not installed"))
+
+    # 8. GDAL
+    gdal_bin = shutil.which("gdalinfo")
+    if gdal_bin:
+        ok, line = _probe_cmd([gdal_bin, "--version"])
+        checks.append(_doctor_entry("gdal", "GDAL", "Geospatial", ok, line or "detected", gdal_bin))
+    elif importlib.util.find_spec("osgeo") is not None:
+        checks.append(_doctor_entry("gdal", "GDAL", "Geospatial", True, "osgeo", "python osgeo.gdal available"))
+    else:
+        checks.append(_doctor_entry("gdal", "GDAL", "Geospatial", False, "missing", "gdalinfo / osgeo not found"))
+
+    # 9. Flutter
+    flutter_bin = shutil.which("flutter")
+    if flutter_bin:
+        fl_ver = ""
+        for parent in Path(flutter_bin).resolve().parents:
+            vf = parent / "version"
+            if vf.is_file():
+                fl_ver = vf.read_text(encoding="utf-8").strip()
+                break
+        if not fl_ver:
+            _, line = _probe_cmd([flutter_bin, "--version", "--suppress-analytics"], timeout=5.0)
+            fl_ver = line or "detected"
+        checks.append(_doctor_entry("flutter", "Flutter", "Cross-Platform", True, fl_ver, flutter_bin))
+    else:
+        checks.append(_doctor_entry("flutter", "Flutter", "Cross-Platform", False, "missing", "flutter not on PATH"))
+
+    # 10. Android SDK
+    sdk_candidates = [
+        os.environ.get("ANDROID_HOME"),
+        os.environ.get("ANDROID_SDK_ROOT"),
+        str(Path.home() / "Android" / "Sdk"),
+        "/opt/android-sdk",
+    ]
+    sdk_dir = next((p for p in sdk_candidates if p and Path(p).is_dir()), None)
+    adb_bin = shutil.which("adb")
+    sdk_ok = bool(sdk_dir or adb_bin)
+    checks.append(_doctor_entry(
+        "android-sdk", "Android SDK", "ADB / Emulator", sdk_ok,
+        "installed" if sdk_ok else "missing",
+        f"sdk={sdk_dir or 'none'}, adb={adb_bin or 'none'}",
+    ))
+
+    # 11. PyTorch CUDA SM 12.0
+    cuda_ok = False
+    cuda_ver = "unavailable"
+    cuda_detail = "torch not installed"
+    try:
+        import torch  # type: ignore
+
+        cuda_available = bool(torch.cuda.is_available())
+        if cuda_available:
+            cap = torch.cuda.get_device_capability(0)
+            dev_name = torch.cuda.get_device_name(0)
+            sm = f"SM {cap[0]}.{cap[1]}"
+            cuda_ok = cap >= (12, 0)
+            cuda_ver = f"{torch.__version__} ({sm})"
+            cuda_detail = f"{dev_name} · CUDA {torch.version.cuda or '?'} · {sm}"
+        else:
+            cuda_ver = f"{torch.__version__} (CPU)"
+            cuda_detail = "torch installed without active CUDA device"
+    except ImportError:
+        pass
+    cuda_entry = _doctor_entry(
+        "rtx-5060-ti", "PyTorch CUDA SM 12.0", "GPU / CUDA", cuda_ok, cuda_ver, cuda_detail,
+        status="ready" if cuda_ok else "standby",
+    )
+    checks.append(cuda_entry)
+
+    # 12. ToolRegistry count
+    reg_count = 0
+    reg_ok = False
+    reg_detail = ""
+    try:
+        reg = _registry()
+        reg_count = len(reg.list_all())
+        reg_ok = reg_count > 0
+        reg_detail = f"{reg_count} registered tools"
+    except Exception as exc:
+        from tools.tool_registry import registry as _partial_reg
+
+        reg_count = len(_partial_reg.list_all())
+        reg_detail = f"partial discovery ({reg_count} tools): {exc}"
+    checks.append(_doctor_entry(
+        "tool-registry", "ToolRegistry", "Tool Catalog", reg_ok, str(reg_count), reg_detail,
+        status="ready" if reg_ok else "standby",
+    ))
+
+    tools_map = {c["id"]: c for c in checks}
+    tools_map["pytorch-cuda"] = cuda_entry
+    return {
+        "ok": all(c["ok"] for c in checks if c["id"] in ("ffmpeg", "node-22", "tool-registry")),
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "tool_registry_count": reg_count,
+        "tools": tools_map,
+        "checks": checks,
+        "summary": {
+            "total": len(checks),
+            "ready": sum(1 for c in checks if c["status"] == "ready"),
+            "standby": sum(1 for c in checks if c["status"] == "standby"),
+            "offline": sum(1 for c in checks if c["status"] == "offline"),
+        },
+    }
 
 
 def init_project(project_id: str, pipeline: str, title: str, *, actor: str = "claude",
@@ -143,13 +477,87 @@ def get_decision_log(project_id: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- stages
+_STAGE_ALIASES: dict[str, str] = {
+    "product_brief": "brief",
+}
+
+
+def _resolve_stage_name(pipeline: str, stage: str) -> str:
+    """Resolve exact pipeline stage name, falling back to documented aliases."""
+    from lib.pipeline_loader import load_pipeline
+
+    names = [s["name"] for s in load_pipeline(pipeline)["stages"]]
+    if stage in names:
+        return stage
+    aliased = _STAGE_ALIASES.get(stage)
+    if aliased and aliased in names:
+        return aliased
+    return stage
+
+
 def _stage_def(pipeline: str, stage: str) -> dict[str, Any]:
     from lib.pipeline_loader import load_pipeline
 
+    resolved = _resolve_stage_name(pipeline, stage)
     for s in load_pipeline(pipeline)["stages"]:
-        if s["name"] == stage:
+        if s["name"] == resolved:
             return s
     raise StudioError(f"stage {stage!r} is not in pipeline {pipeline!r}: {_stages(pipeline)}")
+
+
+_QUOTES_MEM: dict[tuple[str, str], dict[str, Any]] = {}
+
+
+def _quotes_path(pd: Path) -> Path:
+    return pd / "runway_quotes.json"
+
+
+def _load_quotes(pd: Path) -> dict[str, dict[str, Any]]:
+    qp = _quotes_path(pd)
+    if qp.exists():
+        try:
+            data = json.loads(qp.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {}
+
+
+def _save_quote(pd: Path, quote: dict[str, Any]) -> None:
+    qid = quote["quote_id"]
+    _QUOTES_MEM[(str(pd.resolve()), qid)] = dict(quote)
+    quotes = _load_quotes(pd)
+    quotes[qid] = dict(quote)
+    qp = _quotes_path(pd)
+    tmp = qp.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(quotes, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, qp)
+
+
+def _requires_election(tool_name: str, tool_obj: Any, inputs: dict[str, Any]) -> tuple[bool, float]:
+    """Return (requires_election, estimated_cost_usd) for a tool invocation."""
+    name_l = (tool_name or "").lower()
+    provider_l = (getattr(tool_obj, "provider", "") or "").lower()
+    tier_val = getattr(getattr(tool_obj, "tier", None), "value", None)
+    runtime_val = getattr(getattr(tool_obj, "runtime", None), "value", None)
+    is_runway = "runway" in name_l or "runway" in provider_l
+    is_paid_generate = tier_val == "generate" and runtime_val == "api"
+    try:
+        cost = float(tool_obj.estimate_cost(inputs) or 0.0)
+    except Exception:
+        return (is_runway or is_paid_generate), 0.0
+    return (cost > 0 or is_runway or is_paid_generate), cost
+
+
+def _require_election_or_403(pd: Optional[Path], election_id: Optional[str]) -> None:
+    """Enforce paid/Runway election gate; raises PermissionError (ElectionRequired) on failure."""
+    if pd is None:
+        raise election.ElectionRequired("Election required before paid/Runway execution")
+    try:
+        election.require(pd, election_id)
+    except election.ElectionRequired as exc:
+        raise election.ElectionRequired(f"Election required before paid/Runway execution: {exc}") from exc
 
 
 def run_stage(project_id: str, stage: str, *, tool: Optional[str] = None, inputs: Optional[dict[str, Any]] = None,
@@ -160,9 +568,12 @@ def run_stage(project_id: str, stage: str, *, tool: Optional[str] = None, inputs
     pd = project_dir(project_id)
     pipeline = _marker(project_id)["pipeline_type"]
     sd = _stage_def(pipeline, stage)
+    stage = sd["name"]
     result: dict[str, Any] | None = None
     cost = 0.0
     if tool:
+        if "runway" in tool.lower():
+            _require_election_or_403(pd, election_id)
         if tool not in sd.get("tools_available", []):
             raise StudioError(f"tool {tool!r} is not available in stage {stage!r}; allowed: {sd.get('tools_available')}")
         t = _registry().get(tool)
@@ -171,9 +582,9 @@ def run_stage(project_id: str, stage: str, *, tool: Optional[str] = None, inputs
         inputs = dict(inputs or {})
         if "project_dir" in (t.input_schema.get("properties") or {}) and "project_dir" not in inputs:
             inputs["project_dir"] = str(pd)
-        cost = float(t.estimate_cost(inputs) or 0.0)
-        if cost > 0:
-            election.require(pd, election_id)
+        needs_election, cost = _requires_election(tool, t, inputs)
+        if needs_election:
+            _require_election_or_403(pd, election_id)
         r = t.execute(inputs)
         result = {"success": r.success, "data": r.data, "artifacts": r.artifacts, "error": r.error,
                   "cost_usd": r.cost_usd}
@@ -187,33 +598,422 @@ def run_stage(project_id: str, stage: str, *, tool: Optional[str] = None, inputs
     if artifacts is not None:
         from lib.checkpoint import write_checkpoint
 
-        cp = str(write_checkpoint(projects_dir(), project_id, stage, status, artifacts, pipeline_type=pipeline,
+        norm_artifacts = dict(artifacts)
+        if isinstance(norm_artifacts.get("brief"), dict):
+            brief_obj = dict(norm_artifacts["brief"])
+            title_fallback = str(brief_obj.get("title") or project_id).strip() or project_id
+            brief_obj.setdefault("version", "1.0")
+            brief_obj.setdefault("title", title_fallback)
+            brief_obj.setdefault("hook", title_fallback)
+            brief_obj.setdefault("key_points", [title_fallback])
+            brief_obj.setdefault("tone", "clean-professional")
+            brief_obj.setdefault("style", "clean-professional")
+            brief_obj.setdefault("target_platform", "generic")
+            brief_obj.setdefault("target_duration_seconds", 60)
+            norm_artifacts["brief"] = brief_obj
+
+        cp = str(write_checkpoint(projects_dir(), project_id, stage, status, norm_artifacts, pipeline_type=pipeline,
                                   human_approval_required=bool(sd.get("human_approval_default")),
                                   human_approved=human_approved))
     return {"project_id": project_id, "stage": stage, "tool": tool, "result": result, "decision": entry,
             "checkpoint": cp}
 
 
+def approve_stage(
+    project_id: str,
+    stage: str,
+    *,
+    reason: str = "",
+    actor: str = "human",
+    artifacts: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Approve a gated stage checkpoint and record the human approval decision."""
+    from lib.checkpoint import read_checkpoint, write_checkpoint
+
+    pd = project_dir(project_id)
+    pipeline = _marker(project_id)["pipeline_type"]
+    stage = _stage_def(pipeline, stage)["name"]
+    cp = read_checkpoint(projects_dir(), project_id, stage)
+    if cp is None and artifacts is None:
+        raise StudioError(f"no checkpoint for stage {stage!r} in project {project_id!r} to approve")
+    cp_artifacts = artifacts if artifacts is not None else (cp.get("artifacts") if cp else {})
+    review = dict((cp or {}).get("review") or {})
+    review.update({"approved": True, "approved_by": actor, "approval_reason": reason or f"approved stage {stage}"})
+    metadata = dict((cp or {}).get("metadata") or {})
+    metadata["revision_requested"] = False
+    cp_path = write_checkpoint(
+        projects_dir(),
+        project_id,
+        stage,
+        "completed",
+        cp_artifacts,
+        pipeline_type=pipeline,
+        style_playbook=(cp or {}).get("style_playbook"),
+        checkpoint_policy=(cp or {}).get("checkpoint_policy", "guided"),
+        human_approval_required=True,
+        human_approved=True,
+        review=review,
+        cost_snapshot=(cp or {}).get("cost_snapshot"),
+        metadata=metadata,
+    )
+    entry = decision_log.record(
+        pd,
+        stage=stage,
+        category="stage_run",
+        subject=f"approve stage {stage}",
+        options=[
+            {"option_id": "approve", "label": f"approve {stage}", "score": 1,
+             "reason": reason or f"approved by {actor}"},
+            {"option_id": "revise", "label": f"request revision on {stage}", "score": 0,
+             "reason": "not requested"},
+        ],
+        selected="approve",
+        reason=reason or f"human approved stage {stage}",
+        actor=actor,
+        user_approved=True,
+    )
+    return {
+        "project_id": project_id,
+        "stage": stage,
+        "status": "completed",
+        "human_approved": True,
+        "checkpoint": str(cp_path),
+        "decision": entry,
+    }
+
+
+def request_stage_revision(
+    project_id: str,
+    stage: str,
+    *,
+    reason: str = "",
+    feedback: Optional[str] = None,
+    actor: str = "human",
+    target_status: str = "in_progress",
+) -> dict[str, Any]:
+    """Send a stage back for revision, clearing human_approved and logging feedback."""
+    from lib.checkpoint import read_checkpoint, write_checkpoint
+
+    pd = project_dir(project_id)
+    pipeline = _marker(project_id)["pipeline_type"]
+    sd = _stage_def(pipeline, stage)
+    stage = sd["name"]
+    msg = (reason or feedback or "").strip()
+    if not msg:
+        raise StudioError("request_stage_revision requires a non-empty reason or feedback")
+    if target_status not in ("in_progress", "awaiting_human"):
+        raise StudioError(f"target_status must be 'in_progress' or 'awaiting_human', got {target_status!r}")
+    cp = read_checkpoint(projects_dir(), project_id, stage)
+    if cp is None:
+        raise StudioError(f"no checkpoint for stage {stage!r} in project {project_id!r} to revise")
+    review = dict(cp.get("review") or {})
+    review.update({"revision_requested": True, "feedback": msg, "requested_by": actor})
+    metadata = dict(cp.get("metadata") or {})
+    metadata.update({
+        "revision_requested": True,
+        "revision_reason": msg,
+        "revision_count": int(metadata.get("revision_count", 0)) + 1,
+    })
+    cp_path = write_checkpoint(
+        projects_dir(),
+        project_id,
+        stage,
+        target_status,
+        cp.get("artifacts", {}),
+        pipeline_type=pipeline,
+        style_playbook=cp.get("style_playbook"),
+        checkpoint_policy=cp.get("checkpoint_policy", "guided"),
+        human_approval_required=bool(cp.get("human_approval_required") or sd.get("human_approval_default")),
+        human_approved=False,
+        review=review,
+        cost_snapshot=cp.get("cost_snapshot"),
+        metadata=metadata,
+    )
+    entry = decision_log.record(
+        pd,
+        stage=stage,
+        category="stage_run",
+        subject=f"revision requested for {stage}",
+        options=[
+            {"option_id": "revise", "label": f"revise {stage}", "score": 1, "reason": msg},
+            {"option_id": "approve", "label": f"approve {stage} as-is", "score": 0, "reason": "rejected"},
+        ],
+        selected="revise",
+        reason=msg,
+        actor=actor,
+        user_approved=False,
+    )
+    return {
+        "project_id": project_id,
+        "stage": stage,
+        "status": target_status,
+        "human_approved": False,
+        "reason": msg,
+        "checkpoint": str(cp_path),
+        "decision": entry,
+    }
+
+
+def save_artifact(
+    project_id: str,
+    artifact_name: str,
+    data: dict[str, Any],
+    *,
+    stage: Optional[str] = None,
+    validate: bool = True,
+    actor: str = "human",
+) -> dict[str, Any]:
+    """Validate (when a schema exists), archive any prior version, and save artifacts/<name>.json."""
+    from schemas.artifacts import ARTIFACT_NAMES, validate_artifact
+
+    pd = project_dir(project_id)
+    if not isinstance(artifact_name, str) or not artifact_name.strip():
+        raise StudioError("artifact_name must be a non-empty string")
+    clean_name = artifact_name.strip()
+    if clean_name.endswith(".json"):
+        clean_name = clean_name[:-5]
+    if "/" in clean_name or "\\" in clean_name or ".." in clean_name or not clean_name:
+        raise StudioError(f"invalid artifact_name {artifact_name!r}")
+    if not isinstance(data, dict):
+        raise StudioError("artifact data must be a JSON object")
+
+    validated = False
+    if validate and clean_name in ARTIFACT_NAMES:
+        try:
+            validate_artifact(clean_name, data)
+            validated = True
+        except Exception as exc:
+            raise StudioError(f"artifact {clean_name!r} failed schema validation: {exc}") from exc
+
+    art_dir = pd / "artifacts"
+    art_dir.mkdir(parents=True, exist_ok=True)
+    out_path = art_dir / f"{clean_name}.json"
+    if out_path.exists():
+        arch_dir = pd / "components" / "artifacts"
+        arch_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+        shutil.copy2(out_path, arch_dir / f"{clean_name}_{stamp}.json")
+
+    tmp_path = out_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_path, out_path)
+
+    if clean_name != "decision_log":
+        decision_log.record(
+            pd,
+            stage=stage or "artifacts",
+            category="stage_run",
+            subject=f"save artifact {clean_name}",
+            options=[{"option_id": clean_name, "label": f"save {clean_name}.json", "score": 1, "reason": "persisted"}],
+            selected=clean_name,
+            reason=f"saved artifact {clean_name}",
+            actor=actor,
+            user_approved=actor == "human",
+        )
+    return {
+        "project_id": project_id,
+        "artifact_name": clean_name,
+        "path": str(out_path),
+        "validated": validated,
+    }
+
+
+def run_workbench_tool(
+    tool_name: str,
+    inputs: Optional[dict[str, Any]] = None,
+    *,
+    actor: str = "human",
+    project_id: Optional[str] = None,
+    election_id: Optional[str] = None,
+) -> dict[str, Any]:
+    """Execute a registered studio tool from a workbench with strict paid/Runway gating."""
+    pd = project_dir(project_id) if project_id else None
+    if "runway" in (tool_name or "").lower():
+        _require_election_or_403(pd, election_id)
+    t = _registry().get(tool_name)
+    if t is None:
+        raise StudioError(f"tool {tool_name!r} is not registered")
+    inp = dict(inputs or {})
+    if pd is not None and "project_dir" in (t.input_schema.get("properties") or {}) and "project_dir" not in inp:
+        inp["project_dir"] = str(pd)
+    needs_election, cost = _requires_election(tool_name, t, inp)
+    if needs_election:
+        _require_election_or_403(pd, election_id)
+    r = t.execute(inp)
+    result = {
+        "tool": tool_name,
+        "actor": actor,
+        "success": r.success,
+        "data": r.data,
+        "artifacts": r.artifacts,
+        "error": r.error,
+        "cost_usd": r.cost_usd,
+        "estimated_cost_usd": cost,
+    }
+    if pd is not None:
+        entry = decision_log.record(
+            pd,
+            stage="workbench",
+            category="stage_run",
+            subject=f"workbench: {tool_name}",
+            options=[{"option_id": tool_name, "label": tool_name, "score": 1,
+                      "reason": f"workbench execution (est {cost:.2f} USD)"}],
+            selected=tool_name,
+            reason=f"workbench tool {tool_name} invoked by {actor}",
+            actor=actor,
+            user_approved=actor == "human",
+            election_id=election_id,
+        )
+        result["decision"] = entry
+    return result
+
+
+def launch_copilot(
+    project_id: str,
+    prompt: str,
+    actor: str = "human",
+    *,
+    timeout: int = 120,
+) -> dict[str, Any]:
+    """Invoke subscription-authenticated `claude -p` for project copilot guidance.
+
+    Never imports the Anthropic SDK or forwards ANTHROPIC_API_KEY.
+    """
+    pd = project_dir(project_id)
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        raise StudioError("copilot prompt must be a non-empty string")
+    claude_bin = shutil.which("claude")
+    if not claude_bin:
+        raise StudioError("claude CLI not found on PATH; install Claude Code and sign in with subscription")
+
+    st = get_project_status(project_id)
+    full_prompt = (
+        f"Project: {project_id} (pipeline={st.get('pipeline')}, next_stage={st.get('next_stage')}, "
+        f"project_dir={pd})\n\n{clean_prompt}"
+    )
+    env = os.environ.copy()
+    env.pop("ANTHROPIC_API_KEY", None)
+    try:
+        proc = subprocess.run(
+            [claude_bin, "-p", full_prompt],
+            cwd=str(pd),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise StudioError(f"claude -p timed out after {timeout}s") from exc
+    if proc.returncode != 0:
+        err_msg = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
+        raise StudioError(f"claude -p failed (exit {proc.returncode}): {err_msg}")
+
+    entry = decision_log.record(
+        pd,
+        stage=st.get("next_stage") or "copilot",
+        category="stage_run",
+        subject="copilot prompt",
+        options=[{"option_id": "claude-p", "label": "claude -p (subscription)", "score": 1,
+                  "reason": "subscription-first copilot"}],
+        selected="claude-p",
+        reason=clean_prompt[:200],
+        actor=actor,
+        user_approved=actor == "human",
+    )
+    return {
+        "project_id": project_id,
+        "actor": actor,
+        "backend": "claude-subscription-cli",
+        "command": [claude_bin, "-p", "<prompt>"],
+        "response": (proc.stdout or "").strip(),
+        "decision": entry,
+    }
+
+
+def validate_election_request(
+    project_id: str,
+    quote_id: Optional[str | dict[str, Any]] = None,
+    *,
+    stage: Optional[str] = None,
+    model: Optional[str] = None,
+    count: Optional[int] = None,
+    resolution: Optional[str] = None,
+) -> dict[str, Any]:
+    """Validate that an election request references a real prior quote from prepare_runway_call."""
+    pd = project_dir(project_id)
+    if isinstance(quote_id, dict):
+        payload = quote_id
+        qid = payload.get("quote_id")
+        stage = stage or payload.get("stage")
+        model = model or payload.get("model")
+        count = count if count is not None else payload.get("count")
+        resolution = resolution or payload.get("resolution")
+    else:
+        qid = quote_id
+
+    if not qid or not isinstance(qid, str) or not qid.strip():
+        raise StudioError("valid quote_id from prepare_runway_call is required before recording an election")
+    qid = qid.strip()
+
+    stored = _load_quotes(pd).get(qid) or _QUOTES_MEM.get((str(pd.resolve()), qid))
+    if not stored:
+        raise StudioError(f"unknown or missing quote_id {qid!r} for project {project_id!r}; call prepare_runway_call first")
+    if stage is not None and stored.get("stage") and stored["stage"] != stage:
+        raise StudioError(f"quote {qid!r} was issued for stage {stored['stage']!r}, not {stage!r}")
+    if model is not None and stored.get("model") and stored["model"] != model:
+        raise StudioError(f"quote {qid!r} was issued for model {stored['model']!r}, not {model!r}")
+    if count is not None and stored.get("count") is not None and int(stored["count"]) != int(count):
+        raise StudioError(f"quote {qid!r} was issued for count {stored['count']}, not {count}")
+    if resolution is not None and stored.get("resolution") and stored["resolution"] != resolution:
+        raise StudioError(f"quote {qid!r} was issued for resolution {stored['resolution']!r}, not {resolution!r}")
+    return stored
+
+
 def record_election(project_id: str, *, stage: str, subject: str, model: str = "gen4_image", count: int = 1,
-                    resolution: str = "1080p", seconds: float = 0, reason: str, actor: str = "human") -> dict[str, Any]:
+                    resolution: str = "1080p", seconds: float = 0, reason: str, actor: str = "human",
+                    quote_id: Optional[str] = None, require_quote: bool = False) -> dict[str, Any]:
+    if quote_id is not None or require_quote:
+        validate_election_request(
+            project_id,
+            quote_id=quote_id,
+            stage=stage,
+            model=model,
+            count=count,
+            resolution=resolution,
+        )
     q = election.quote_runway(model, count, resolution, seconds)
     return election.record_election(project_dir(project_id), stage=stage, subject=subject, quote=q, reason=reason,
                                     actor=actor)
 
 
 def prepare_runway_call(project_id: str, *, stage: str, prompt: str, model: str = "gen4_image", count: int = 1,
-                        ratio: str = "1080:1350", resolution: str = "1080p",
+                        ratio: str = "1080:1350", resolution: str = "1080p", seconds: float = 0,
                         reference_images: Optional[list[str]] = None) -> dict[str, Any]:
     """Quote a Runway generation and lint its prompt. Spends nothing and records nothing:
     the human elects it (record_election), then the agent makes the call on the Runway MCP."""
     from maison.critique.brand_lint import scan_text
 
-    project_dir(project_id)
+    pd = project_dir(project_id)
     hits = [h for h in scan_text(prompt, "prompt", set()) if h["severity"] == "block"]
     if hits:
         raise StudioError("the prompt names a protected brand or artist: " + ", ".join(h["term"] for h in hits))
-    q = election.quote_runway(model, count, resolution)
-    return {"quote": q, "status": "awaiting_election",
+    q = election.quote_runway(model, count, resolution, seconds)
+    quote_id = "q-" + uuid.uuid4().hex[:10]
+    q["quote_id"] = quote_id
+    _save_quote(pd, {
+        "quote_id": quote_id,
+        "project_id": project_id,
+        "stage": stage,
+        "model": model,
+        "count": count,
+        "resolution": resolution,
+        "seconds": seconds,
+        "credits": q["credits"],
+        "usd": q["usd"],
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+    return {"quote_id": quote_id, "quote": q, "status": "awaiting_election",
             "connector_call": {"server": "Runway MCP", "model": model, "prompt": prompt, "ratio": ratio,
                                "count": count, "reference_images": reference_images or []},
             "after_generation": ["save into assets/generated/ with provenance kind 'generated'",

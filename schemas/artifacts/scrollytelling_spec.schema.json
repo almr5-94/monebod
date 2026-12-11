@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/scrollytelling_spec",
+  "title": "Scrollytelling Spec",
+  "description": "Multi-plane RGBA parallax and scroll-scrubbed product scrollytelling specification (BRIO / Maison Crumb architecture).",
+  "type": "object",
+  "required": ["version", "architecture", "title", "engine", "scenes"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "architecture": {
+      "type": "string",
+      "enum": ["multi_plane_parallax", "scrubbed_sequence", "hybrid"]
+    },
+    "title": { "type": "string" },
+    "engine": {
+      "type": "string",
+      "enum": ["vite_gsap_lenis", "hyperframes", "remotion", "vanilla_scroll"]
+    },
+    "master_resolution": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "scroll_range"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "scroll_range": {
+            "type": "array",
+            "items": { "type": "number", "minimum": 0, "maximum": 1 },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "pinned": { "type": "boolean", "default": true },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "z_index", "data_depth", "path"],
+              "properties": {
+                "id": { "type": "string" },
+                "z_index": { "type": "integer" },
+                "data_depth": { "type": "number" },
+                "path": { "type": "string" },
+                "webp_path": { "type": "string" },
+                "role": { "type": "string" },
+                "alpha_format": { "type": "string", "enum": ["rgba_png", "rgba_webp", "opaque"] }
+              },
+              "additionalProperties": false
+            }
+          },
+          "frame_sequence": {
+            "type": "object",
+            "properties": {
+              "dir": { "type": "string" },
+              "frame_count": { "type": "integer", "minimum": 1 },
+              "format": { "type": "string", "enum": ["webp", "png", "avif"] }
+            }
+          },
+          "typography": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["text", "z_index"],
+              "properties": {
+                "selector": { "type": "string" },
+                "text": { "type": "string" },
+                "language": { "type": "string" },
+                "locale_tag": { "type": "string" },
+                "z_index": { "type": "integer" }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "locale_config": {
+      "type": "object",
+      "properties": {
+        "latin_digits_enforced": { "type": "boolean", "const": true },
+        "rtl_locale": { "type": "string", "const": "ar-KW-u-nu-latn" }
+      }
+    },
+    "performance_budget": {
+      "type": "object",
+      "properties": {
+        "max_lcp_ms": { "type": "number" },
+        "max_cls": { "type": "number" },
+        "total_asset_kb": { "type": "number" }
+      }
+    },
+    "qa_status": {
+      "type": "object",
+      "properties": {
+        "layers_aligned": { "type": "boolean" },
+        "alpha_audited": { "type": "boolean" },
+        "core_web_vitals_pass": { "type": "boolean" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,146 @@
+name: mobile-app-builder
+version: "1.0"
+description: >
+  End-to-end iOS and Android mobile application pipeline covering product brief,
+  multi-platform scaffold, RGBA icon/splash/illustration kit generation and auditing,
+  RTL & Latin-digit QA gates (ar-KW-u-nu-latn), and store-ready package export.
+category: mobile
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/mobile-app-builder/executive-producer
+  - pipelines/mobile-app-builder/brief-director
+  - pipelines/mobile-app-builder/concept-director
+  - pipelines/mobile-app-builder/asset-director
+  - pipelines/mobile-app-builder/render-director
+  - pipelines/mobile-app-builder/review-director
+  - pipelines/mobile-app-builder/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/mobile-app-builder/executive-producer
+  budget_default_usd: 1.50
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 35
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - premium-minimalist
+  also_works:
+    - flat-motion-graphics
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/mobile-app-builder/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Target platforms (ios, android), framework, bundle_id, and screen map locked
+      - Arabic/RTL pinned to ar-KW-u-nu-latn with Latin digits 0-9 only
+    success_criteria:
+      - Schema-valid brief with platforms and core user flows
+
+  - name: design
+    skill: pipelines/mobile-app-builder/concept-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - studio_proposal
+      - mobile_app_spec
+      - decision_log
+    tools_available:
+      - mobile_asset_kit
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Navigation architecture, screen states, and adaptive icon / splash specs defined
+      - Framework selection rationale recorded in decision_log
+    success_criteria:
+      - Schema-valid studio_proposal and mobile_app_spec
+
+  - name: assets
+    skill: pipelines/mobile-app-builder/asset-director
+    required_artifacts_in:
+      - mobile_app_spec
+      - studio_proposal
+    produces:
+      - asset_manifest
+    tools_available:
+      - mobile_asset_kit
+      - nanobanana_core
+      - rgba_asset_auditor
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - App icons, splash screens, and in-app RGBA illustrations generated at required @1x/@2x/@3x densities
+      - Alpha transparency audited via rgba_asset_auditor; rejected takes archived to components/
+    success_criteria:
+      - Schema-valid asset_manifest with complete platform asset kit
+
+  - name: build
+    skill: pipelines/mobile-app-builder/render-director
+    required_artifacts_in:
+      - mobile_app_spec
+      - asset_manifest
+    produces:
+      - layout_plan
+    tools_available:
+      - mobile_scaffold
+      - mobile_asset_kit
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - App scaffold, typed navigation, i18n locale config (ar-KW-u-nu-latn), and assets wired cleanly
+    success_criteria:
+      - Schema-valid layout_plan and compilable mobile project
+
+  - name: qa
+    skill: pipelines/mobile-app-builder/review-director
+    required_artifacts_in:
+      - mobile_app_spec
+      - layout_plan
+    produces:
+      - quality_gate
+    tools_available:
+      - mobile_qa_gate
+      - visual_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Typecheck, unit tests, RTL mirroring, and Latin digits 0-9 verified across screen previews
+    success_criteria:
+      - Schema-valid quality_gate with pass true
+
+  - name: publish
+    skill: pipelines/mobile-app-builder/publish-director
+    required_artifacts_in:
+      - quality_gate
+      - mobile_app_spec
+    produces:
+      - publish_log
+    tools_available:
+      - mobile_package_export
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Target platform binaries/archives (ipa, apk, aab, or web_bundle) exported and verified
+    success_criteria:
+      - Schema-valid publish_log

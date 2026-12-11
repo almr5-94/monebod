@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "openmontage/artifacts/maison_critique",
+  "$id": "monebod/artifacts/maison_critique",
   "title": "Maison Critique",
   "description": "The luxury rubric (maison/critique/rubric.md) scored 1-5 with evidence, once by Claude and once by the local models. Below 4 on any criterion sends the work back to its stage.",
   "type": "object",

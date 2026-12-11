@@ -1,0 +1,1103 @@
+"""Co-Studio HTTP API routes mounted onto the Backlot FastAPI app.
+
+Every stateful production operation delegates to ``lib/studio_api.py``,
+``lib/election.py``, ``lib/decision_log.py``, and ``tools/tool_registry.py`` so
+HTTP, ``om`` CLI, and MCP server calls share one source of truth and produce
+schema-valid ``decision_log.json`` entries.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import subprocess
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Literal, Optional
+from urllib.parse import unquote
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from backlot.state import ARTIFACT_FILES, load_board_state
+from lib import decision_log, election, events as events_lib, local_models, studio_api as api
+from lib.pipeline_loader import get_stage_review_focus, list_pipelines, load_pipeline_readonly
+
+ActorType = Literal["claude", "human", "local_model"]
+
+_DOCTOR_LOCK = threading.Lock()
+_DOCTOR_CACHE: Optional[dict[str, Any]] = None
+_QUOTES_LOCK = threading.Lock()
+
+
+# ---------------------------------------------------------------------------
+# Request models
+# ---------------------------------------------------------------------------
+
+
+class CreateProjectRequest(BaseModel):
+    project_id: str
+    pipeline: Optional[str] = None
+    pipeline_type: Optional[str] = None
+    title: Optional[str] = None
+    actor: ActorType = "human"
+    house: Optional[str] = None
+    theme: Optional[str] = None
+    kind: Optional[Literal["issue", "series", "campaign"]] = None
+    style_playbook: Optional[str] = None
+    extra: Optional[dict[str, Any]] = None
+
+
+class RunStageRequest(BaseModel):
+    stage: str
+    tool: Optional[str] = None
+    inputs: Optional[dict[str, Any]] = None
+    artifacts: Optional[dict[str, Any]] = None
+    status: Literal["completed", "failed", "awaiting_human", "in_progress"] = "completed"
+    reason: str = ""
+    actor: ActorType = "human"
+    election_id: Optional[str] = None
+    human_approved: bool = False
+    async_mode: bool = Field(default=False, alias="async")
+
+    model_config = {"populate_by_name": True}
+
+
+class ApproveRequest(BaseModel):
+    stage: Optional[str] = None
+    reason: str = ""
+    actor: ActorType = "human"
+    artifacts: Optional[dict[str, Any]] = None
+    election_id: Optional[str] = None
+    criterion: Optional[str] = None
+    critic: Literal["claude", "local"] = "local"
+    pdf: Optional[str] = None
+
+
+class ReviseRequest(BaseModel):
+    stage: Optional[str] = None
+    reason: str = ""
+    feedback: Optional[str] = None
+    notes: Optional[str] = None
+    status: Literal["in_progress", "awaiting_human"] = "in_progress"
+    actor: ActorType = "human"
+    artifacts: Optional[dict[str, Any]] = None
+
+
+class RunwayQuoteRequest(BaseModel):
+    stage: str = "assets"
+    prompt: str
+    model: str = "gen4_image"
+    count: int = Field(default=1, ge=1)
+    ratio: str = "1080:1350"
+    resolution: str = "1080p"
+    seconds: Optional[float] = None
+    reference_images: Optional[list[str]] = None
+    subject: Optional[str] = None
+
+
+class RunwayElectRequest(BaseModel):
+    quote_id: Optional[str] = None
+    reason: Optional[str] = None
+    actor: ActorType = "human"
+    subject: Optional[str] = None
+
+
+class CopilotRequest(BaseModel):
+    message: Optional[str] = None
+    prompt: Optional[str] = None
+    stage: Optional[str] = None
+    mode: Literal["auto", "claude", "local", "deterministic"] = "auto"
+
+
+# ---------------------------------------------------------------------------
+# In-process Job Manager + SSE event fan-out
+# ---------------------------------------------------------------------------
+
+
+class JobManager:
+    """Thread-safe tracker for synchronous and background stage/tool jobs."""
+
+    def __init__(self, max_jobs: int = 200) -> None:
+        self._lock = threading.Lock()
+        self._jobs: dict[str, dict[str, Any]] = {}
+        self._order: list[str] = []
+        self._subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue]]] = {}
+        self._max_jobs = max_jobs
+
+    def create_job(
+        self,
+        *,
+        kind: str,
+        project_id: Optional[str] = None,
+        stage: Optional[str] = None,
+        tool: Optional[str] = None,
+        status: str = "queued",
+    ) -> dict[str, Any]:
+        now = _utc_iso()
+        job_id = f"job-{uuid.uuid4().hex[:10]}"
+        initial_event = {"type": "status", "job_id": job_id, "status": status, "ts": now}
+        job: dict[str, Any] = {
+            "job_id": job_id,
+            "kind": kind,
+            "project_id": project_id,
+            "stage": stage,
+            "tool": tool,
+            "status": status,
+            "progress": 0.0 if status in ("queued", "running") else 1.0,
+            "result": None,
+            "error": None,
+            "created_at": now,
+            "updated_at": now,
+            "events": [initial_event],
+        }
+        with self._lock:
+            self._jobs[job_id] = job
+            self._order.append(job_id)
+            while len(self._order) > self._max_jobs:
+                oldest = self._order.pop(0)
+                self._jobs.pop(oldest, None)
+                self._subscribers.pop(oldest, None)
+            return dict(job)
+
+    def update_job(
+        self,
+        job_id: str,
+        *,
+        status: Optional[str] = None,
+        progress: Optional[float] = None,
+        result: Optional[dict[str, Any]] = None,
+        error: Optional[str] = None,
+        event: Optional[dict[str, Any]] = None,
+    ) -> Optional[dict[str, Any]]:
+        now = _utc_iso()
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return None
+            if status is not None:
+                job["status"] = status
+            if progress is not None:
+                job["progress"] = progress
+            if result is not None:
+                job["result"] = result
+            if error is not None:
+                job["error"] = error
+            job["updated_at"] = now
+
+            ev = dict(event or {"type": "status", "status": job["status"]})
+            ev.setdefault("job_id", job_id)
+            ev.setdefault("status", job["status"])
+            ev.setdefault("ts", now)
+            if error is not None:
+                ev.setdefault("error", error)
+            job["events"].append(ev)
+            subs = list(self._subscribers.get(job_id, []))
+            snapshot = dict(job)
+
+        for loop, q in subs:
+            try:
+                loop.call_soon_threadsafe(q.put_nowait, ev)
+            except RuntimeError:
+                pass
+        return snapshot
+
+    def get_job(self, job_id: str) -> Optional[dict[str, Any]]:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            return dict(job) if job is not None else None
+
+    def list_jobs(
+        self,
+        *,
+        project_id: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            items = [dict(self._jobs[jid]) for jid in reversed(self._order) if jid in self._jobs]
+        if project_id:
+            items = [j for j in items if j.get("project_id") == project_id]
+        if status:
+            items = [j for j in items if j.get("status") == status]
+        return items[: max(1, limit)]
+
+    def subscribe(self, job_id: str) -> tuple[list[dict[str, Any]], str, asyncio.Queue]:
+        loop = asyncio.get_running_loop()
+        q: asyncio.Queue = asyncio.Queue(maxsize=128)
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                raise KeyError(job_id)
+            history = list(job["events"])
+            status = job["status"]
+            if status not in ("completed", "failed"):
+                self._subscribers.setdefault(job_id, []).append((loop, q))
+        return history, status, q
+
+    def unsubscribe(self, job_id: str, q: asyncio.Queue) -> None:
+        with self._lock:
+            subs = self._subscribers.get(job_id)
+            if not subs:
+                return
+            self._subscribers[job_id] = [(lp, sq) for (lp, sq) in subs if sq is not q]
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _utc_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _sse(payload: dict[str, Any]) -> str:
+    return f"data: {json.dumps(payload, default=str)}\n\n"
+
+
+def _registry():
+    from tools.tool_registry import registry
+
+    registry.ensure_discovered()
+    return registry
+
+
+def _raise_http_for_error(exc: Exception) -> None:
+    if isinstance(exc, HTTPException):
+        raise exc
+    if isinstance(exc, PermissionError):
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    if isinstance(exc, FileNotFoundError):
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if isinstance(exc, api.StudioError):
+        msg = str(exc).lower()
+        code = 404 if ("no project" in msg or "unknown project" in msg) else 400
+        raise HTTPException(status_code=code, detail=str(exc)) from exc
+    if isinstance(exc, ValueError):
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    raise exc
+
+
+def _validate_project_id(project_id: str, *, status_code: int = 400) -> str:
+    if (
+        not project_id
+        or any(ch in project_id for ch in "/\\:")
+        or ".." in project_id
+        or project_id in (".", "..")
+    ):
+        raise HTTPException(status_code=status_code, detail="invalid project id")
+    return project_id
+
+
+def _load_quotes(pd: Path) -> dict[str, dict[str, Any]]:
+    qp = pd / ".runway_quotes.json"
+    if not qp.exists():
+        return {}
+    try:
+        data = json.loads(qp.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _save_quotes(pd: Path, quotes: dict[str, dict[str, Any]]) -> None:
+    qp = pd / ".runway_quotes.json"
+    tmp = pd / ".runway_quotes.json.tmp"
+    tmp.write_text(json.dumps(quotes, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, qp)
+
+
+def _read_checkpoint_artifacts(pd: Path, stage: str) -> dict[str, Any]:
+    cp = pd / f"checkpoint_{stage}.json"
+    if not cp.is_file():
+        return {}
+    try:
+        data = json.loads(cp.read_text(encoding="utf-8"))
+        arts = data.get("artifacts")
+        return dict(arts) if isinstance(arts, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _invoke_claude_p(prompt: str, timeout: int = 30) -> str:
+    """Invoke subscription-first ``claude -p`` with ANTHROPIC_API_KEY stripped."""
+    claude_bin = shutil.which("claude")
+    if not claude_bin:
+        raise FileNotFoundError("claude CLI not installed")
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    proc = subprocess.run(
+        [claude_bin, "-p", prompt, "--output-format", "text"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        raise RuntimeError(proc.stderr.strip() or f"claude exited with {proc.returncode}")
+    return proc.stdout.strip()
+
+
+def _doctor_probe(*, refresh: bool = False) -> dict[str, Any]:
+    global _DOCTOR_CACHE
+    with _DOCTOR_LOCK:
+        if _DOCTOR_CACHE is not None and not refresh:
+            return dict(_DOCTOR_CACHE)
+
+    reg = _registry()
+    try:
+        menu_summary = reg.provider_menu_summary()
+    except Exception as exc:  # noqa: BLE001
+        menu_summary = {"composition_runtimes": {}, "capabilities": [], "setup_offers": [], "runtime_warnings": [str(exc)]}
+    try:
+        tiers = reg.tier_summary()
+    except Exception:  # noqa: BLE001
+        tiers = {}
+    try:
+        local_info = local_models.detect()
+    except Exception as exc:  # noqa: BLE001
+        local_info = {"runtime": None, "error": str(exc)}
+
+    snapshot = {
+        "composition_runtimes": menu_summary.get("composition_runtimes", {}),
+        "capabilities_summary": menu_summary.get("capabilities", []),
+        "setup_offers": menu_summary.get("setup_offers", []),
+        "runtime_warnings": menu_summary.get("runtime_warnings", []),
+        "tool_tiers": tiers,
+        "local_models": local_info,
+    }
+    with _DOCTOR_LOCK:
+        _DOCTOR_CACHE = snapshot
+    return dict(snapshot)
+
+
+# ---------------------------------------------------------------------------
+# Router factory
+# ---------------------------------------------------------------------------
+
+
+def create_api_router(
+    *,
+    projects_dir_fn: Optional[Callable[[], Path]] = None,
+    hub: Any = None,
+    invalidate_summary: Optional[Callable[[str], None]] = None,
+    job_manager: Optional[JobManager] = None,
+) -> APIRouter:
+    """Build the FastAPI router for all Co-Studio routes."""
+    router = APIRouter()
+    jobs = job_manager or JobManager()
+
+    def _pdir() -> Path:
+        return projects_dir_fn() if projects_dir_fn is not None else api.projects_dir()
+
+    def _require_project_dir(project_id: str, *, invalid_status: int = 400) -> Path:
+        _validate_project_id(project_id, status_code=invalid_status)
+        root = _pdir()
+        pd = root / project_id
+        try:
+            pd.resolve().relative_to(root.resolve())
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="project path escapes projects root") from exc
+        if not pd.is_dir():
+            raise HTTPException(status_code=404, detail=f"unknown project: {project_id}")
+        return pd
+
+    def _notify(project_id: Optional[str]) -> None:
+        if not project_id:
+            return
+        if invalidate_summary is not None:
+            invalidate_summary(project_id)
+        if hub is not None:
+            hub.publish(project_id)
+
+    # ---- Doctor / Pipelines / Capabilities --------------------------------
+
+    @router.get("/api/doctor")
+    async def doctor(refresh: bool = False) -> dict[str, Any]:
+        pdir = _pdir()
+        probe = await asyncio.to_thread(_doctor_probe, refresh=refresh)
+        return {
+            "ok": True,
+            "projects_dir": str(pdir),
+            "projects_dir_exists": pdir.is_dir(),
+            "binaries": {
+                "ffmpeg": bool(shutil.which("ffmpeg")),
+                "node": bool(shutil.which("node")),
+                "npx": bool(shutil.which("npx")),
+                "claude": bool(shutil.which("claude")),
+            },
+            **probe,
+            "policies": {
+                "video_generation": "Runway MCP connector only (election required)",
+                "copilot_auth": "subscription-first claude -p (no ANTHROPIC_API_KEY)",
+                "media_deletion": "archive to components/",
+                "numerals": "latin 0-9 (ar-KW-u-nu-latn)",
+            },
+        }
+
+    @router.get("/api/pipelines")
+    async def pipelines() -> dict[str, Any]:
+        def _load_all() -> list[dict[str, Any]]:
+            out = []
+            for name in sorted(list_pipelines()):
+                m = load_pipeline_readonly(name)
+                out.append({
+                    "name": name,
+                    "version": m.get("version"),
+                    "description": m.get("description"),
+                    "category": m.get("category"),
+                    "stability": m.get("stability"),
+                    "default_checkpoint_policy": m.get("default_checkpoint_policy"),
+                    "stages": [
+                        {
+                            "name": s["name"],
+                            "description": s.get("description", ""),
+                            "gated": bool(s.get("human_approval_default", False)),
+                            "tools_available": list(s.get("tools_available") or []),
+                            "preferred_tools": list(s.get("preferred_tools") or []),
+                            "produces": list(s.get("produces") or []),
+                        }
+                        for s in m.get("stages", [])
+                    ],
+                })
+            return out
+
+        items = await asyncio.to_thread(_load_all)
+        return {"pipelines": items, "count": len(items)}
+
+    @router.get("/api/capabilities")
+    async def capabilities(families_only: bool = False) -> dict[str, Any]:
+        return await asyncio.to_thread(api.list_capabilities, families_only)
+
+    # ---- Projects / Stages / Approvals / Revisions / Artifacts ------------
+
+    @router.post("/api/projects", status_code=201)
+    async def create_project(body: CreateProjectRequest) -> dict[str, Any]:
+        _validate_project_id(body.project_id, status_code=400)
+        pipeline = body.pipeline or body.pipeline_type
+        if not pipeline:
+            raise HTTPException(status_code=400, detail="pipeline is required")
+        title = body.title or body.project_id
+        extra = dict(body.extra or {})
+        if body.style_playbook:
+            extra["style_playbook"] = body.style_playbook
+        try:
+            if body.house and body.theme and (body.kind or pipeline.startswith("maison-")):
+                kind = body.kind or {
+                    "maison-issue": "issue",
+                    "maison-drawing-series": "series",
+                    "maison-campaign": "campaign",
+                }.get(pipeline, "issue")
+                res = await asyncio.to_thread(
+                    api.maison_new, kind, body.project_id, body.house, body.theme, title, body.actor
+                )
+            else:
+                res = await asyncio.to_thread(
+                    api.init_project, body.project_id, pipeline, title, actor=body.actor, extra=extra or None
+                )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+        _notify(body.project_id)
+        return res
+
+    @router.post("/api/project/{project_id}/stage")
+    async def run_project_stage(project_id: str, body: RunStageRequest) -> Any:
+        pd = _require_project_dir(project_id)
+
+        # Enforce Runway election upfront (returns 403 on ElectionRequired/PermissionError)
+        # even when a caller tests un-elected runway_video on any valid stage.
+        if body.tool == "runway_video":
+            try:
+                marker = api._marker(project_id)
+                api._stage_def(marker["pipeline_type"], body.stage)
+                election.require(pd, body.election_id)
+            except Exception as exc:  # noqa: BLE001
+                _raise_http_for_error(exc)
+
+        job = jobs.create_job(
+            kind="stage",
+            project_id=project_id,
+            stage=body.stage,
+            tool=body.tool,
+            status="running",
+        )
+
+        def _exec_stage() -> dict[str, Any]:
+            return api.run_stage(
+                project_id,
+                body.stage,
+                tool=body.tool,
+                inputs=body.inputs,
+                artifacts=body.artifacts,
+                status=body.status,
+                reason=body.reason,
+                actor=body.actor,
+                election_id=body.election_id,
+                human_approved=body.human_approved,
+            )
+
+        if body.async_mode:
+            async def _bg() -> None:
+                try:
+                    res = await asyncio.to_thread(_exec_stage)
+                    jobs.update_job(job["job_id"], status="completed", progress=1.0, result=res)
+                    _notify(project_id)
+                except Exception as exc:  # noqa: BLE001
+                    jobs.update_job(job["job_id"], status="failed", error=str(exc))
+
+            asyncio.create_task(_bg())
+            return JSONResponse(
+                status_code=202,
+                content={"ok": True, "job_id": job["job_id"], "status": "running", "project_id": project_id},
+            )
+
+        try:
+            res = await asyncio.to_thread(_exec_stage)
+        except Exception as exc:  # noqa: BLE001
+            jobs.update_job(job["job_id"], status="failed", error=str(exc))
+            _raise_http_for_error(exc)
+
+        jobs.update_job(job["job_id"], status="completed", progress=1.0, result=res)
+        _notify(project_id)
+        return {**res, "job_id": job["job_id"]}
+
+    @router.post("/api/project/{project_id}/approve")
+    async def approve_stage(project_id: str, body: ApproveRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        try:
+            if body.criterion:
+                res = await asyncio.to_thread(
+                    api.approve_critique,
+                    project_id,
+                    criterion=body.criterion,
+                    critic=body.critic,
+                    reason=body.reason or "approved by human",
+                    pdf=body.pdf,
+                    actor=body.actor,
+                )
+                _notify(project_id)
+                return {"ok": True, **res}
+
+            stage = body.stage
+            if not stage:
+                board = await asyncio.to_thread(load_board_state, pd)
+                waiting = next((s["name"] for s in board["stages"] if s["status"] == "awaiting_human"), None)
+                stage = waiting or (await asyncio.to_thread(api.get_project_status, project_id)).get("next_stage")
+            if not stage:
+                raise HTTPException(status_code=400, detail="no pending or awaiting_human stage to approve")
+
+            marker = await asyncio.to_thread(api._marker, project_id)
+            stage = api._stage_def(marker["pipeline_type"], stage)["name"]
+            merged_artifacts = _read_checkpoint_artifacts(pd, stage)
+            if body.artifacts:
+                merged_artifacts.update(body.artifacts)
+
+            res = await asyncio.to_thread(
+                api.run_stage,
+                project_id,
+                stage,
+                artifacts=merged_artifacts,
+                status="completed",
+                reason=body.reason or f"approved {stage}",
+                actor=body.actor,
+                election_id=body.election_id,
+                human_approved=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+        _notify(project_id)
+        return {"ok": True, **res}
+
+    @router.post("/api/project/{project_id}/revise")
+    async def revise_stage(project_id: str, body: ReviseRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        try:
+            stage = body.stage
+            if not stage:
+                board = await asyncio.to_thread(load_board_state, pd)
+                active = next(
+                    (s["name"] for s in board["stages"] if s["status"] in ("awaiting_human", "in_progress")),
+                    None,
+                )
+                if not active:
+                    completed = [s["name"] for s in board["stages"] if s["status"] == "completed"]
+                    active = completed[-1] if completed else None
+                stage = active
+            if not stage:
+                raise HTTPException(status_code=400, detail="stage is required for revision")
+
+            marker = await asyncio.to_thread(api._marker, project_id)
+            stage = api._stage_def(marker["pipeline_type"], stage)["name"]
+            feedback = (body.reason or body.feedback or body.notes or f"revision requested for {stage}").strip()
+            merged_artifacts = _read_checkpoint_artifacts(pd, stage)
+            if body.artifacts:
+                merged_artifacts.update(body.artifacts)
+
+            res = await asyncio.to_thread(
+                api.run_stage,
+                project_id,
+                stage,
+                artifacts=merged_artifacts,
+                status=body.status,
+                reason=feedback,
+                actor=body.actor,
+                human_approved=False,
+            )
+            events_lib.emit_event(
+                pd,
+                {"type": "revision_requested", "stage": stage, "reason": feedback, "actor": body.actor},
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+        _notify(project_id)
+        return {"ok": True, "feedback": feedback, **res}
+
+    @router.put("/api/project/{project_id}/artifact/{name}")
+    async def put_artifact(project_id: str, name: str, request: Request) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        if ".." in name or "/" in name or "\\" in name or ":" in name:
+            raise HTTPException(status_code=403, detail="invalid artifact name")
+        if not name or name.startswith("."):
+            raise HTTPException(status_code=400, detail="invalid artifact name")
+        if name in ("decision_log", "decision_log.json"):
+            raise HTTPException(status_code=400, detail="decision_log.json is append-only")
+
+        raw_bytes = await request.body()
+        content_type = (request.headers.get("content-type") or "").lower()
+        parsed_json: Any = None
+        is_json = False
+        if "json" in content_type or not content_type:
+            try:
+                parsed_json = json.loads(raw_bytes.decode("utf-8")) if raw_bytes else {}
+                is_json = True
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                if "json" in content_type:
+                    raise HTTPException(status_code=400, detail="invalid JSON payload")
+
+        if name in ARTIFACT_FILES:
+            filename = ARTIFACT_FILES[name]
+        elif "." in name:
+            filename = name
+        else:
+            filename = f"{name}.json" if is_json else f"{name}.txt"
+
+        art_dir = pd / "artifacts"
+        art_dir.mkdir(parents=True, exist_ok=True)
+        target = (art_dir / filename).resolve()
+        try:
+            target.relative_to(art_dir.resolve())
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="artifact path escapes project") from exc
+
+        if is_json:
+            text_out = json.dumps(parsed_json, indent=2, ensure_ascii=False)
+            target.write_text(text_out, encoding="utf-8")
+        else:
+            target.write_bytes(raw_bytes)
+
+        _notify(project_id)
+        return {
+            "ok": True,
+            "project_id": project_id,
+            "artifact": name,
+            "path": str(target.relative_to(pd)),
+        }
+
+    # ---- Runway Quote -> Elect (Rule Zero) --------------------------------
+
+    @router.post("/api/project/{project_id}/runway/quote")
+    async def runway_quote(project_id: str, body: RunwayQuoteRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        try:
+            from maison.critique.brand_lint import scan_text
+
+            marker = api._marker(project_id)
+            api._stage_def(marker["pipeline_type"], body.stage)
+            hits = [h for h in scan_text(body.prompt, "prompt", set()) if h["severity"] == "block"]
+            if hits:
+                raise api.StudioError(
+                    "the prompt names a protected brand or artist: " + ", ".join(h["term"] for h in hits)
+                )
+            seconds = body.seconds
+            if seconds is None and body.model in ("gen4_turbo", "gen4_aleph"):
+                seconds = 5.0
+            if body.model in ("gen4_turbo", "gen4_aleph") and (seconds or 0) <= 0:
+                raise ValueError("seconds must be > 0 for video models")
+            q = election.quote_runway(
+                model=body.model,
+                count=body.count,
+                resolution=body.resolution,
+                seconds=seconds or 0,
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+        quote_id = f"q-{uuid.uuid4().hex[:12]}"
+        subject = body.subject or f"Runway {body.model} x{body.count}"
+        connector_call = {
+            "server": "Runway MCP",
+            "model": body.model,
+            "prompt": body.prompt,
+            "ratio": body.ratio,
+            "count": body.count,
+            "resolution": body.resolution,
+            "seconds": seconds,
+            "reference_images": body.reference_images or [],
+        }
+        record = {
+            "quote_id": quote_id,
+            "project_id": project_id,
+            "stage": body.stage,
+            "subject": subject,
+            "quote": q,
+            "connector_call": connector_call,
+            "created_at": _utc_iso(),
+            "elected": False,
+        }
+        with _QUOTES_LOCK:
+            quotes = _load_quotes(pd)
+            quotes[quote_id] = record
+            _save_quotes(pd, quotes)
+
+        return {
+            "quote_id": quote_id,
+            "project_id": project_id,
+            "stage": body.stage,
+            "quote": q,
+            "status": "awaiting_election",
+            "connector_call": connector_call,
+            "after_generation": [
+                "save into assets/generated/ with provenance kind 'generated'",
+                "run_face_gate on every image that shows a person",
+            ],
+            "ask_human": (
+                f"Generate {body.count} asset(s) with {body.model} on Runway for "
+                f"{q['credits']} credits (about ${q['usd']})?"
+            ),
+        }
+
+    @router.post("/api/project/{project_id}/runway/elect")
+    async def runway_elect(project_id: str, body: RunwayElectRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        qid = (body.quote_id or "").strip()
+        if not qid:
+            raise HTTPException(status_code=400, detail="quote_id is required")
+
+        with _QUOTES_LOCK:
+            quotes = _load_quotes(pd)
+            qrec = quotes.get(qid)
+            if not qrec or qrec.get("project_id") != project_id:
+                raise HTTPException(status_code=403, detail=f"invalid or unknown quote_id: {qid}")
+            if qrec.get("elected"):
+                raise HTTPException(status_code=400, detail=f"quote_id already elected: {qid}")
+
+            reason = (body.reason or "").strip() or "elected by human in Co-Studio"
+            try:
+                decision = election.record_election(
+                    pd,
+                    stage=qrec["stage"],
+                    subject=body.subject or qrec["subject"],
+                    quote=qrec["quote"],
+                    reason=reason,
+                    actor=body.actor,
+                )
+            except Exception as exc:  # noqa: BLE001
+                _raise_http_for_error(exc)
+
+            qrec["elected"] = True
+            qrec["election_id"] = decision["election_id"]
+            quotes[qid] = qrec
+            _save_quotes(pd, quotes)
+
+        _notify(project_id)
+        return {
+            **decision,
+            "quote_id": qid,
+            "connector_call": qrec.get("connector_call"),
+        }
+
+    # ---- Copilot (subscription-first claude -p, never ANTHROPIC_API_KEY) ---
+
+    @router.post("/api/project/{project_id}/copilot")
+    async def copilot(project_id: str, body: CopilotRequest) -> dict[str, Any]:
+        _require_project_dir(project_id)
+        user_msg = (body.message or body.prompt or "").strip()
+        if not user_msg:
+            raise HTTPException(status_code=400, detail="message is required")
+
+        try:
+            st = await asyncio.to_thread(api.get_project_status, project_id)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+        target_stage = body.stage or st.get("next_stage")
+        focus: list[str] = []
+        if target_stage:
+            try:
+                manifest = load_pipeline_readonly(st["pipeline"])
+                focus = get_stage_review_focus(manifest, target_stage)
+            except Exception:  # noqa: BLE001
+                focus = []
+
+        prompt_text = (
+            f"Project: {project_id} (pipeline={st['pipeline']}, next_stage={target_stage})\n"
+            f"Stage goals: {focus}\n"
+            f"Status: {json.dumps(st)}\n"
+            f"Policy: Runway MCP only after human election; free sources first; archive to components/.\n"
+            f"User question: {user_msg}"
+        )
+
+        provider = "deterministic"
+        reply = ""
+
+        # Subscription-first claude -p (never ANTHROPIC_API_KEY).
+        # Skip live CLI invocation under pytest auto mode to respect the offline test guard.
+        in_test = bool(os.environ.get("PYTEST_CURRENT_TEST"))
+        if body.mode == "claude" or (body.mode == "auto" and not in_test and shutil.which("claude")):
+            try:
+                reply = await asyncio.to_thread(_invoke_claude_p, prompt_text)
+                provider = "claude-cli"
+            except Exception:  # noqa: BLE001
+                reply = ""
+
+        if not reply and body.mode in ("auto", "local"):
+            try:
+                info = await asyncio.to_thread(local_models.detect)
+                if info.get("runtime") and info.get("planner"):
+                    reply = await asyncio.to_thread(
+                        local_models.chat,
+                        prompt_text,
+                        "You are the Monebod Co-Studio production copilot. Be concise and grounded.",
+                    )
+                    provider = f"local:{info['runtime']}:{info['planner']}"
+            except Exception:  # noqa: BLE001
+                reply = ""
+
+        if not reply:
+            focus_txt = "; ".join(focus) if focus else "all declared stages are complete"
+            reply = (
+                f"Project '{project_id}' ({st['pipeline']}): "
+                + (
+                    f"next stage is '{target_stage}' ({focus_txt}). "
+                    if target_stage
+                    else "all stages are completed. "
+                )
+                + f"Completed {len(st.get('stage_status', {}))}/{len(st.get('stages', []))} stages; "
+                f"{st.get('decisions', 0)} decision(s) logged."
+            )
+
+        return {
+            "ok": True,
+            "project_id": project_id,
+            "provider": provider,
+            "reply": reply,
+            "next_stage": target_stage,
+            "stage_focus": focus,
+        }
+
+    # ---- Workbench & Jobs -------------------------------------------------
+
+    @router.post("/api/workbench/{tool_name}")
+    async def run_workbench_tool(tool_name: str, request: Request) -> Any:
+        reg = _registry()
+        tool = reg.get(tool_name)
+        if tool is None:
+            raise HTTPException(status_code=404, detail=f"unknown tool: {tool_name}")
+
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001
+            payload = {}
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="JSON object body required")
+
+        project_id = payload.get("project_id")
+        election_id = payload.get("election_id")
+        async_mode = bool(payload.get("async") or payload.get("async_mode"))
+
+        if isinstance(payload.get("inputs"), dict):
+            inputs = dict(payload["inputs"])
+        else:
+            inputs = {
+                k: v
+                for k, v in payload.items()
+                if k not in ("project_id", "election_id", "async", "async_mode", "actor")
+            }
+
+        pd: Optional[Path] = None
+        if project_id:
+            pd = _require_project_dir(str(project_id))
+            if "project_dir" in (tool.input_schema.get("properties") or {}) and "project_dir" not in inputs:
+                inputs["project_dir"] = str(pd)
+
+        cost = float(tool.estimate_cost(inputs) or 0.0)
+        if tool_name == "runway_video" or cost > 0:
+            if pd is None:
+                raise HTTPException(
+                    status_code=403,
+                    detail="paid tools require project_id and an approved election_id",
+                )
+            try:
+                election.require(pd, election_id)
+            except Exception as exc:  # noqa: BLE001
+                _raise_http_for_error(exc)
+
+        job = jobs.create_job(
+            kind="workbench",
+            project_id=str(project_id) if project_id else None,
+            tool=tool_name,
+            status="running",
+        )
+
+        def _exec_tool() -> dict[str, Any]:
+            r = tool.execute(inputs)
+            return {
+                "ok": bool(r.success),
+                "tool": tool_name,
+                "success": bool(r.success),
+                "data": r.data,
+                "artifacts": r.artifacts,
+                "error": r.error,
+                "cost_usd": r.cost_usd,
+                "duration_seconds": r.duration_seconds,
+            }
+
+        if async_mode:
+            async def _bg_tool() -> None:
+                try:
+                    res = await asyncio.to_thread(_exec_tool)
+                    status = "completed" if res["success"] else "failed"
+                    jobs.update_job(job["job_id"], status=status, progress=1.0, result=res, error=res["error"])
+                    _notify(str(project_id) if project_id else None)
+                except Exception as exc:  # noqa: BLE001
+                    jobs.update_job(job["job_id"], status="failed", error=str(exc))
+
+            asyncio.create_task(_bg_tool())
+            return JSONResponse(
+                status_code=202,
+                content={"ok": True, "job_id": job["job_id"], "status": "running", "tool": tool_name},
+            )
+
+        try:
+            res = await asyncio.to_thread(_exec_tool)
+        except Exception as exc:  # noqa: BLE001
+            jobs.update_job(job["job_id"], status="failed", error=str(exc))
+            _raise_http_for_error(exc)
+
+        status = "completed" if res["success"] else "failed"
+        jobs.update_job(job["job_id"], status=status, progress=1.0, result=res, error=res["error"])
+        _notify(str(project_id) if project_id else None)
+        return {**res, "job_id": job["job_id"]}
+
+    @router.get("/api/jobs")
+    async def list_jobs(
+        project_id: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        items = jobs.list_jobs(project_id=project_id, status=status, limit=limit)
+        return {"jobs": items, "count": len(items)}
+
+    @router.get("/api/jobs/{job_id}/stream")
+    async def stream_job(job_id: str, request: Request) -> StreamingResponse:
+        try:
+            history, initial_status, q = jobs.subscribe(job_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"unknown job: {job_id}") from exc
+
+        async def event_stream():
+            try:
+                for ev in history:
+                    yield _sse(ev)
+                if initial_status in ("completed", "failed"):
+                    yield _sse({"type": "done", "job_id": job_id, "status": initial_status})
+                    return
+                while True:
+                    if await request.is_disconnected():
+                        return
+                    try:
+                        ev = await asyncio.wait_for(q.get(), timeout=15)
+                    except asyncio.TimeoutError:
+                        yield _sse({"type": "heartbeat", "job_id": job_id})
+                        continue
+                    yield _sse(ev)
+                    if ev.get("status") in ("completed", "failed"):
+                        yield _sse({"type": "done", "job_id": job_id, "status": ev["status"]})
+                        return
+            finally:
+                jobs.unsubscribe(job_id, q)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    # ---- Secure Preview Route ---------------------------------------------
+
+    @router.get("/preview/{project_id}")
+    async def preview_empty_root(project_id: str) -> None:
+        _validate_project_id(project_id, status_code=403)
+        raise HTTPException(status_code=400, detail="empty file_path")
+
+    @router.get("/preview/{project_id}/{file_path:path}")
+    async def preview_file(project_id: str, file_path: str, request: Request) -> FileResponse:
+        # 1. Reject traversal/separator characters in project_id
+        _validate_project_id(project_id, status_code=403)
+
+        # 2. Reject ".." in raw URL/path and backslash/encoded-slash traversal attempts
+        raw_path = request.scope.get("raw_path", b"").decode("utf-8", errors="ignore")
+        decoded_raw = unquote(raw_path)
+        raw_after_prefix = raw_path[len("/preview/"):] if raw_path.startswith("/preview/") else ""
+        raw_project_seg = raw_after_prefix.split("/", 1)[0]
+        if (
+            "%2f" in raw_project_seg.lower()
+            or "%5c" in raw_project_seg.lower()
+            or ".." in raw_path
+            or ".." in decoded_raw
+            or ".." in request.url.path
+            or ".." in file_path
+            or "\\" in file_path
+            or "%5c" in raw_path.lower()
+        ):
+            raise HTTPException(status_code=403, detail="path traversal rejected")
+
+        # 3. Reject empty file_path
+        if not file_path or not file_path.strip("/"):
+            raise HTTPException(status_code=400, detail="empty file_path")
+
+        # 4. Verify project_dir exists and stays within projects root
+        root = _pdir()
+        project_dir = root / project_id
+        if not project_dir.is_dir():
+            raise HTTPException(status_code=404, detail=f"unknown project: {project_id}")
+
+        try:
+            project_dir_resolved = project_dir.resolve()
+            project_dir_resolved.relative_to(root.resolve())
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="project escapes projects root") from exc
+
+        # 5. Resolve target and reject any symlink or path escape
+        target = (project_dir / file_path).resolve()
+        try:
+            target.relative_to(project_dir_resolved)
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="path escapes project") from exc
+
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail="preview file not found")
+        return FileResponse(target)
+
+    return router
+
+
+router = create_api_router()

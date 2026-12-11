@@ -1,6 +1,8 @@
-# Local models for the "human + local model" mode (om CLI) and for the offline critics.
+# Monebod local models for the "human + local model" mode (om CLI) and for the offline critics.
 # Both runtimes are reached through their OpenAI-compatible endpoints. Detection only:
 # nothing here ever downloads a model (ask the owner first; big pulls are a decision).
+comfyui_host: 127.0.0.1:8188
+blender_mcp_port: 9876
 runtimes:
   ollama:
     base_url: http://127.0.0.1:11434/v1

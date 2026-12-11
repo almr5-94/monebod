@@ -1,0 +1,157 @@
+name: website-builder
+version: "1.0"
+description: >
+  End-to-end website design, scaffold, interactive media integration, visual/browser QA,
+  and production packaging pipeline. Bridges editorial layout, RGBA parallax/scrollytelling,
+  and bilingual RTL/LTR typography (ar-KW-u-nu-latn, Latin digits 0-9) to clean static or
+  standalone web bundles deployed on non-Vercel targets.
+category: web
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/website-builder/executive-producer
+  - pipelines/website-builder/brief-director
+  - pipelines/website-builder/concept-director
+  - pipelines/website-builder/asset-director
+  - pipelines/website-builder/render-director
+  - pipelines/website-builder/review-director
+  - pipelines/website-builder/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/website-builder/executive-producer
+  budget_default_usd: 1.50
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 30
+
+compatible_playbooks:
+  recommended:
+    - clean-professional
+    - premium-minimalist
+  also_works:
+    - flat-motion-graphics
+    - minimalist-diagram
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/website-builder/brief-director
+    produces:
+      - brief
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Site purpose, route map, interactive sections, and target audience specified
+      - Non-Vercel deploy target (cloudflare_pages, nginx_static, docker_caddy, s3_cloudfront, or local_bundle) chosen
+      - Locale rules pinned (ar-KW-u-nu-latn for Arabic/RTL, Latin digits 0-9 only)
+    success_criteria:
+      - Schema-valid brief with route inventory and deploy target
+
+  - name: design
+    skill: pipelines/website-builder/concept-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - studio_proposal
+      - web_app_spec
+      - decision_log
+    tools_available:
+      - web_design_bridge
+      - editorial_layout
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Design tokens (palette, type scale, spacing, RTL mirroring) locked before scaffolding
+      - At least two architectural/aesthetic directions evaluated in decision_log
+    success_criteria:
+      - Schema-valid studio_proposal and web_app_spec
+
+  - name: assets
+    skill: pipelines/website-builder/asset-director
+    required_artifacts_in:
+      - web_app_spec
+      - studio_proposal
+    produces:
+      - asset_manifest
+    tools_available:
+      - nanobanana_core
+      - rgba_asset_auditor
+      - carousel_slicer
+      - multimodal_thumbgen
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Hero imagery, RGBA layers, and responsive WebP assets generated and alpha-audited
+      - Rejected assets archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest
+
+  - name: build
+    skill: pipelines/website-builder/render-director
+    required_artifacts_in:
+      - web_app_spec
+      - asset_manifest
+    produces:
+      - layout_plan
+    tools_available:
+      - web_scaffold
+      - web_design_bridge
+      - parallax_site_builder
+      - crumb_scrollytelling
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Clean semantic HTML/CSS/TS scaffold with zero Vercel dependencies or adapters
+      - Responsive breakpoints, RTL directionality, and Latin digits 0-9 enforced
+    success_criteria:
+      - Schema-valid layout_plan and buildable web project
+
+  - name: qa
+    skill: pipelines/website-builder/review-director
+    required_artifacts_in:
+      - web_app_spec
+      - layout_plan
+    produces:
+      - quality_gate
+    tools_available:
+      - web_qa_gate
+      - visual_qa_gate
+      - page_render
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Desktop and mobile viewports rendered and visually inspected
+      - Zero console errors, zero broken links, Lighthouse accessibility & performance checked
+    success_criteria:
+      - Schema-valid quality_gate with pass true
+
+  - name: publish
+    skill: pipelines/website-builder/publish-director
+    required_artifacts_in:
+      - quality_gate
+      - web_app_spec
+    produces:
+      - publish_log
+    tools_available:
+      - web_package_deploy
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Production dist bundle built and packaged for non-Vercel hosting target
+    success_criteria:
+      - Schema-valid publish_log

@@ -1,0 +1,189 @@
+name: beat-synced-mv
+version: "1.0"
+description: >
+  Beat-synced 2D anime and stylized music video production pipeline. Converts a voice brief
+  and master audio track into BPM/downbeat-locked shotlists, layered cel/SVG + Nano Banana 3
+  RGBA character/eye scenes (plus optional Runway MCP inserts), kinetic typography overlays,
+  loudness-mastered audio, and multi-pass visual QA loops.
+category: audio
+stability: beta
+
+default_checkpoint_policy: guided
+
+reference_input:
+  supported: true
+  analysis_depth: deep
+  analysis_tools:
+    - video_analyzer
+    - scene_detect
+    - frame_sampler
+
+extensions:
+  custom_scripts: true
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/beat-synced-mv/executive-producer
+  - pipelines/beat-synced-mv/idea-director
+  - pipelines/beat-synced-mv/script-director
+  - pipelines/beat-synced-mv/scene-director
+  - pipelines/beat-synced-mv/asset-director
+  - pipelines/beat-synced-mv/edit-director
+  - pipelines/beat-synced-mv/compose-director
+  - pipelines/beat-synced-mv/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+  - meta/animation-runtime-selector
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/beat-synced-mv/executive-producer
+  budget_default_usd: 3.00
+  max_revisions_per_stage: 3
+  max_send_backs: 3
+  max_wall_time_minutes: 60
+
+compatible_playbooks:
+  recommended:
+    - anime-ghibli
+    - flat-motion-graphics
+  also_works:
+    - clean-professional
+    - handdrawn-incise
+  custom_allowed: true
+
+stages:
+  - name: idea
+    skill: pipelines/beat-synced-mv/idea-director
+    produces:
+      - brief
+      - decision_log
+    tools_available:
+      - beat_shotlist_planner
+      - gpu_preflight
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Audio BPM, time signature, section markers (intro, verse, chorus, bridge), and fps locked
+      - Both Remotion and HyperFrames runtimes presented and render_runtime_selection logged
+      - Any AI video generation restricted strictly to Runway MCP (runway_video)
+    success_criteria:
+      - Schema-valid brief and decision_log with runtime selection
+
+  - name: script
+    skill: pipelines/beat-synced-mv/script-director
+    required_artifacts_in:
+      - brief
+    produces:
+      - script
+      - podcast_episode
+    tools_available:
+      - beat_shotlist_planner
+      - music_library
+      - procedural_dsp_synth
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Lyrics, kinetic typography cues, and visual motifs mapped to beat timestamps
+      - Numerals and timecode stamps constrained to Latin digits 0-9
+    success_criteria:
+      - Schema-valid script and audio beat breakdown
+
+  - name: scene_plan
+    skill: pipelines/beat-synced-mv/scene-director
+    required_artifacts_in:
+      - script
+      - brief
+    produces:
+      - scene_plan
+      - shot_list
+    tools_available:
+      - beat_shotlist_planner
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Beat-locked JSON storyboard eliminates beat drift across 24/30/60 fps
+      - Character identity anchors and camcorder/cel overlay layers specified per shot
+    success_criteria:
+      - Schema-valid scene_plan and beat-locked shot_list
+
+  - name: assets
+    skill: pipelines/beat-synced-mv/asset-director
+    required_artifacts_in:
+      - scene_plan
+      - shot_list
+    produces:
+      - asset_manifest
+    tools_available:
+      - nanobanana_core
+      - rgba_asset_auditor
+      - multimodal_thumbgen
+      - procedural_dsp_synth
+      - music_library
+      - runway_video
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Character identity consistent across cel/RGBA layers; alpha mattes audited
+      - Any generated video clips created exclusively via Runway MCP (runway_video)
+      - Rejected takes archived to components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest with every beat slot covered
+
+  - name: edit
+    skill: pipelines/beat-synced-mv/edit-director
+    required_artifacts_in:
+      - scene_plan
+      - asset_manifest
+    produces:
+      - edit_decisions
+    tools_available:
+      - audio_mixer
+      - podcast_master
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Master audio loudness normalized (-14 LUFS / -1 dBTP) and downbeat cuts frame-locked
+    success_criteria:
+      - Schema-valid edit_decisions
+
+  - name: compose
+    skill: pipelines/beat-synced-mv/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - asset_manifest
+    produces:
+      - render_report
+      - final_review
+    tools_available:
+      - video_compose
+      - hyperframes_compose
+      - remotion_caption_burn
+      - ffmpeg_mastering
+      - audio_mixer
+      - visual_qa_gate
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Automated visual QA loop inspected beat-transition frames for flicker, clipping, or drift
+      - Kinetic typography legible and Latin digits 0-9 preserved
+    success_criteria:
+      - Schema-valid render_report and final_review
+
+  - name: publish
+    skill: pipelines/beat-synced-mv/publish-director
+    required_artifacts_in:
+      - render_report
+      - final_review
+    produces:
+      - publish_log
+    tools_available:
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Master M/V MP4, lossless audio stem, and cover thumbnail packaged cleanly
+    success_criteria:
+      - Schema-valid publish_log

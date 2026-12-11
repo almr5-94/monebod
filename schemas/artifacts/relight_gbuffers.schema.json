@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/relight_gbuffers",
+  "title": "Relight G-Buffers",
+  "description": "Extracted albedo, camera-space normal, metric depth, and roughness G-buffers plus dynamic spotlight/relight sweep configuration.",
+  "type": "object",
+  "required": ["version", "pipeline_mode", "source_image", "gbuffers", "lights"],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "pipeline_mode": {
+      "type": "string",
+      "enum": ["webgl_deferred_pbr", "diffusion_relight_sweep", "hybrid"]
+    },
+    "source_image": {
+      "type": "object",
+      "required": ["path", "width", "height"],
+      "properties": {
+        "path": { "type": "string" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "gbuffers": {
+      "type": "object",
+      "required": ["albedo_path", "normal_path", "depth_path", "roughness_path"],
+      "properties": {
+        "albedo_path": { "type": "string" },
+        "normal_path": { "type": "string" },
+        "depth_path": { "type": "string" },
+        "roughness_path": { "type": "string" },
+        "metallic_path": { "type": "string" },
+        "ao_path": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "lights": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "azimuth_deg", "elevation_deg", "color_hex", "intensity"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["spotlight", "directional", "point", "area", "rim"]
+          },
+          "azimuth_deg": { "type": "number", "minimum": -360, "maximum": 360 },
+          "elevation_deg": { "type": "number", "minimum": -90, "maximum": 90 },
+          "color_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "intensity": { "type": "number", "minimum": 0 },
+          "cone_angle_deg": { "type": "number", "minimum": 1, "maximum": 180 },
+          "penumbra": { "type": "number", "minimum": 0, "maximum": 1 },
+          "cast_shadows": { "type": "boolean", "default": true }
+        },
+        "additionalProperties": false
+      }
+    },
+    "shadow_method": {
+      "type": "string",
+      "enum": ["screen_space_raymarch", "shadow_map", "diffusion"]
+    },
+    "sweep_frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["azimuth_deg", "output_path"],
+        "properties": {
+          "azimuth_deg": { "type": "number" },
+          "elevation_deg": { "type": "number" },
+          "output_path": { "type": "string" }
+        }
+      }
+    },
+    "qa_metrics": {
+      "type": "object",
+      "properties": {
+        "normal_consistency": { "type": "boolean" },
+        "depth_continuity": { "type": "boolean" },
+        "specular_preservation": { "type": "boolean" },
+        "shadow_geometry_pass": { "type": "boolean" }
+      }
+    }
+  },
+  "additionalProperties": false
+}
