@@ -363,8 +363,17 @@ def _doctor_probe(*, refresh: bool = False) -> dict[str, Any]:
         local_info = local_models.detect()
     except Exception as exc:  # noqa: BLE001
         local_info = {"runtime": None, "error": str(exc)}
+    try:
+        live_report = api.doctor_report()
+    except Exception:  # noqa: BLE001
+        live_report = {}
 
     snapshot = {
+        "checked_at": live_report.get("checked_at"),
+        "tool_registry_count": live_report.get("tool_registry_count"),
+        "tools": live_report.get("tools", {}),
+        "checks": live_report.get("checks", []),
+        "summary": live_report.get("summary", {}),
         "composition_runtimes": menu_summary.get("composition_runtimes", {}),
         "capabilities_summary": menu_summary.get("capabilities", []),
         "setup_offers": menu_summary.get("setup_offers", []),
