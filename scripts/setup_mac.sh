@@ -59,11 +59,10 @@ if ! command -v uvx >/dev/null 2>&1 || ! uv tool list 2>/dev/null | grep -q "mcp
   uv tool install mcp-for-blender || true
 fi
 MAC_BLENDER_ADDONS="$HOME/Library/Application Support/Blender/4.5/scripts/addons"
-ADDON_SRC="$(find "$HOME/.local/share/uv/tools/mcp-for-blender" -name "blender_mcp_addon.py" -print -quit 2>/dev/null || true)"
-if [ -n "$ADDON_SRC" ]; then
+if command -v mcp-for-blender >/dev/null 2>&1; then
   mkdir -p "$MAC_BLENDER_ADDONS"
-  cp -f "$ADDON_SRC" "$MAC_BLENDER_ADDONS/blender_mcp_addon.py"
-  echo "==> Installed Blender MCP addon to $MAC_BLENDER_ADDONS"
+  BLENDERMCP_ADDONS_DIR="$MAC_BLENDER_ADDONS" mcp-for-blender install-addon || true
+  echo "==> Installed Blender MCP addon into $MAC_BLENDER_ADDONS"
 fi
 
 # 4. MediaPipe pose model
@@ -75,14 +74,16 @@ if [ ! -s "$POSE_MODEL" ]; then
     -o "$POSE_MODEL" || echo "WARN: could not download pose_landmarker_heavy.task (offline?)"
 fi
 
-# 5. Playwright Chromium (only download if Google Chrome.app is absent)
-if [ ! -d "/Applications/Google Chrome.app" ]; then
-  .venv/bin/python -m playwright install chromium || true
-fi
+# 5. Playwright Chromium headless shell (~190 MB; ensures default chromium.launch works)
+.venv/bin/python -m playwright install chromium --only-shell || true
 
-# 6. CLI symlink & default .env
+# 6. CLI & Blender symlinks + default .env
 mkdir -p "$HOME/.local/bin"
 ln -sf "$REPO/bin/monebod" "$HOME/.local/bin/monebod"
+ln -sf "$REPO/bin/mb" "$HOME/.local/bin/mb"
+if [ -x "/Applications/Blender.app/Contents/MacOS/Blender" ] && ! command -v blender >/dev/null 2>&1; then
+  ln -sf "/Applications/Blender.app/Contents/MacOS/Blender" "$HOME/.local/bin/blender"
+fi
 chmod +x "$REPO/bin/monebod" "$REPO/bin/mb" "$REPO/bin/om" "$REPO/scripts/met_mcp.sh" "$REPO/scripts/setup_mac.sh"
 if [ ! -f "$REPO/.env" ] && [ -f "$REPO/.env.example" ]; then
   cp "$REPO/.env.example" "$REPO/.env"

@@ -10,4 +10,7 @@ while [ -L "$SOURCE" ]; do
   esac
 done
 REPO="$(cd -P "$(dirname "$SOURCE")/.." >/dev/null 2>&1 && pwd)"
+if [ "$(uname -s)" = "Darwin" ]; then
+  export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+fi
 exec "$REPO/.venv/bin/python" "$REPO/cli/monebod.py" "$@"
