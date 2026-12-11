@@ -31,18 +31,29 @@ _PORTABLE_BLENDER_LINUX = (
     _REPO_ROOT / ".runtime" / "blender" / "blender-4.5-linux-x64" / "blender"
 )
 _SYSTEM_BLENDER_LINUX = Path("/opt/blender-4.5/blender")
+_SYSTEM_BLENDER_MACOS = (
+    Path("/Applications/Blender.app/Contents/MacOS/Blender"),
+    Path("/Applications/Blender 4.5.app/Contents/MacOS/Blender"),
+    Path.home() / "Applications" / "Blender.app" / "Contents" / "MacOS" / "Blender",
+    Path("/opt/homebrew/bin/blender"),
+)
 _RUNTIME_SCRIPT = Path(__file__).resolve().parent / "templates" / "blender-world-runtime.py"
 
 
 def find_blender() -> Path | None:
-    """Locate the Blender 4.5+ executable across Linux, portable, and PATH installs."""
+    """Locate the Blender 4.5+ executable across macOS, Linux, portable, and PATH installs."""
     configured = os.environ.get("BLENDER_PATH")
     if configured:
         configured_path = Path(configured).expanduser()
         if configured_path.is_file():
             return configured_path.resolve()
 
-    for candidate in (_SYSTEM_BLENDER_LINUX, _PORTABLE_BLENDER_LINUX, _PORTABLE_BLENDER_WINDOWS):
+    for candidate in (
+        *_SYSTEM_BLENDER_MACOS,
+        _SYSTEM_BLENDER_LINUX,
+        _PORTABLE_BLENDER_LINUX,
+        _PORTABLE_BLENDER_WINDOWS,
+    ):
         if candidate.is_file():
             return candidate.resolve()
 
@@ -72,8 +83,8 @@ class BlenderWorld(BaseTool):
     runtime = ToolRuntime.LOCAL_GPU
     dependencies: list[str] = []
     install_instructions = (
-        "Install Blender 4.5 LTS at /opt/blender-4.5/blender, ensure 'blender' is on PATH, "
-        "set BLENDER_PATH, or place a portable runtime under .runtime/blender/."
+        "Install Blender 4.5 LTS (/Applications/Blender.app on macOS or /opt/blender-4.5/blender on Linux), "
+        "ensure 'blender' is on PATH, set BLENDER_PATH, or place a portable runtime under .runtime/blender/."
     )
     agent_skills = [
         "3d-asset-generation", "threejs-world-generation", "threejs-loaders", "threejs-materials",

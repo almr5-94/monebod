@@ -623,7 +623,9 @@ fs.mkdirSync('flyover_frames', { recursive: true });
 const targetUrl = process.env.MAP_DEV_URL || 'http://127.0.0.1:5173';
 const browser = await chromium.launch({
   headless: true,
-  args: ['--use-gl=angle', '--use-angle=swiftshader']
+  args: process.platform === 'darwin'
+    ? ['--ignore-gpu-blocklist']
+    : ['--use-gl=angle', '--use-angle=swiftshader']
 });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await page.goto(targetUrl, { waitUntil: 'networkidle' });

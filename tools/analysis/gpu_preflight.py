@@ -7,8 +7,10 @@ toolchain binaries (``ffmpeg``, ``ffprobe``, ``blender``).
 
 from __future__ import annotations
 
+import platform
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any
 
@@ -145,8 +147,63 @@ def _query_torch_cuda() -> dict[str, Any]:
     return info
 
 
-def _recommend_comfyui_flags(vram_total_mb: int | None, sm_tuple: list[int] | None) -> list[str]:
-    """Select ComfyUI launch flags matching the §5.5 hardware tier matrix."""
+def _query_apple_silicon() -> dict[str, Any]:
+    """Query Apple Silicon Metal / Unified Memory and PyTorch MPS availability on macOS."""
+    if sys.platform != "darwin":
+        return {"is_apple_silicon": False, "mps_available": False, "metal_available": False}
+
+    brand = ""
+    mem_mb: int | None = None
+    try:
+        brand = subprocess.check_output(
+            ["sysctl", "-n", "machdep.cpu.brand_string"],
+            text=True,
+            timeout=5,
+        ).strip()
+    except Exception:
+        brand = platform.processor() or "Apple Silicon"
+    try:
+        mem_bytes = int(
+            subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=5).strip()
+        )
+        mem_mb = mem_bytes // (1024 * 1024)
+    except Exception:
+        mem_mb = None
+
+    mps_ok = False
+    torch_ver: str | None = None
+    try:
+        import torch
+
+        torch_ver = getattr(torch, "__version__", None)
+        mps_backend = getattr(getattr(torch, "backends", None), "mps", None)
+        mps_ok = bool(mps_backend and mps_backend.is_available())
+    except Exception:
+        pass
+
+    is_arm64 = platform.machine().lower() in ("arm64", "aarch64") or "apple" in brand.lower()
+    metal_ok = is_arm64 or mps_ok
+    return {
+        "is_apple_silicon": is_arm64,
+        "mps_available": mps_ok,
+        "metal_available": metal_ok,
+        "gpu_name": f"{brand} (Metal)" if brand else "Apple Silicon (Metal)",
+        "sm": "apple-metal" if metal_ok else None,
+        "bf16": bool(metal_ok),
+        "vram_total_mb": mem_mb,
+        "pytorch_version": torch_ver,
+    }
+
+
+def _recommend_comfyui_flags(
+    vram_total_mb: int | None,
+    sm_tuple: list[int] | None,
+    *,
+    is_apple_silicon: bool = False,
+) -> list[str]:
+    """Select ComfyUI launch flags matching the §5.5 hardware tier matrix (and Apple Silicon Metal/MPS)."""
+    if is_apple_silicon:
+        return ["--use-pytorch-cross-attention", "--offline", "--disable-partner-nodes"]
     if vram_total_mb is None:
         return ["--cpu", "--offline", "--disable-partner-nodes"]
     if vram_total_mb <= 10240:
@@ -164,31 +221,54 @@ def _recommend_comfyui_flags(vram_total_mb: int | None, sm_tuple: list[int] | No
 
 
 def run_gpu_preflight() -> dict[str, Any]:
-    """Collect real GPU, PyTorch CUDA, and media toolchain telemetry."""
+    """Collect real GPU (CUDA or Apple Silicon Metal/MPS), PyTorch, and media toolchain telemetry."""
     torch_info = _query_torch_cuda()
+    apple_info = _query_apple_silicon()
     smi_info = _query_nvidia_smi()
     ffmpeg_info = _probe_binary("ffmpeg", "-version")
     ffprobe_info = _probe_binary("ffprobe", "-version")
     blender_info = _probe_binary("blender", "--version")
+    if not blender_info["available"]:
+        try:
+            from tools.graphics.blender_world import find_blender
+
+            found_b = find_blender()
+            if found_b is not None:
+                proc = subprocess.run([str(found_b), "--version"], capture_output=True, text=True, timeout=10)
+                line = (proc.stdout or proc.stderr or "").strip().splitlines()[0] if (proc.stdout or proc.stderr) else None
+                blender_info = {"available": True, "path": str(found_b), "version": line}
+        except Exception:
+            pass
 
     primary_smi = smi_info["gpus"][0] if smi_info.get("gpus") else {}
-    gpu_name = torch_info.get("gpu_name") or primary_smi.get("name")
-    vram_total_mb = primary_smi.get("vram_total_mb") or torch_info.get("vram_total_mb")
+    use_apple = bool(apple_info.get("metal_available") and not torch_info.get("cuda_available"))
+    gpu_name = (
+        torch_info.get("gpu_name")
+        or primary_smi.get("name")
+        or (apple_info.get("gpu_name") if use_apple else None)
+    )
+    vram_total_mb = (
+        primary_smi.get("vram_total_mb")
+        or torch_info.get("vram_total_mb")
+        or (apple_info.get("vram_total_mb") if use_apple else None)
+    )
     vram_free_mb = primary_smi.get("vram_free_mb") or torch_info.get("vram_free_mb")
-    sm = torch_info.get("sm")
+    sm = torch_info.get("sm") or (apple_info.get("sm") if use_apple else None)
     sm_tuple = torch_info.get("sm_tuple")
 
     return {
         "gpu_name": gpu_name,
         "cuda_available": bool(torch_info.get("cuda_available")),
+        "mps_available": bool(apple_info.get("mps_available")),
+        "metal_available": bool(apple_info.get("metal_available")),
         "sm": sm,
         "sm_tuple": sm_tuple,
-        "bf16": bool(torch_info.get("bf16")),
+        "bf16": bool(torch_info.get("bf16") or apple_info.get("bf16")),
         "fp8_hw": bool(torch_info.get("fp8_hw")),
         "vram_total_mb": vram_total_mb,
         "vram_free_mb": vram_free_mb,
         "driver_version": primary_smi.get("driver_version"),
-        "pytorch_version": torch_info.get("pytorch_version"),
+        "pytorch_version": torch_info.get("pytorch_version") or apple_info.get("pytorch_version"),
         "cuda_version": torch_info.get("cuda_version"),
         "ffmpeg": bool(ffmpeg_info["available"]),
         "ffmpeg_path": ffmpeg_info["path"],
@@ -198,7 +278,9 @@ def run_gpu_preflight() -> dict[str, Any]:
         "blender": bool(blender_info["available"]),
         "blender_path": blender_info["path"],
         "blender_version": blender_info["version"],
-        "comfyui_launch_flags": _recommend_comfyui_flags(vram_total_mb, sm_tuple),
+        "comfyui_launch_flags": _recommend_comfyui_flags(
+            vram_total_mb, sm_tuple, is_apple_silicon=use_apple
+        ),
         "nvidia_smi": smi_info,
     }
 
@@ -273,8 +355,10 @@ class GpuPreflight(BaseTool):
         report = run_gpu_preflight()
 
         failures: list[str] = []
-        if inputs.get("require_gpu") and not report["cuda_available"]:
-            failures.append("CUDA GPU required but not available")
+        if inputs.get("require_gpu") and not (
+            report["cuda_available"] or report.get("mps_available") or report.get("metal_available")
+        ):
+            failures.append("GPU acceleration (CUDA or Apple Metal/MPS) required but not available")
         min_vram = int(inputs.get("min_vram_mb") or 0)
         if min_vram > 0:
             total = report.get("vram_total_mb") or 0

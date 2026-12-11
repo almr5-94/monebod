@@ -20,9 +20,11 @@ import importlib.metadata
 import importlib.util
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 import uuid
@@ -199,7 +201,22 @@ def doctor_report() -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
 
     # 1. Blender 4.5
-    blender_bin = shutil.which("blender") or ("/usr/local/bin/blender" if Path("/usr/local/bin/blender").exists() else None)
+    blender_bin = shutil.which("blender")
+    if not blender_bin:
+        try:
+            from tools.graphics.blender_world import find_blender
+
+            found_blender = find_blender()
+            blender_bin = str(found_blender) if found_blender else None
+        except Exception:
+            for cand in (
+                "/Applications/Blender.app/Contents/MacOS/Blender",
+                "/opt/blender-4.5/blender",
+                "/usr/local/bin/blender",
+            ):
+                if Path(cand).exists():
+                    blender_bin = cand
+                    break
     if blender_bin:
         ok, line = _probe_cmd([blender_bin, "--version"])
         ver = line.replace("Blender", "").strip() if line else "detected"
@@ -319,7 +336,18 @@ def doctor_report() -> dict[str, Any]:
         checks.append(_doctor_entry("gdal", "GDAL", "Geospatial", False, "missing", "gdalinfo / osgeo not found"))
 
     # 9. Flutter
-    flutter_bin = shutil.which("flutter")
+    flutter_bin = shutil.which("flutter") or next(
+        (
+            str(p)
+            for p in (
+                Path.home() / "flutter" / "bin" / "flutter",
+                Path.home() / "development" / "flutter" / "bin" / "flutter",
+                Path("/opt/homebrew/bin/flutter"),
+            )
+            if p.is_file()
+        ),
+        None,
+    )
     if flutter_bin:
         fl_ver = ""
         for parent in Path(flutter_bin).resolve().parents:
@@ -334,44 +362,88 @@ def doctor_report() -> dict[str, Any]:
     else:
         checks.append(_doctor_entry("flutter", "Flutter", "Cross-Platform", False, "missing", "flutter not on PATH"))
 
-    # 10. Android SDK
+    # 10. Android SDK / macOS Xcode
     sdk_candidates = [
         os.environ.get("ANDROID_HOME"),
         os.environ.get("ANDROID_SDK_ROOT"),
+        str(Path.home() / "Library" / "Android" / "sdk"),
         str(Path.home() / "Android" / "Sdk"),
         "/opt/android-sdk",
     ]
     sdk_dir = next((p for p in sdk_candidates if p and Path(p).is_dir()), None)
     adb_bin = shutil.which("adb")
+    xcode_bin = shutil.which("xcodebuild") if sys.platform == "darwin" else None
     sdk_ok = bool(sdk_dir or adb_bin)
     checks.append(_doctor_entry(
-        "android-sdk", "Android SDK", "ADB / Emulator", sdk_ok,
-        "installed" if sdk_ok else "missing",
-        f"sdk={sdk_dir or 'none'}, adb={adb_bin or 'none'}",
+        "android-sdk",
+        "Android / Xcode" if sys.platform == "darwin" and not sdk_ok and xcode_bin else "Android SDK",
+        "ADB / Xcode" if xcode_bin else "ADB / Emulator",
+        sdk_ok or bool(xcode_bin),
+        "installed" if sdk_ok else ("xcode" if xcode_bin else "missing"),
+        (
+            f"sdk={sdk_dir or 'none'}, adb={adb_bin or 'none'}"
+            + (f", xcodebuild={xcode_bin}" if xcode_bin else "")
+        ),
+        status="ready" if sdk_ok else ("standby" if xcode_bin else "offline"),
     ))
 
-    # 11. PyTorch CUDA SM 12.0
+    # 11. GPU Compute (CUDA on Linux/Windows, Apple Silicon Metal/MPS on macOS)
     cuda_ok = False
+    gpu_label = "PyTorch CUDA SM 12.0"
+    gpu_cat = "GPU / CUDA"
     cuda_ver = "unavailable"
     cuda_detail = "torch not installed"
-    try:
-        import torch  # type: ignore
+    if sys.platform == "darwin":
+        gpu_cat = "GPU / Metal"
+        try:
+            brand = subprocess.check_output(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                text=True,
+                timeout=3,
+            ).strip()
+        except Exception:
+            brand = platform.processor() or "Apple Silicon"
+        try:
+            mem_gb = int(
+                int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=3).strip())
+                // (1024 ** 3)
+            )
+        except Exception:
+            mem_gb = 0
+        gpu_label = f"{brand} (Metal)" if brand else "Apple Silicon (Metal)"
+        cuda_ver = f"{mem_gb} GB Unified" if mem_gb else "Metal"
+        cuda_detail = f"{gpu_label} · Unified Memory"
+        is_arm = platform.machine().lower() in ("arm64", "aarch64") or "apple" in brand.lower()
+        cuda_ok = is_arm
+        try:
+            import torch  # type: ignore
 
-        cuda_available = bool(torch.cuda.is_available())
-        if cuda_available:
-            cap = torch.cuda.get_device_capability(0)
-            dev_name = torch.cuda.get_device_name(0)
-            sm = f"SM {cap[0]}.{cap[1]}"
-            cuda_ok = cap >= (12, 0)
-            cuda_ver = f"{torch.__version__} ({sm})"
-            cuda_detail = f"{dev_name} · CUDA {torch.version.cuda or '?'} · {sm}"
-        else:
-            cuda_ver = f"{torch.__version__} (CPU)"
-            cuda_detail = "torch installed without active CUDA device"
-    except ImportError:
-        pass
+            mps_backend = getattr(getattr(torch, "backends", None), "mps", None)
+            if mps_backend and mps_backend.is_available():
+                cuda_ok = True
+                cuda_ver = f"{torch.__version__} (MPS)"
+                cuda_detail = f"{brand} · PyTorch MPS · {mem_gb} GB Unified"
+        except ImportError:
+            pass
+    else:
+        try:
+            import torch  # type: ignore
+
+            cuda_available = bool(torch.cuda.is_available())
+            if cuda_available:
+                cap = torch.cuda.get_device_capability(0)
+                dev_name = torch.cuda.get_device_name(0)
+                sm = f"SM {cap[0]}.{cap[1]}"
+                cuda_ok = cap >= (12, 0)
+                cuda_ver = f"{torch.__version__} ({sm})"
+                cuda_detail = f"{dev_name} · CUDA {torch.version.cuda or '?'} · {sm}"
+            else:
+                cuda_ver = f"{torch.__version__} (CPU)"
+                cuda_detail = "torch installed without active CUDA device"
+        except ImportError:
+            pass
     cuda_entry = _doctor_entry(
-        "rtx-5060-ti", "PyTorch CUDA SM 12.0", "GPU / CUDA", cuda_ok, cuda_ver, cuda_detail,
+        "rtx-5060-ti", gpu_label, gpu_cat, cuda_ok, cuda_ver, cuda_detail,
         status="ready" if cuda_ok else "standby",
     )
     checks.append(cuda_entry)

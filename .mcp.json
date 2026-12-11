@@ -6,7 +6,7 @@
       "env": {}
     },
     "blender": {
-      "command": "/home/abood/.local/bin/uvx",
+      "command": "uvx",
       "args": ["mcp-for-blender"],
       "env": {
         "BLENDER_HOST": "127.0.0.1",

@@ -108,7 +108,19 @@ def reset_scene(
     sc = bpy.context.scene
     sc.render.engine = engine
     if engine == "CYCLES":
-        sc.cycles.device = cycles_device
+        requested = (cycles_device or "CPU").upper()
+        if requested in ("METAL", "GPU") and sys.platform == "darwin":
+            try:
+                prefs = bpy.context.preferences.addons["cycles"].preferences
+                prefs.compute_device_type = "METAL"
+                prefs.get_devices()
+                for d in prefs.devices:
+                    d.use = d.type == "METAL"
+                sc.cycles.device = "GPU"
+            except Exception:
+                sc.cycles.device = "CPU"
+        else:
+            sc.cycles.device = requested
         sc.cycles.samples = samples
         sc.cycles.use_denoising = True
         sc.cycles.max_bounces = 8
@@ -859,8 +871,8 @@ class BlenderProceduralFilm(BaseTool):
     runtime = ToolRuntime.LOCAL_GPU
     dependencies: list[str] = []
     install_instructions = (
-        "Install Blender 4.5 LTS (/opt/blender-4.5/blender or on PATH / BLENDER_PATH) "
-        "and ffmpeg for optional MP4 assembly."
+        "Install Blender 4.5 LTS (/Applications/Blender.app on macOS, /opt/blender-4.5/blender on Linux, "
+        "or on PATH / BLENDER_PATH) and ffmpeg for optional MP4 assembly."
     )
     agent_skills = ["3d-asset-generation"]
     capabilities = [

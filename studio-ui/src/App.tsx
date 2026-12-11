@@ -303,10 +303,10 @@ export function App() {
               </span>
               <div>
                 <div className="font-mono text-[11px] font-semibold tracking-[0.2em] text-[var(--amber)]">
-                  BACKLOT
+                  MONEBOD
                 </div>
                 <div className="font-mono text-[10px] text-[var(--text-3)]">
-                  OPENMONTAGE STUDIO
+                  OMNIMEDIA STUDIO
                 </div>
               </div>
             </button>

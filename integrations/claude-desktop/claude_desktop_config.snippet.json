@@ -1,24 +1,36 @@
 {
   "_read_me": [
     "Merge the mcpServers entries below into your Claude Desktop config by hand (Settings > Developer > Edit Config).",
-    "This file is a snippet: nothing edits the real Desktop config for you.",
-    "Pick ONE openmontage entry: '-local' when the repo is on the same computer as Claude Desktop (replace /PATH/TO/openmontage),",
-    "'-over-ssh' when Claude Desktop runs on the Mac and the studio lives on abood (needs key-based ssh to the host alias 'abood').",
-    "Image and video generation use the Runway connector you already have in Claude Desktop; do not add any other image generator."
+    "On macOS that config lives at ~/Library/Application Support/Claude/claude_desktop_config.json.",
+    "Pick ONE monebod entry: '-local' when running directly on your Mac (replace path if cloned elsewhere),",
+    "'-over-ssh' when running Claude Desktop on your Mac while executing heavy renders on abood over Tailscale/SSH.",
+    "Image and video generation use the Runway MCP connector only, after human election."
   ],
   "mcpServers": {
-    "openmontage-local": {
-      "command": "/PATH/TO/openmontage/.venv/bin/python",
-      "args": ["-m", "mcp_server.openmontage_mcp"],
-      "cwd": "/PATH/TO/openmontage"
+    "monebod-local": {
+      "command": "/Users/ebod/servers-and-projects/mac-projects/monebod/.venv/bin/python",
+      "args": ["-m", "mcp_server.monebod_mcp"],
+      "cwd": "/Users/ebod/servers-and-projects/mac-projects/monebod"
     },
-    "openmontage-over-ssh": {
+    "monebod-over-ssh": {
       "command": "ssh",
-      "args": ["-T", "abood", "cd /home/abood/work/openmontage--marketing-projects && exec .venv/bin/python -m mcp_server.openmontage_mcp"]
+      "args": ["-T", "abood", "cd /home/abood/work/monebod && exec .venv/bin/python -m mcp_server.monebod_mcp"]
     },
-    "met-museum-over-ssh": {
-      "command": "ssh",
-      "args": ["-T", "abood", "exec /home/abood/work/openmontage--marketing-projects/scripts/met_mcp.sh"]
+    "blender-local": {
+      "command": "uvx",
+      "args": ["mcp-for-blender"],
+      "env": {
+        "BLENDER_HOST": "127.0.0.1",
+        "BLENDER_PORT": "9876"
+      }
+    },
+    "motion": {
+      "url": "https://mcp.motion.dev"
+    },
+    "met-museum-local": {
+      "command": "/Users/ebod/servers-and-projects/mac-projects/monebod/scripts/met_mcp.sh",
+      "args": [],
+      "env": { "MCP_TRANSPORT_TYPE": "stdio" }
     }
   }
 }

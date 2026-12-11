@@ -35,7 +35,7 @@ from tools.base_tool import (
     ToolTier,
 )
 
-DEFAULT_POSE_MODEL_PATH = Path("/home/abood/.monebod/models/pose_landmarker_heavy.task")
+DEFAULT_POSE_MODEL_PATH = Path.home() / ".monebod" / "models" / "pose_landmarker_heavy.task"
 
 POSE_LANDMARK_INDEX: dict[str, int] = {
     "nose": 0,
@@ -523,7 +523,7 @@ class CvTrackedOverlay(BaseTool):
     install_instructions = (
         "Requires opencv-python, numpy, and ffmpeg on PATH. "
         "Optional MediaPipe Pose tracking uses mediapipe and "
-        "/home/abood/.monebod/models/pose_landmarker_heavy.task."
+        "~/.monebod/models/pose_landmarker_heavy.task."
     )
     capabilities = [
         "optical_flow_tracking",

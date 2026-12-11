@@ -29,7 +29,7 @@ from tools.base_tool import (
     ToolTier,
 )
 
-DEFAULT_FLUTTER_BIN = Path("/home/abood/flutter/bin/flutter")
+DEFAULT_FLUTTER_BIN = Path.home() / "flutter" / "bin" / "flutter"
 DEFAULT_TEAM_ID = "CHZPP8J8LH"
 DEFAULT_LOCALE_TAG = "ar-KW-u-nu-latn"
 DEFAULT_PLATFORMS = ["android", "ios", "web"]
@@ -37,14 +37,20 @@ ARABIC_INDIC_DIGITS_RE = re.compile(r"[\u0660-\u0669\u06F0-\u06F9]")
 
 
 def find_flutter_bin(flutter_bin: Optional[str] = None) -> Optional[Path]:
-    """Locate the Flutter CLI binary."""
+    """Locate the Flutter CLI binary across Linux, macOS, and PATH installs."""
     candidates: list[Path] = []
     if flutter_bin:
         candidates.append(Path(flutter_bin).expanduser())
     env_bin = os.environ.get("FLUTTER_BIN")
     if env_bin:
         candidates.append(Path(env_bin).expanduser())
-    candidates.append(DEFAULT_FLUTTER_BIN)
+    candidates.extend([
+        DEFAULT_FLUTTER_BIN,
+        Path.home() / "development" / "flutter" / "bin" / "flutter",
+        Path("/opt/homebrew/bin/flutter"),
+        Path("/opt/homebrew/Caskroom/flutter/latest/flutter/bin/flutter"),
+        Path("/usr/local/bin/flutter"),
+    ])
     which_flutter = shutil.which("flutter")
     if which_flutter:
         candidates.append(Path(which_flutter))
@@ -780,7 +786,7 @@ class MobileScaffold(BaseTool):
 
     dependencies: list[str] = []
     install_instructions = (
-        "Install Flutter at /home/abood/flutter/bin/flutter for native Flutter scaffolding "
+        "Install Flutter on PATH, via Homebrew (macOS), ~/flutter/bin/flutter, or FLUTTER_BIN "
         "(offline template fallback is built in); Expo projects require Node.js only for running."
     )
 

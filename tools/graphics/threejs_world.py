@@ -1669,16 +1669,19 @@ const OUT_FILE = 'out/{pkg_name}.mp4';
 async function main(): Promise<void> {{
   mkdirSync('out', {{ recursive: true }});
 
+  const launchArgs = process.platform === 'darwin'
+    ? ['--ignore-gpu-blocklist', `--window-size=${{WIDTH}},${{HEIGHT}}`]
+    : [
+        '--use-gl=angle',
+        '--use-angle=swiftshader-webgl',
+        '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist',
+        '--disable-gpu-sandbox',
+        `--window-size=${{WIDTH}},${{HEIGHT}}`,
+      ];
   const browser = await chromium.launch({{
     headless: true,
-    args: [
-      '--use-gl=angle',
-      '--use-angle=swiftshader-webgl',
-      '--enable-unsafe-swiftshader',
-      '--ignore-gpu-blocklist',
-      '--disable-gpu-sandbox',
-      `--window-size=${{WIDTH}},${{HEIGHT}}`,
-    ],
+    args: launchArgs,
   }});
 
   const page = await browser.newPage({{ viewport: {{ width: WIDTH, height: HEIGHT }} }});

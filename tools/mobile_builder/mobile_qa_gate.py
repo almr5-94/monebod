@@ -91,7 +91,7 @@ class MobileQaGate(BaseTool):
 
     dependencies: list[str] = []
     install_instructions = (
-        "Requires Flutter at /home/abood/flutter/bin/flutter for Flutter analyze/build checks."
+        "Requires Flutter SDK on PATH or FLUTTER_BIN (~/flutter/bin/flutter or Homebrew) for Flutter analyze/build checks."
     )
 
     capabilities = [

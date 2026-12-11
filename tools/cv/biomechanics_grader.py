@@ -35,7 +35,7 @@ from tools.base_tool import (
     ToolTier,
 )
 
-DEFAULT_MODEL_PATH = Path("/home/abood/.monebod/models/pose_landmarker_heavy.task")
+DEFAULT_MODEL_PATH = Path.home() / ".monebod" / "models" / "pose_landmarker_heavy.task"
 HUD_PANEL_WIDTH = 410
 
 TELEMETRY_CHANNELS = (
@@ -661,7 +661,7 @@ class BiomechanicsGrader(BaseTool):
     dependencies: list[str] = []
     install_instructions = (
         "Requires opencv-python, mediapipe, scipy, matplotlib, numpy, ffmpeg, and "
-        "/home/abood/.monebod/models/pose_landmarker_heavy.task for grade_video "
+        "~/.monebod/models/pose_landmarker_heavy.task for grade_video "
         "(numpy + scipy suffice for grade_telemetry)."
     )
     capabilities = [

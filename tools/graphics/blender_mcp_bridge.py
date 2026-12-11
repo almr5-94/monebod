@@ -175,8 +175,9 @@ class BlenderMcpBridge(BaseTool):
     runtime = ToolRuntime.LOCAL_GPU
     dependencies: list[str] = []
     install_instructions = (
-        "Install Blender 4.5 LTS (/opt/blender-4.5/blender) with the mcp-for-blender addon "
-        "(addon.py / blender_mcp_addon.py) listening on 127.0.0.1:9876, and ensure ffmpeg is on PATH."
+        "Install Blender 4.5 LTS (/Applications/Blender.app on macOS or /opt/blender-4.5/blender on Linux) "
+        "with the mcp-for-blender addon (addon.py / blender_mcp_addon.py) listening on 127.0.0.1:9876, "
+        "and ensure ffmpeg is on PATH."
     )
     agent_skills = ["3d-asset-generation"]
     capabilities = [

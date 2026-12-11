@@ -1095,8 +1095,8 @@ export async function runDoctorProbe(): Promise<void> {
 
     if (doctorRes.status === "fulfilled" && doctorRes.value.ok) {
       const payload = (await doctorRes.value.json()) as {
-        tools?: Record<string, { ok?: boolean; status?: string; version?: string; detail?: string }>;
-        checks?: Array<{ id?: string; name?: string; ok?: boolean; status?: string; version?: string; detail?: string }>;
+        tools?: Record<string, { name?: string; category?: string; ok?: boolean; status?: string; version?: string; detail?: string }>;
+        checks?: Array<{ id?: string; name?: string; category?: string; ok?: boolean; status?: string; version?: string; detail?: string }>;
       };
 
       const nextTools = DEFAULT_DOCTOR_TOOLS.map((base) => {
@@ -1116,6 +1116,8 @@ export async function runDoctorProbe(): Promise<void> {
               : "standby";
         return {
           ...base,
+          label: base.id === "rtx-5060-ti" && match.name ? match.name : base.label,
+          category: match.category || base.category,
           status: resolvedStatus,
           version: match.version || base.version,
           detail: match.detail || base.detail,
