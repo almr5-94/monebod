@@ -807,6 +807,16 @@ Run **only the related tests covering your changed files** — never run the ful
 
 ---
 
+### Quick CLI & Studio UI
+
+```bash
+./bin/monebod version
+./bin/monebod doctor --json
+./bin/monebod studio --port 4750
+```
+
+---
+
 ## Star History
 
 <a href="https://star-history.dera.page/#calesthio/OpenMontage&type=date&legend=top-left">

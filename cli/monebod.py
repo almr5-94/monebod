@@ -859,6 +859,12 @@ def mobile_export_cmd(
     _run_workbench("mobile_package_export", payload, project_id=project_id, election_id=election_id)
 
 
+@app.command()
+def version() -> None:
+    """Print the Monebod version and package name as JSON."""
+    _out({"name": "monebod", "version": "0.2.0", "studio": "Monebod Studio"})
+
+
 def main() -> None:
     app()
 

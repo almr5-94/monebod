@@ -6,7 +6,7 @@ PIP = $(RUN_PYTHON) -m pip
 
 .DEFAULT_GOAL := setup
 
-.PHONY: setup install install-dev install-gpu test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv studio doctor
+.PHONY: setup install install-dev install-gpu test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv studio doctor version
 
 # ---- Virtual environment ----
 
@@ -118,6 +118,9 @@ studio: ensure-venv
 
 doctor: ensure-venv
 	$(RUN_PYTHON) cli/monebod.py doctor --json
+
+version: ensure-venv
+	$(RUN_PYTHON) cli/monebod.py version
 
 # ---- Utilities ----
 
