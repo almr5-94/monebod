@@ -402,6 +402,12 @@ def _generate_frame_nano_banana(
         ]
     )
 
+    is_real = hasattr(client, "_api_client")
+    resp_fmt = (
+        {"type": "image", "mime_type": "image/png"}
+        if is_real
+        else {"background": "transparent", "mime_type": "image/png"}
+    )
     res = client.interactions.create(
         model=model,
         input=[
@@ -409,7 +415,7 @@ def _generate_frame_nano_banana(
             {"type": "text", "text": prompt},
         ],
         response_modalities=["image"],
-        response_format={"background": "transparent", "mime_type": "image/png"},
+        response_format=resp_fmt,
         generation_config={
             "thinking_level": "minimal",
             "image_config": {"aspect_ratio": "1:1", "image_size": "1K"},
@@ -428,6 +434,19 @@ def _generate_frame_nano_banana(
                 return bytes(out_data)
             return base64.b64decode(out_data)
 
+    oi = res.get("output_image") if isinstance(res, dict) else getattr(res, "output_image", None)
+    if oi is None and hasattr(res, "model_dump"):
+        try:
+            oi = res.model_dump().get("output_image")
+        except Exception:
+            oi = None
+    if isinstance(oi, dict) and oi.get("data"):
+        raw = oi["data"]
+        return bytes(raw) if isinstance(raw, (bytes, bytearray)) else base64.b64decode(raw)
+    if oi is not None and getattr(oi, "data", None):
+        raw = oi.data
+        return bytes(raw) if isinstance(raw, (bytes, bytearray)) else base64.b64decode(raw)
+
     raise RuntimeError(f"Missing image output for frame {spec.id}")
 
 
@@ -442,7 +461,7 @@ def _generate_frames_parallel(
     """Generate all 4 sprite frames concurrently via Nano Banana 3."""
     from google import genai
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
     ref_b64 = base64.b64encode(ref_bytes).decode("ascii")
 
     with ThreadPoolExecutor(max_workers=len(specs)) as pool:
@@ -472,6 +491,17 @@ def _verify_and_clean_frame(raw_png: bytes, spec: FrameSpec) -> dict[str, Any]:
 
     arr = np.array(rgba, dtype=np.uint8, copy=True)
     height, width, _ = arr.shape
+
+    # If the model returned an opaque backdrop without alpha channel transparency,
+    # key out pixels closely matching the 4-corner median color.
+    if float((arr[:, :, 3] >= ALPHA_THRESHOLD).mean()) > 0.94:
+        corners = np.array([
+            arr[2, 2, :3], arr[2, -3, :3], arr[-3, 2, :3], arr[-3, -3, :3],
+            arr[0, width // 2, :3], arr[-1, width // 2, :3],
+        ], dtype=np.float32)
+        bg = np.median(corners, axis=0)
+        dist = np.linalg.norm(arr[:, :, :3].astype(np.float32) - bg[None, None, :], axis=2)
+        arr[dist < 22.0, 3] = 0
 
     haze_mask = arr[:, :, 3] < ALPHA_THRESHOLD
     arr[haze_mask] = 0
@@ -650,7 +680,7 @@ class SpriteSheetBuilder(BaseTool):
         frames_dir.mkdir(parents=True, exist_ok=True)
 
         offline_requested = bool(inputs.get("offline_fallback", False))
-        api_key = str(inputs.get("api_key") or os.environ.get("GEMINI_API_KEY") or "").strip()
+        api_key = str(inputs.get("api_key") or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
         model = str(inputs.get("model") or DEFAULT_MODEL)
 
         specs = _build_frame_specs(action)

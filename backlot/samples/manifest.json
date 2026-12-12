@@ -1,0 +1,242 @@
+{
+  "cinematic": {
+    "poster": "/samples/cinematic/poster.webp",
+    "mediaKind": "LIVE FILM CUT",
+    "outputSpec": "16:9 24 fps H.264 Master · Runway MCP + EBU R128",
+    "caption": "Real 16:9 graded montage cut from projects/sard-momentum-montage.",
+    "captionAr": "مقطع حقيقي 16:9 من مشروع سرد التوثيقي مع معالجة لونية وصوتية.",
+    "video": "/samples/cinematic/preview.mp4"
+  },
+  "animated-explainer": {
+    "poster": "/samples/animated-explainer/poster.webp",
+    "mediaKind": "REMOTION JSX",
+    "outputSpec": "1080p 24 fps MP4 · Word-Synced Narration & Spring Nodes",
+    "caption": "Diagram-led Remotion composition with animated flow pulses and lower-thirds.",
+    "captionAr": "فيديو شرح تقني تفاعلي بمحرك Remotion مع مزامنة الصوت والرسوم.",
+    "video": "/samples/animated-explainer/preview.mp4"
+  },
+  "animation": {
+    "poster": "/samples/animation/poster.webp",
+    "mediaKind": "KINETIC TYPE",
+    "outputSpec": "1080p 60 fps ProRes / H.264 · Procedural Timing & Ease",
+    "caption": "Swiss editorial kinetic typography with geometric stagger and timing curves.",
+    "captionAr": "موشن جرافيكس وتايبوجرافي حركي بضبط إيقاع برمجي.",
+    "video": "/samples/animation/preview.mp4"
+  },
+  "character-animation": {
+    "poster": "/samples/character-animation/poster.webp",
+    "mediaKind": "2D RIG + LIPSYNC",
+    "outputSpec": "24 fps HyperFrames Capture · Reusable SVG Joint Rig",
+    "caption": "Expressive 2D rigged character with viseme mouth states and joint hierarchy.",
+    "captionAr": "تحريك شخصية ثنائية الأبعاد مع ربط المفاصل وتزامن الشفاه.",
+    "video": "/samples/character-animation/preview.mp4"
+  },
+  "documentary-montage": {
+    "poster": "/samples/documentary-montage/poster.webp",
+    "mediaKind": "CORPUS MONTAGE",
+    "outputSpec": "16:9 Archival Edit · Semantic Clip Retrieval + Loudnorm",
+    "caption": "Real thematic documentary cut assembled from indexed archival footage.",
+    "captionAr": "مونتاج وثائقي حقيقي مستخرج دلاليا من أرشيف اللقطات.",
+    "video": "/samples/documentary-montage/preview.mp4"
+  },
+  "talking-head": {
+    "poster": "/samples/talking-head/poster.webp",
+    "mediaKind": "A-ROLL + B-ROLL",
+    "outputSpec": "Transcript Cut + Highlighted Captions · -14 LUFS",
+    "caption": "Presenter A-roll trimmed via transcript with dynamic lower-thirds and waveform.",
+    "captionAr": "فيديو متحدث مباشر مع مونتاج النص وإبراز الكلمات وموازنة الصوت.",
+    "video": "/samples/talking-head/preview.mp4"
+  },
+  "screen-demo": {
+    "poster": "/samples/screen-demo/poster.webp",
+    "mediaKind": "PRODUCT TOUR",
+    "outputSpec": "1080p Browser Capture + Animated Cursor & Zoom Callouts",
+    "caption": "Interactive UI tour featuring spotlight focus frames and cursor choreography.",
+    "captionAr": "جولة تطبيق تفاعلية مع تكبير ذكي وحركة مؤشر سلسة.",
+    "video": "/samples/screen-demo/preview.mp4"
+  },
+  "hybrid": {
+    "poster": "/samples/hybrid/poster.webp",
+    "mediaKind": "FOOTAGE + HUD",
+    "outputSpec": "Dawn Live Plate + Composited Telemetry Graphic Layer",
+    "caption": "Real live timelapse plate composited with crisp designed overlay layers.",
+    "captionAr": "دمج لقطات حية حقيقية مع طبقات جرافيكس مصممة فوقها.",
+    "video": "/samples/hybrid/preview.mp4"
+  },
+  "avatar-spokesperson": {
+    "poster": "/samples/avatar-spokesperson/poster.webp",
+    "mediaKind": "AVATAR KEYNOTE",
+    "outputSpec": "Runway Aleph Presenter + Executive Deck Lower-Thirds",
+    "caption": "Spokesperson presenter framed alongside keynote bullets after human election.",
+    "captionAr": "مقدم افتراضي مع شرائح عرض تنفيذية بعد اعتماد التكلفة.",
+    "video": "/samples/avatar-spokesperson/preview.mp4"
+  },
+  "clip-factory": {
+    "poster": "/samples/clip-factory/poster.webp",
+    "mediaKind": "MULTI-CUT 9:16",
+    "outputSpec": "16:9 Source -> Scored 9:16 Reels + ASS Karaoke",
+    "caption": "Automatic hook scoring and vertical reframing into short-form 9:16 cuts.",
+    "captionAr": "استخراج مقاطع طولية 9:16 من الندوات مع تقييم الخطاف والنصوص.",
+    "video": "/samples/clip-factory/preview.mp4"
+  },
+  "podcast-repurpose": {
+    "poster": "/samples/podcast-repurpose/poster.webp",
+    "mediaKind": "SPEAKER WAVEFORM",
+    "outputSpec": "Diarized Dual-Speaker Card + Live Waveform + Captions",
+    "caption": "Long-form podcast audio transformed into diarized speaker quote reels.",
+    "captionAr": "تحويل البودكاست لمقاطع مرئية مع تمييز المتحدثين والموجة الصوتية.",
+    "video": "/samples/podcast-repurpose/preview.mp4"
+  },
+  "localization-dub": {
+    "poster": "/samples/localization-dub/poster.webp",
+    "mediaKind": "RTL EN -> ar-KW",
+    "outputSpec": "Subtitle Translation + Dubbing + Latin 0-9 Enforcement",
+    "caption": "Bilingual localization with Kuwaiti Arabic RTL and strict Latin 0-9 numerals.",
+    "captionAr": "توطين ودبلجة للعربية بنظام RTL مع التزام صارم بالأرقام اللاتينية 0-9.",
+    "video": "/samples/localization-dub/preview.mp4"
+  },
+  "kli-daily-reel": {
+    "poster": "/samples/kli-daily-reel/poster.webp",
+    "mediaKind": "9:16 KLI REEL",
+    "outputSpec": "Automated 9:16 Arabic Legal Reel · ar-KW-u-nu-latn · Judge QA",
+    "caption": "Kuwait Legal Info vertical reel in OFL Cairo type with Latin 0-9 dates.",
+    "captionAr": "ريلز قانوني عمودي 9:16 بخط Cairo وأرقام 0-9 مع بوابة التحكيم.",
+    "video": "/samples/kli-daily-reel/preview.mp4"
+  },
+  "editorial-magazine": {
+    "poster": "/samples/editorial-magazine/poster.webp",
+    "mediaKind": "PRINT SPREAD",
+    "outputSpec": "CMYK PDF + OFL Type + Archival Fragments (Real Smoke Issue)",
+    "caption": "Actual rendered spreads from projects/editorial-smoke with Met CC0 cutouts.",
+    "captionAr": "صفحات حقيقية من مشروع المجلة التحريرية مع قصاصات متحف المتروبوليتان.",
+    "showcase": "/samples/editorial-magazine/showcase.webp"
+  },
+  "magazine": {
+    "poster": "/samples/magazine/poster.webp",
+    "mediaKind": "ISSUE LAYOUT",
+    "outputSpec": "Multi-Page Screen & Print PDF · WeasyPrint / Chromium",
+    "caption": "Actual rendered spreads from projects/print-demo-magazine/montage-issue-01.",
+    "captionAr": "صفحات حقيقية من منشور Montage متعدد الصفحات بصيغة PDF.",
+    "showcase": "/samples/magazine/showcase.webp"
+  },
+  "image-studio": {
+    "poster": "/samples/image-studio/poster.webp",
+    "mediaKind": "SOCIAL PACK",
+    "outputSpec": "1:1 + 4:5 + 9:16 + 16:9 Spec-Locked Stills & Carousels",
+    "caption": "Actual rendered social campaign suite from projects/print-demo-images.",
+    "captionAr": "حزمة تصاميم حقيقية لمنصات التواصل بمقاسات متعددة.",
+    "showcase": "/samples/image-studio/showcase.webp"
+  },
+  "maison-issue": {
+    "poster": "/samples/maison-issue/poster.webp",
+    "mediaKind": "MAISON ISSUE",
+    "outputSpec": "Collectible Monograph · Face Gate + Critique Sheet + Anti-AI QA",
+    "caption": "Actual monograph pages from projects/maison-water passed Maison critique.",
+    "captionAr": "صفحات حقيقية من إصدار ميزون المائي مجتازة لبوابة النقد.",
+    "showcase": "/samples/maison-issue/showcase.webp"
+  },
+  "maison-campaign": {
+    "poster": "/samples/maison-campaign/poster.webp",
+    "mediaKind": "CAMPAIGN PLATE",
+    "outputSpec": "Brand-Linted Single-Object Campaign + Critic Sheet",
+    "caption": "Actual sundial campaign keyframe and critic contact sheet from maison-sundial.",
+    "captionAr": "لقطة حملة ميزون الفاخرة مع ورقة النقد البصري.",
+    "showcase": "/samples/maison-campaign/showcase.webp"
+  },
+  "maison-drawing-series": {
+    "poster": "/samples/maison-drawing-series/poster.webp",
+    "mediaKind": "DRAWING SERIES",
+    "outputSpec": "Style-Locked Numbered Ink Series on Archival Paper",
+    "caption": "Actual numbered ink study pages from projects/maison-drawings.",
+    "captionAr": "لوحات سلسلة رسوم ميزون المرقمة بستايل ثابت على ورق أرشيفي.",
+    "showcase": "/samples/maison-drawing-series/showcase.webp"
+  },
+  "framework-smoke": {
+    "poster": "/samples/framework-smoke/poster.webp",
+    "mediaKind": "CONTRACT GATE",
+    "outputSpec": "2-Stage Determinism & decision_log.json Schema Check",
+    "caption": "Minimal pipeline smoke runner verifying checkpoints and SSE event parity.",
+    "captionAr": "فحص عقود البيانات والمراحل لضمان اتساق الحفظ والمراقبة.",
+    "video": "/samples/framework-smoke/preview.mp4"
+  },
+  "3d-world-and-film": {
+    "poster": "/samples/3d-world-and-film/poster.webp",
+    "mediaKind": "BLENDER 4.5 3D",
+    "outputSpec": "Blender 4.5 LTS Procedural PBR Studio Orbit · 640x360 MP4",
+    "caption": "Real headless Blender 4.5 PBR render of a lit obsidian and brass monolith.",
+    "captionAr": "تصيير ثلاثي الأبعاد حقيقي بمحرك Blender 4.5 لإضاءة ومواد PBR.",
+    "video": "/samples/3d-world-and-film/preview.mp4"
+  },
+  "dynamic-relighting": {
+    "poster": "/samples/dynamic-relighting/poster.webp",
+    "mediaKind": "G-BUFFER PBR",
+    "outputSpec": "Three.js Deferred Normal + Depth Relighting · ACESFilmic GLSL",
+    "caption": "Real-time dual-light azimuth/elevation relighting over single-photo normals.",
+    "captionAr": "إعادة إضاءة فيزيائية تفاعلية عبر خرائط العمق والأسطح GLSL.",
+    "video": "/samples/dynamic-relighting/preview.mp4"
+  },
+  "geospatial-strategy-map": {
+    "poster": "/samples/geospatial-strategy-map/poster.webp",
+    "mediaKind": "H3 + DEM MAP",
+    "outputSpec": "H3 Res-6 [lon, lat] Hex Extrusion · MapLibre GL JS 4.7",
+    "caption": "Hexagonal biome terrain map with glowing corridor vector flyover.",
+    "captionAr": "خريطة تضاريس سداسية H3 ثلاثية الأبعاد مع مسارات استراتيجية.",
+    "video": "/samples/geospatial-strategy-map/preview.mp4"
+  },
+  "parallax-scrollytelling": {
+    "poster": "/samples/parallax-scrollytelling/poster.webp",
+    "mediaKind": "RGBA PARALLAX",
+    "outputSpec": "Multi-Plane Alpha Depth Planes + Scroll-Scrubbed Motion",
+    "caption": "Layered alpha landscape planes scrolling at calibrated parallax speeds.",
+    "captionAr": "مشهد ويب متعدد الطبقات يتحرك بتمرير متوازي للعمق.",
+    "video": "/samples/parallax-scrollytelling/preview.mp4"
+  },
+  "sprite-and-2d-game": {
+    "poster": "/samples/sprite-and-2d-game/poster.webp",
+    "mediaKind": "PHASER 3 RPG",
+    "outputSpec": "SceneFromImage.ts · ySortLayer + Water Bridge Collider",
+    "caption": "Top-down 2D RPG stage generated from single image decomposition.",
+    "captionAr": "لعبة ثنائية الأبعاد بمنظور علوي من تفكيك صورة واحدة وربط الفيزياء.",
+    "video": "/samples/sprite-and-2d-game/preview.mp4"
+  },
+  "website-builder": {
+    "poster": "/samples/website-builder/poster.webp",
+    "mediaKind": "SELF-HOST WEB",
+    "outputSpec": "Vite + React / Astro Static + nginx tar.gz · EN + ar-KW RTL",
+    "caption": "Responsive desktop & Kuwaiti RTL mobile site bundle with OFL fonts.",
+    "captionAr": "موقع ويب تفاعلي للاستضافة الذاتية بدعم الإنجليزية والعربية 0-9.",
+    "video": "/samples/website-builder/preview.mp4"
+  },
+  "mobile-app-builder": {
+    "poster": "/samples/mobile-app-builder/poster.webp",
+    "mediaKind": "FLUTTER iOS/APK",
+    "outputSpec": "Signed .apk / .aab + Xcode Archive (CHZPP8J8LH) · Impeller",
+    "caption": "Cross-platform Flutter viewport preview with signed Android & iOS exports.",
+    "captionAr": "تطبيق جوال Flutter لنظامي Android وiOS مع حزم التصدير الموقعة.",
+    "video": "/samples/mobile-app-builder/preview.mp4"
+  },
+  "beat-synced-mv": {
+    "poster": "/samples/beat-synced-mv/poster.webp",
+    "mediaKind": "128 BPM MV",
+    "outputSpec": "Whisper + Librosa HPSS 8-Beat Cuts · 24 fps BT.709 QA",
+    "caption": "Music-synchronized stylized cuts locked to beat onsets and spectrum energy.",
+    "captionAr": "فيديو موسيقي متزامن مع الإيقاع بتحليل الطيف والنبض.",
+    "video": "/samples/beat-synced-mv/preview.mp4"
+  },
+  "motion-canvas-explainer": {
+    "poster": "/samples/motion-canvas-explainer/poster.webp",
+    "mediaKind": "MOTION CANVAS",
+    "outputSpec": "@motion-canvas/2d Procedural Splines -> FFmpeg RGBA Pipe",
+    "caption": "Programmatic vector curve animation synced cleanly to narration timestamps.",
+    "captionAr": "رسوم بيانية ومنحنيات متجهية مبرمجة بمحرك Motion Canvas.",
+    "video": "/samples/motion-canvas-explainer/preview.mp4"
+  },
+  "cv-biomechanics-hud": {
+    "poster": "/samples/cv-biomechanics-hud/poster.webp",
+    "mediaKind": "33-KP CV HUD",
+    "outputSpec": "MediaPipe PoseLandmarker + 0.45m Calibration + 410px HUD",
+    "caption": "Exercise skeleton tracking with barbell velocity telemetry and 96/100 rubric.",
+    "captionAr": "تحليل حركة رياضي بـ 33 نقطة هيكلية وسرعة البار مع تقييم آلي.",
+    "video": "/samples/cv-biomechanics-hud/preview.mp4"
+  }
+}

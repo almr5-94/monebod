@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dynamic Relight Engine — Deferred PBR</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b0d10;
+      color: #e6e9ef;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #060709;
+      overflow: hidden;
+    }
+    #relight-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      object-fit: contain;
+    }
+    #hud {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(12, 15, 20, 0.78);
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+    }
+    aside {
+      padding: 16px;
+      background: #12161d;
+      border-left: 1px solid #222834;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+    }
+    h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+    label { display: flex; flex-direction: column; gap: 4px; color: #b7c0cf; }
+    input[type="range"] { width: 100%; }
+    .row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+    button {
+      padding: 8px 10px;
+      border: 1px solid #333c4d;
+      border-radius: 6px;
+      background: #1c222d;
+      color: #e6e9ef;
+      cursor: pointer;
+    }
+    button:hover { background: #262e3d; }
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="relight-canvas" width="896" height="504"></canvas>
+    <div id="hud">Move pointer to aim spotlight | Scroll wheel for light Z depth</div>
+  </main>
+  <aside>
+    <h1>Deferred Relight Engine</h1>
+    <label>
+      <span class="row"><span>Azimuth Sweep (deg)</span><span id="val-az">120</span></span>
+      <input id="ctrl-az" type="range" min="45" max="155" step="1" value="120" />
+    </label>
+    <button id="btn-sweep" type="button">Toggle Auto Sweep</button>
+    <label>
+      <span class="row"><span>Light Intensity</span><span id="val-int">4.80</span></span>
+      <input id="ctrl-int" type="range" min="0.5" max="12.0" step="0.1" value="4.80" />
+    </label>
+    <label>
+      <span class="row"><span>Spot Angle (deg)</span><span id="val-ang">14.0</span></span>
+      <input id="ctrl-ang" type="range" min="4" max="45" step="0.5" value="14.0" />
+    </label>
+    <label>
+      <span class="row"><span>Penumbra (deg)</span><span id="val-pen">31.0</span></span>
+      <input id="ctrl-pen" type="range" min="10" max="65" step="0.5" value="31.0" />
+    </label>
+    <label>
+      <span class="row"><span>Depth Scale</span><span id="val-dep">0.48</span></span>
+      <input id="ctrl-dep" type="range" min="0.1" max="1.2" step="0.02" value="0.48" />
+    </label>
+    <label>
+      <span class="row"><span>Ambient Level</span><span id="val-amb">0.85</span></span>
+      <input id="ctrl-amb" type="range" min="0.0" max="2.0" step="0.05" value="0.85" />
+    </label>
+    <label>
+      <span>Light Color</span>
+      <input id="ctrl-col" type="color" value="#FFE4B8" />
+    </label>
+  </aside>
+  <script>
+    (() => {
+      const canvas = document.getElementById("relight-canvas");
+      const gl = canvas.getContext("webgl", { antialias: false, powerPreference: "high-performance" });
+      if (!gl) {
+        document.getElementById("hud").textContent = "WebGL unavailable in this browser.";
+        return;
+      }
+      const VERT = `attribute vec2 aPos;
+varying vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+      const FRAG = `precision highp float;
+
+uniform sampler2D uAlbedoMap, uNormalMap, uDepthMap, uRoughnessMap;
+uniform vec3 uLightPos, uLightTarget, uLightColor;
+uniform float uLightIntensity, uSpotAngle, uSpotPenumbra, uDepthScale, uAmbientLevel;
+uniform vec2 uResolution;
+varying vec2 vUv;
+
+const float PI = 3.14159265359;
+const int SHADOW_STEPS = 32;
+
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+vec3 reconstructPos(vec2 uv, float d) {
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  return vec3((uv.x - 0.5) * aspect, uv.y - 0.5, d * uDepthScale);
+}
+
+// 32-step jittered screen-space raymarch for foreground-to-wall cast shadows
+float computeShadow(vec3 fragPos, vec3 lightPos3D) {
+  vec3 rayVec = lightPos3D - fragPos;
+  float rayLen = length(rayVec);
+  vec3 rayDir = rayVec / max(rayLen, 1e-4);
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  float jitter = ign(gl_FragCoord.xy);
+  float stepSize = min(rayLen, 0.95) / float(SHADOW_STEPS);
+  float shadow = 1.0;
+
+  for (int i = 1; i <= SHADOW_STEPS; i++) {
+    float t = (float(i) - jitter * 0.85) * stepSize;
+    vec3 sp = fragPos + rayDir * t;
+    vec2 suv = vec2(sp.x / aspect + 0.5, sp.y + 0.5);
+    if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) break;
+
+    float sceneZ = texture2D(uDepthMap, suv).r * uDepthScale;
+    float delta = sceneZ - sp.z;
+    if (delta > 0.004 && delta < 0.06) {
+      float penumbra = clamp((delta - 0.004) / (0.012 + t * 0.045), 0.0, 1.0);
+      shadow = min(shadow, 1.0 - penumbra * 0.96);
+      if (shadow < 0.04) return 0.04;
+    }
+  }
+  return shadow;
+}
+
+float D_GGX(vec3 N, vec3 H, float r) {
+  float a2 = r * r * r * r;
+  float nh = max(dot(N, H), 0.0);
+  float d = nh * nh * (a2 - 1.0) + 1.0;
+  return a2 / max(PI * d * d, 1e-5);
+}
+
+float G_Smith(vec3 N, vec3 V, vec3 L, float r) {
+  float k = ((r + 1.0) * (r + 1.0)) / 8.0;
+  float nv = max(dot(N, V), 0.0), nl = max(dot(N, L), 0.0);
+  return (nv / max(nv * (1.0 - k) + k, 1e-5)) * (nl / max(nl * (1.0 - k) + k, 1e-5));
+}
+
+vec3 F_Schlick(float cosT, vec3 F0) {
+  return F0 + (1.0 - F0) * pow(clamp(1.0 - cosT, 0.0, 1.0), 5.0);
+}
+
+vec3 acesFilm(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec3 albedo = pow(texture2D(uAlbedoMap, vUv).rgb, vec3(2.2));
+  vec3 N = normalize(texture2D(uNormalMap, vUv).rgb * 2.0 - 1.0);
+  float depthVal = texture2D(uDepthMap, vUv).r;
+  float roughness = clamp(texture2D(uRoughnessMap, vUv).r, 0.08, 0.98);
+
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec3 fragPos = reconstructPos(vUv, depthVal);
+  vec3 lightPos3D = vec3((uLightPos.x - 0.5) * aspect, uLightPos.y - 0.5, uLightPos.z);
+  vec3 targetPos3D = vec3((uLightTarget.x - 0.5) * aspect, uLightTarget.y - 0.5, 0.15);
+
+  vec3 V = normalize(vec3(0.0, 0.0, 2.5) - fragPos);
+  vec3 Lvec = lightPos3D - fragPos;
+  float dist = length(Lvec);
+  vec3 L = Lvec / max(dist, 1e-4);
+  vec3 H = normalize(V + L);
+
+  float spotMask = smoothstep(uSpotPenumbra, uSpotAngle, dot(-L, normalize(targetPos3D - lightPos3D)));
+  float attenuation = 1.0 / (1.0 + 1.35 * dist * dist);
+
+  vec3 F = F_Schlick(max(dot(H, V), 0.0), vec3(0.04));
+  vec3 spec = (D_GGX(N, H, roughness) * G_Smith(N, V, L, roughness) * F) /
+              (4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001);
+  float NdotL = max(dot(N, L), 0.0);
+  float shadow = (spotMask > 0.001 && NdotL > 0.001) ? computeShadow(fragPos, lightPos3D) : 0.0;
+
+  vec3 radiance = uLightColor * uLightIntensity * attenuation * spotMask;
+  vec3 direct = ((vec3(1.0) - F) * albedo / PI + spec) * radiance * NdotL * shadow;
+  vec3 ambient = albedo * vec3(0.11, 0.10, 0.09) * uAmbientLevel;
+  vec3 haze = uLightColor * pow(spotMask, 3.0) * 0.045 * uLightIntensity * attenuation;
+
+  gl_FragColor = vec4(pow(acesFilm(ambient + direct + haze), vec3(1.0 / 2.2)), 1.0);
+}
+`;
+      function compile(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(s) || "Shader compile error");
+        }
+        return s;
+      }
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(prog) || "Program link error");
+      }
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const locPos = gl.getAttribLocation(prog, "aPos");
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+      const basePath = "./gbuffers";
+      const files = ["albedo.png", "normal.png", "depth.png", "roughness.png"];
+      const uniforms = ["uAlbedoMap", "uNormalMap", "uDepthMap", "uRoughnessMap"];
+      let loaded = 0;
+
+      files.forEach((file, idx) => {
+        const tex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0 + idx);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 255, 255]));
+        gl.uniform1i(gl.getUniformLocation(prog, uniforms[idx]), idx);
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          gl.activeTexture(gl.TEXTURE0 + idx);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          loaded += 1;
+        };
+        img.src = `${basePath}/${file}`;
+      });
+
+      const state = {
+        targetLight: [0.76, 0.72, 0.78],
+        currentLight: [0.76, 0.72, 0.78],
+        lightTarget: [0.67, 0.36, 0.12],
+        autoSweep: false,
+        sweepPhase: 0,
+      };
+
+      function hexToRgb(hex) {
+        return [
+          parseInt(hex.slice(1, 3), 16) / 255,
+          parseInt(hex.slice(3, 5), 16) / 255,
+          parseInt(hex.slice(5, 7), 16) / 255,
+        ];
+      }
+
+      const ctrlAz = document.getElementById("ctrl-az");
+      const ctrlInt = document.getElementById("ctrl-int");
+      const ctrlAng = document.getElementById("ctrl-ang");
+      const ctrlPen = document.getElementById("ctrl-pen");
+      const ctrlDep = document.getElementById("ctrl-dep");
+      const ctrlAmb = document.getElementById("ctrl-amb");
+      const ctrlCol = document.getElementById("ctrl-col");
+
+      function applyAzimuth(deg) {
+        const rad = (deg * Math.PI) / 180;
+        const radius = 0.36;
+        state.targetLight[0] = Math.min(0.95, Math.max(0.05, 0.55 + Math.cos(rad) * radius));
+        state.targetLight[1] = Math.min(0.95, Math.max(0.20, 0.58 + Math.sin(rad) * 0.25));
+      }
+
+      ctrlAz.addEventListener("input", () => {
+        document.getElementById("val-az").textContent = ctrlAz.value;
+        applyAzimuth(Number(ctrlAz.value));
+      });
+      document.getElementById("btn-sweep").addEventListener("click", () => {
+        state.autoSweep = !state.autoSweep;
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (state.autoSweep) return;
+        const r = canvas.getBoundingClientRect();
+        state.targetLight[0] = Math.min(0.95, Math.max(0.05, (e.clientX - r.left) / r.width));
+        state.targetLight[1] = Math.min(0.95, Math.max(0.15, 1.0 - (e.clientY - r.top) / r.height));
+      }, { passive: true });
+      canvas.addEventListener("wheel", (e) => {
+        state.targetLight[2] = Math.min(1.65, Math.max(0.35, state.targetLight[2] + e.deltaY * 0.0008));
+      }, { passive: true });
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+        const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        gl.viewport(0, 0, canvas.width, canvas.height);
+      }
+      window.addEventListener("resize", resize, { passive: true });
+      resize();
+
+      function tick() {
+        requestAnimationFrame(tick);
+        if (state.autoSweep) {
+          state.sweepPhase += 0.018;
+          const deg = 100 + Math.sin(state.sweepPhase) * 45;
+          ctrlAz.value = String(Math.round(deg));
+          document.getElementById("val-az").textContent = ctrlAz.value;
+          applyAzimuth(deg);
+        }
+        for (let i = 0; i < 3; i++) {
+          state.currentLight[i] += (state.targetLight[i] - state.currentLight[i]) * 0.12;
+        }
+        const rgb = hexToRgb(ctrlCol.value);
+        const angDeg = Number(ctrlAng.value);
+        const penDeg = Math.max(angDeg + 1, Number(ctrlPen.value));
+        document.getElementById("val-int").textContent = Number(ctrlInt.value).toFixed(2);
+        document.getElementById("val-ang").textContent = angDeg.toFixed(1);
+        document.getElementById("val-pen").textContent = penDeg.toFixed(1);
+        document.getElementById("val-dep").textContent = Number(ctrlDep.value).toFixed(2);
+        document.getElementById("val-amb").textContent = Number(ctrlAmb.value).toFixed(2);
+
+        gl.uniform3fv(gl.getUniformLocation(prog, "uLightPos"), state.currentLight);
+        gl.uniform3fv(gl.getUniformLocation(prog, "uLightTarget"), state.lightTarget);
+        gl.uniform3fv(gl.getUniformLocation(prog, "uLightColor"), rgb);
+        gl.uniform1f(gl.getUniformLocation(prog, "uLightIntensity"), Number(ctrlInt.value));
+        gl.uniform1f(gl.getUniformLocation(prog, "uSpotAngle"), Math.cos((angDeg * Math.PI) / 180));
+        gl.uniform1f(gl.getUniformLocation(prog, "uSpotPenumbra"), Math.cos((penDeg * Math.PI) / 180));
+        gl.uniform1f(gl.getUniformLocation(prog, "uDepthScale"), Number(ctrlDep.value));
+        gl.uniform1f(gl.getUniformLocation(prog, "uAmbientLevel"), Number(ctrlAmb.value));
+        gl.uniform2f(gl.getUniformLocation(prog, "uResolution"), canvas.width, canvas.height);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      tick();
+    })();
+  </script>
+</body>
+</html>

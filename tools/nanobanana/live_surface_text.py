@@ -537,7 +537,7 @@ class LiveSurfaceTextEdit(BaseTool):
             else base_path.with_name(f"{base_path.stem}_text_edit.png")
         )
 
-        api_key = inputs.get("api_key") or os.environ.get("GEMINI_API_KEY")
+        api_key = inputs.get("api_key") or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         use_api = bool(inputs.get("use_api", True)) and not bool(inputs.get("offline_fallback", False))
 
         mode = "offline_deterministic"
@@ -555,11 +555,12 @@ class LiveSurfaceTextEdit(BaseTool):
                     duration_seconds=time.monotonic() - started,
                 )
 
-            client = inputs.get("_client") or genai.Client(api_key=api_key)
+            client = inputs.get("_client") or genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
             prompt = " ".join(
                 [
                     f"Edit ONLY the white masked region on the {surface_hint}.",
                     f'Render exact literal text "{literal_text}" vertically along the cylinder axis.',
+                    "Keep every letter completely inside the white masked region with clear margin from the top and bottom mask edges — never clip the first or last glyph.",
                     f"Change font to {font_family}, uppercase, crisp screenprinted edges.",
                     f"Use exact ink color {hex_color} with physically accurate cylindrical perspective and specular roll-off.",
                     "Preserve every unmasked pixel identically: retain all soap foam bubbles, condensation droplets, brushed metal reflections, and studio background gradient.",

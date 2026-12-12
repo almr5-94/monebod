@@ -29,6 +29,8 @@ export default defineConfig({
       "/api": "http://127.0.0.1:4891",
       "/thumb": "http://127.0.0.1:4891",
       "/media": "http://127.0.0.1:4891",
+      "/samples": "http://127.0.0.1:4891",
+      "/preview": "http://127.0.0.1:4891",
     },
   },
   build: {

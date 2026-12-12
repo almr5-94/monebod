@@ -8,9 +8,11 @@ import {
   Clapperboard,
   Copy,
   Cpu,
+  Eye,
   Film,
   Layers,
   MonitorSmartphone,
+  Play,
   Plus,
   Printer,
   RefreshCw,
@@ -518,6 +520,246 @@ function PipelineLauncherModal({
   );
 }
 
+function PipelineSampleModal({
+  pipeline,
+  locale,
+  onClose,
+  onLaunch,
+  onOpenWorkbench,
+}: {
+  pipeline: PipelineSpec | null;
+  locale: "en" | "ar";
+  onClose: () => void;
+  onLaunch: (id: string) => void;
+  onOpenWorkbench: (wb: WorkbenchId) => void;
+}) {
+  useEffect(() => {
+    if (!pipeline) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [pipeline, onClose]);
+
+  if (!pipeline) return null;
+  const poster = pipeline.sample?.poster || `/samples/${pipeline.id}/poster.webp`;
+  const video = pipeline.sample?.video;
+  const showcase = pipeline.sample?.showcase;
+  const mediaKind = pipeline.sample?.mediaKind || pipeline.engineBadge;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${pipeline.title} Sample Preview`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="flex w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-console"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
+          <div>
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[var(--amber)]">
+              <span>{pipeline.id}</span>
+              <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] text-[var(--text-2)]">
+                {mediaKind}
+              </span>
+            </div>
+            <h3 className="mt-0.5 text-base font-semibold text-[var(--text)]">
+              {locale === "ar" ? pipeline.titleAr : pipeline.title}
+            </h3>
+          </div>
+          <button
+            type="button"
+            aria-label="Close sample preview"
+            onClick={onClose}
+            className="rounded-md p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="bg-black">
+          {video ? (
+            <video
+              key={video}
+              src={video}
+              poster={poster}
+              controls
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="aspect-video w-full object-contain"
+            />
+          ) : (
+            <img
+              src={showcase || poster}
+              alt={pipeline.title}
+              className="aspect-video w-full object-contain"
+            />
+          )}
+        </div>
+
+        <div className="space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs text-[var(--text-2)]">
+              {pipeline.sample?.outputSpec || pipeline.engineBadge}
+            </span>
+            <span className="font-mono text-[11px] text-[var(--text-3)]">
+              {formatNumber(pipeline.stages.length, locale)} stages · {pipeline.category}
+            </span>
+          </div>
+
+          <p className="text-xs leading-relaxed text-[var(--text-2)]">
+            {locale === "ar"
+              ? pipeline.sample?.captionAr || pipeline.description
+              : pipeline.sample?.caption || pipeline.description}
+          </p>
+
+          <div className="flex flex-wrap gap-1.5">
+            {pipeline.stages.map((st, idx) => (
+              <span
+                key={`${st}-${idx}`}
+                className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-2)]"
+              >
+                {idx + 1}. {st}
+              </span>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border-soft)] pt-3">
+            {pipeline.workbench !== "command-hub" && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenWorkbench(pipeline.workbench);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-mono text-xs text-[var(--text)] hover:border-[var(--amber)]"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5" />
+                {locale === "ar" ? "فتح مساحة العمل" : "Open Workbench"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onLaunch(pipeline.id);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--amber)] px-4 py-1.5 text-xs font-semibold text-[#111] hover:opacity-90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {locale === "ar" ? "إطلاق خط الإنتاج" : "Launch This Pipeline"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PipelineCard({
+  pipe,
+  locale,
+  onPreview,
+  onLaunch,
+}: {
+  pipe: PipelineSpec;
+  locale: "en" | "ar";
+  onPreview: (p: PipelineSpec) => void;
+  onLaunch: (id: string) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const posterUrl = pipe.sample?.poster || `/samples/${pipe.id}/poster.webp`;
+  const videoUrl = pipe.sample?.video;
+  const mediaKind = pipe.sample?.mediaKind || pipe.engineBadge;
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="group flex flex-col justify-between overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--amber)]/60"
+    >
+      <div>
+        <div
+          onClick={() => onPreview(pipe)}
+          className="relative aspect-video w-full cursor-pointer overflow-hidden bg-[#0c0d12]"
+        >
+          <img
+            src={posterUrl}
+            alt={pipe.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+          {hovered && videoUrl && (
+            <video
+              src={videoUrl}
+              poster={posterUrl}
+              autoPlay
+              muted
+              loop
+              playsInline
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
+          <span className="absolute start-2 top-2 inline-flex items-center gap-1 rounded border border-white/15 bg-black/75 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--amber)] backdrop-blur-sm">
+            {videoUrl ? <Play className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
+            {mediaKind}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPreview(pipe);
+            }}
+            className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded border border-white/20 bg-black/80 px-2 py-0.5 font-mono text-[10px] text-[#f3efe6] opacity-90 backdrop-blur-sm transition-colors hover:border-[var(--amber)] hover:text-[var(--amber)]"
+          >
+            <Eye className="h-3 w-3" />
+            {locale === "ar" ? "معاينة" : "Preview"}
+          </button>
+        </div>
+
+        <div className="p-4 pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-semibold text-[var(--amber)]">
+              {pipe.id}
+            </span>
+            <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-2)]">
+              {pipe.engineBadge}
+            </span>
+          </div>
+          <h3 className="mt-1.5 text-sm font-medium text-[var(--text)]">
+            {locale === "ar" ? pipe.titleAr : pipe.title}
+          </h3>
+          <p className="mt-1 line-clamp-2 text-xs text-[var(--text-2)]">
+            {pipe.description}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-[var(--border-soft)] px-4 py-3">
+        <span className="font-mono text-[10px] text-[var(--text-3)] tnum">
+          {formatNumber(pipe.stages.length, locale)}{" "}
+          {locale === "ar" ? "مراحل" : "stages"} · {pipe.category}
+        </span>
+        <button
+          type="button"
+          onClick={() => onLaunch(pipe.id)}
+          className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[var(--amber)] hover:text-[var(--amber)]"
+        >
+          <Plus className="h-3 w-3" />
+          {locale === "ar" ? "إطلاق" : "Launch"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function CommandHub() {
   const {
     locale,
@@ -534,6 +776,7 @@ export function CommandHub() {
 
   const [pipelineSearch, setPipelineSearch] = useState("");
   const [selectedPillar, setSelectedPillar] = useState<StudioPillarId | "all">("all");
+  const [previewPipeline, setPreviewPipeline] = useState<PipelineSpec | null>(null);
   const [projectSearch, setProjectSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState<"all" | "live" | "awaiting" | "print">("all");
 
@@ -908,45 +1151,24 @@ export function CommandHub() {
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {filteredPipelines.map((pipe) => (
-            <div
+            <PipelineCard
               key={pipe.id}
-              className="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--amber)]/50"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[var(--amber)]">
-                    {pipe.id}
-                  </span>
-                  <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-2)]">
-                    {pipe.engineBadge}
-                  </span>
-                </div>
-                <h3 className="mt-1.5 text-sm font-medium text-[var(--text)]">
-                  {locale === "ar" ? pipe.titleAr : pipe.title}
-                </h3>
-                <p className="mt-1 line-clamp-2 text-xs text-[var(--text-2)]">
-                  {pipe.description}
-                </p>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between border-t border-[var(--border-soft)] pt-3">
-                <span className="font-mono text-[10px] text-[var(--text-3)] tnum">
-                  {formatNumber(pipe.stages.length, locale)}{" "}
-                  {locale === "ar" ? "مراحل" : "stages"} · {pipe.category}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => studioActions.openLauncher(pipe.id)}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[var(--amber)] hover:text-[var(--amber)]"
-                >
-                  <Plus className="h-3 w-3" />
-                  {locale === "ar" ? "إطلاق" : "Launch"}
-                </button>
-              </div>
-            </div>
+              pipe={pipe}
+              locale={locale}
+              onPreview={setPreviewPipeline}
+              onLaunch={(id) => studioActions.openLauncher(id)}
+            />
           ))}
         </div>
       </section>
+
+      <PipelineSampleModal
+        pipeline={previewPipeline}
+        locale={locale}
+        onClose={() => setPreviewPipeline(null)}
+        onLaunch={(id) => studioActions.openLauncher(id)}
+        onOpenWorkbench={jumpWorkbench}
+      />
 
       <PipelineLauncherModal
         open={launcherOpen}

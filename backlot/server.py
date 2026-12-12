@@ -18,12 +18,16 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from dotenv import load_dotenv
 
 from backlot.api_routes import create_api_router
 from backlot.state import PROJECTS_DIR, REPO_ROOT, list_projects, load_board_state, summarize_project
 from lib import studio_api
 
+load_dotenv(REPO_ROOT / ".env", override=False)
+
 UI_DIR = Path(__file__).resolve().parent / "ui"
+SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
 THUMB_CACHE_DIR = REPO_ROOT / ".backlot" / "thumbs"
 THUMB_WIDTHS = (320, 640, 960)
 
@@ -326,6 +330,8 @@ def create_app() -> FastAPI:
 
     if UI_DIR.is_dir():
         app.mount("/ui", StaticFiles(directory=UI_DIR), name="ui")
+    if SAMPLES_DIR.is_dir():
+        app.mount("/samples", StaticFiles(directory=SAMPLES_DIR), name="samples")
 
     # The board is a long-lived SPA: a tab keeps running whatever board.js it
     # loaded, and browsers heuristically cache /ui assets. no-cache forces a

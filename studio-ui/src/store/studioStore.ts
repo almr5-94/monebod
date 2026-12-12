@@ -99,6 +99,16 @@ export interface DoctorToolStatus {
   detail: string;
 }
 
+export interface PipelineSampleMeta {
+  poster: string;
+  video?: string;
+  showcase?: string;
+  mediaKind: string;
+  outputSpec: string;
+  caption: string;
+  captionAr: string;
+}
+
 export interface PipelineSpec {
   id: string;
   title: string;
@@ -110,6 +120,7 @@ export interface PipelineSpec {
   stages: string[];
   engineBadge: string;
   source: "manifest" | "omnimedia";
+  sample?: PipelineSampleMeta;
 }
 
 export interface CreateProjectPayload {
@@ -699,6 +710,7 @@ interface StudioState {
   doctor: DoctorToolStatus[];
   doctorLastChecked: number | null;
   doctorProbing: boolean;
+  hasGeminiKey: boolean;
   sseStatus: SseStatus;
   lastSseEventAt: number | null;
   commandPaletteOpen: boolean;
@@ -794,6 +806,7 @@ let state: StudioState = {
   doctor: DEFAULT_DOCTOR_TOOLS,
   doctorLastChecked: null,
   doctorProbing: false,
+  hasGeminiKey: false,
   sseStatus: isStaticMode() ? "static" : "connecting",
   lastSseEventAt: null,
   commandPaletteOpen: false,
@@ -1036,13 +1049,16 @@ export async function fetchPipelines(): Promise<void> {
   try {
     const res = await fetch("/api/pipelines", { headers: { Accept: "application/json" } });
     if (!res.ok) return;
-    const raw = (await res.json()) as Array<{
+    type RawPipe = {
       name?: string;
       id?: string;
       category?: string;
       description?: string;
       stages?: Array<string | { name: string }>;
-    }>;
+      sample?: PipelineSampleMeta;
+    };
+    const json = (await res.json()) as RawPipe[] | { pipelines?: RawPipe[] };
+    const raw = Array.isArray(json) ? json : json.pipelines || [];
     if (!Array.isArray(raw) || raw.length === 0) return;
 
     const byId = new Map(CATALOG_30_PIPELINES.map((p) => [p.id, p]));
@@ -1051,11 +1067,19 @@ export async function fetchPipelines(): Promise<void> {
       if (!id) continue;
       const existing = byId.get(id);
       const stages = (item.stages || []).map((s) => (typeof s === "string" ? s : s.name));
+      const defaultSample: PipelineSampleMeta = item.sample || {
+        poster: `/samples/${id}/poster.webp`,
+        mediaKind: "PIPELINE",
+        outputSpec: "Deterministic Studio Output",
+        caption: existing?.description || item.description || id,
+        captionAr: existing?.titleAr || id,
+      };
       if (existing) {
         byId.set(id, {
           ...existing,
           description: item.description || existing.description,
           stages: stages.length ? stages : existing.stages,
+          sample: item.sample || existing.sample || defaultSample,
         });
       } else {
         byId.set(id, {
@@ -1095,6 +1119,7 @@ export async function runDoctorProbe(): Promise<void> {
 
     if (doctorRes.status === "fulfilled" && doctorRes.value.ok) {
       const payload = (await doctorRes.value.json()) as {
+        has_gemini_key?: boolean;
         tools?: Record<string, { name?: string; category?: string; ok?: boolean; status?: string; version?: string; detail?: string }>;
         checks?: Array<{ id?: string; name?: string; category?: string; ok?: boolean; status?: string; version?: string; detail?: string }>;
       };
@@ -1128,6 +1153,7 @@ export async function runDoctorProbe(): Promise<void> {
         doctor: nextTools,
         doctorLastChecked: Date.now(),
         doctorProbing: false,
+        hasGeminiKey: Boolean(payload.has_gemini_key),
       });
       return;
     }

@@ -368,7 +368,12 @@ def _doctor_probe(*, refresh: bool = False) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         live_report = {}
 
+    from tools.google_credentials import has_google_credentials
+    has_gemini_key = has_google_credentials()
+
     snapshot = {
+        "has_gemini_key": has_gemini_key,
+        "nanobanana_model": "gemini-nano-banana-3",
         "checked_at": live_report.get("checked_at"),
         "tool_registry_count": live_report.get("tool_registry_count"),
         "tools": live_report.get("tools", {}),
@@ -453,10 +458,20 @@ def create_api_router(
     @router.get("/api/pipelines")
     async def pipelines() -> dict[str, Any]:
         def _load_all() -> list[dict[str, Any]]:
+            samples_manifest: dict[str, Any] = {}
+            manifest_path = Path(__file__).resolve().parent / "samples" / "manifest.json"
+            if manifest_path.is_file():
+                try:
+                    raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        samples_manifest = raw
+                except (OSError, json.JSONDecodeError):
+                    samples_manifest = {}
+
             out = []
             for name in sorted(list_pipelines()):
                 m = load_pipeline_readonly(name)
-                out.append({
+                item: dict[str, Any] = {
                     "name": name,
                     "version": m.get("version"),
                     "description": m.get("description"),
@@ -474,7 +489,10 @@ def create_api_router(
                         }
                         for s in m.get("stages", [])
                     ],
-                })
+                }
+                if name in samples_manifest:
+                    item["sample"] = samples_manifest[name]
+                out.append(item)
             return out
 
         items = await asyncio.to_thread(_load_all)
@@ -914,6 +932,111 @@ def create_api_router(
 
     # ---- Workbench & Jobs -------------------------------------------------
 
+    def _ensure_workbench_project(project_id: Optional[str]) -> Optional[Path]:
+        if not project_id:
+            return None
+        _validate_project_id(str(project_id))
+        root = _pdir()
+        pd = (root / str(project_id)).resolve()
+        try:
+            pd.relative_to(root.resolve())
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail="project path escapes projects root") from exc
+        if not pd.is_dir():
+            pd.mkdir(parents=True, exist_ok=True)
+        return pd
+
+    def _resolve_studio_input_path(raw_val: str, pd: Optional[Path]) -> str:
+        s = raw_val.strip()
+        samples_root = (Path(__file__).resolve().parent / "samples").resolve()
+        if s.startswith("/samples/"):
+            rel = s[len("/samples/"):].split("?", 1)[0]
+            cand = (samples_root / rel).resolve()
+            try:
+                cand.relative_to(samples_root)
+                return str(cand)
+            except ValueError:
+                return s
+        if s.startswith("/preview/"):
+            rest = s[len("/preview/"):].split("?", 1)[0]
+            if "/" in rest:
+                pid_seg, rel_seg = rest.split("/", 1)
+                _validate_project_id(pid_seg, status_code=403)
+                proj_root = (_pdir() / pid_seg).resolve()
+                cand = (proj_root / unquote(rel_seg)).resolve()
+                try:
+                    cand.relative_to(proj_root)
+                    return str(cand)
+                except ValueError:
+                    return s
+        if pd is not None and not Path(s).is_absolute():
+            rel_cand = (pd / s).resolve()
+            if rel_cand.exists():
+                return str(rel_cand)
+        return s
+
+    def _path_to_browser_url(raw_path: str, pd: Optional[Path], project_id: Optional[str]) -> Optional[str]:
+        p = Path(raw_path).resolve()
+        if not p.exists():
+            return None
+        samples_root = (Path(__file__).resolve().parent / "samples").resolve()
+        try:
+            rel_s = p.relative_to(samples_root).as_posix()
+            return f"/samples/{rel_s}"
+        except ValueError:
+            pass
+        if pd is not None and project_id:
+            try:
+                rel_p = p.relative_to(pd.resolve()).as_posix()
+                mtime = int(p.stat().st_mtime)
+                return f"/preview/{project_id}/{rel_p}?t={mtime}"
+            except ValueError:
+                pass
+        return None
+
+    @router.post("/api/workbench-upload")
+    async def upload_workbench_asset(request: Request) -> dict[str, Any]:
+        import base64 as _b64
+        import re as _re
+        import time as _time
+
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="JSON object body required")
+        project_id = str(payload.get("project_id") or "workbench-sandbox").strip()
+        pd = _ensure_workbench_project(project_id)
+        assert pd is not None
+
+        filename = Path(str(payload.get("filename") or "upload.png")).name
+        safe_name = _re.sub(r"[^a-zA-Z0-9._-]+", "_", filename) or "upload.png"
+        data_url = str(payload.get("data_url") or "")
+        if not data_url:
+            raise HTTPException(status_code=400, detail="data_url is required")
+        if "," in data_url and data_url.startswith("data:"):
+            data_url = data_url.split(",", 1)[1]
+        try:
+            raw_bytes = _b64.b64decode(data_url)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"invalid base64 data_url: {exc}") from exc
+
+        upload_dir = pd / "workbench" / "uploads"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        dest = upload_dir / safe_name
+        if dest.exists():
+            comp = pd / "components"
+            comp.mkdir(parents=True, exist_ok=True)
+            dest.rename(comp / f"{dest.stem}.{int(_time.time())}{dest.suffix}")
+        dest.write_bytes(raw_bytes)
+        rel = dest.relative_to(pd).as_posix()
+        return {
+            "ok": True,
+            "project_id": project_id,
+            "path": str(dest),
+            "rel_path": rel,
+            "preview_url": f"/preview/{project_id}/{rel}?t={int(_time.time() * 1000)}",
+            "bytes": len(raw_bytes),
+        }
+
     @router.post("/api/workbench/{tool_name}")
     async def run_workbench_tool(tool_name: str, request: Request) -> Any:
         reg = _registry()
@@ -930,6 +1053,7 @@ def create_api_router(
 
         project_id = payload.get("project_id")
         election_id = payload.get("election_id")
+        human_elected = bool(payload.get("human_elected", False))
         async_mode = bool(payload.get("async") or payload.get("async_mode"))
 
         if isinstance(payload.get("inputs"), dict):
@@ -938,14 +1062,30 @@ def create_api_router(
             inputs = {
                 k: v
                 for k, v in payload.items()
-                if k not in ("project_id", "election_id", "async", "async_mode", "actor")
+                if k not in ("project_id", "election_id", "human_elected", "async", "async_mode", "actor")
             }
 
-        pd: Optional[Path] = None
-        if project_id:
-            pd = _require_project_dir(str(project_id))
-            if "project_dir" in (tool.input_schema.get("properties") or {}) and "project_dir" not in inputs:
+        pd = _ensure_workbench_project(str(project_id)) if project_id else None
+        if pd is not None:
+            schema_props = tool.input_schema.get("properties") or {}
+            if "project_dir" in schema_props and "project_dir" not in inputs:
                 inputs["project_dir"] = str(pd)
+            # Translate any web /samples/ or /preview/ path references cleanly
+            for key in ("input_path", "image_path", "base_image_path", "mask_path", "reference_image", "reference_image_path", "style_ref", "layout_sketch", "source_image", "blend_path"):
+                if isinstance(inputs.get(key), str) and inputs[key].strip():
+                    inputs[key] = _resolve_studio_input_path(inputs[key], pd)
+            # Provide clean per-project output targets when omitted so studio calls never dump into cwd
+            wb_out = pd / "workbench" / tool_name
+            wb_out.mkdir(parents=True, exist_ok=True)
+            import time as _time
+            ts_tag = int(_time.time() * 1000)
+            if "output_dir" in schema_props and not inputs.get("output_dir"):
+                inputs["output_dir"] = str(wb_out / f"run_{ts_tag}")
+            if "output_path" in schema_props and not inputs.get("output_path"):
+                ext = ".html" if tool_name == "threejs_world" else (".png" if tool_name in ("nanobanana_core", "live_surface_text", "blender_world", "visual_qa_gate") else ".json")
+                if tool_name == "ffmpeg_mastering" or tool_name == "cv_tracked_overlay":
+                    ext = ".mp4"
+                inputs["output_path"] = str(wb_out / f"{tool_name}_{ts_tag}{ext}")
 
         cost = float(tool.estimate_cost(inputs) or 0.0)
         if tool_name == "runway_video" or cost > 0:
@@ -954,6 +1094,23 @@ def create_api_router(
                     status_code=403,
                     detail="paid tools require project_id and an approved election_id",
                 )
+            if tool_name != "runway_video" and human_elected and not election_id:
+                model_name = str(inputs.get("model") or "gemini-nano-banana-3")
+                rec = election.record_election(
+                    pd,
+                    stage="workbench",
+                    subject=tool_name,
+                    quote={
+                        "provider": "gemini_nb3",
+                        "model": model_name,
+                        "count": 1,
+                        "credits": cost,
+                        "usd": cost,
+                    },
+                    actor="human",
+                    reason=f"Studio UI interactive trigger for {tool_name}",
+                )
+                election_id = rec["election_id"]
             try:
                 election.require(pd, election_id)
             except Exception as exc:  # noqa: BLE001
@@ -968,15 +1125,51 @@ def create_api_router(
 
         def _exec_tool() -> dict[str, Any]:
             r = tool.execute(inputs)
+            url_map: dict[str, str] = {}
+            artifact_urls: list[str] = []
+            for art in r.artifacts or []:
+                u = _path_to_browser_url(str(art), pd, str(project_id) if project_id else None)
+                if u:
+                    artifact_urls.append(u)
+                    url_map[str(art)] = u
+            if isinstance(r.data, dict):
+                for dk, dv in r.data.items():
+                    if isinstance(dv, str) and ("path" in dk or dk in ("sheet_path", "atlas_path", "output_path", "mp4_path", "html_path")):
+                        u = _path_to_browser_url(dv, pd, str(project_id) if project_id else None)
+                        if u:
+                            url_map[dk] = u
+                            if u not in artifact_urls:
+                                artifact_urls.append(u)
+                    elif isinstance(dv, dict):
+                        for sk, sv in dv.items():
+                            if isinstance(sv, str):
+                                u = _path_to_browser_url(sv, pd, str(project_id) if project_id else None)
+                                if u:
+                                    url_map[f"{dk}.{sk}"] = u
+                                    if u not in artifact_urls:
+                                        artifact_urls.append(u)
+                    elif isinstance(dv, list):
+                        for idx_v, item_v in enumerate(dv):
+                            p_cand = item_v.get("path") if isinstance(item_v, dict) else (item_v if isinstance(item_v, str) else None)
+                            if isinstance(p_cand, str):
+                                u = _path_to_browser_url(p_cand, pd, str(project_id) if project_id else None)
+                                if u and u not in artifact_urls:
+                                    artifact_urls.append(u)
+                                if u and isinstance(item_v, dict):
+                                    item_v["url"] = u
             return {
                 "ok": bool(r.success),
                 "tool": tool_name,
                 "success": bool(r.success),
                 "data": r.data,
                 "artifacts": r.artifacts,
+                "artifact_urls": artifact_urls,
+                "url_map": url_map,
+                "primary_url": url_map.get("output_path") or (artifact_urls[0] if artifact_urls else None),
                 "error": r.error,
                 "cost_usd": r.cost_usd,
                 "duration_seconds": r.duration_seconds,
+                "model": r.model,
             }
 
         if async_mode:

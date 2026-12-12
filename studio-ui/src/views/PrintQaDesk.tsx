@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useStudioStore } from "../store/studioStore";
+import { runWorkbenchTool, uploadWorkbenchFile } from "../utils/workbenchClient";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
@@ -39,6 +40,7 @@ interface SpreadPage {
   tone: string;
   accent: string;
   kind: "archive" | "contemporary" | "still_life" | "cover";
+  imageUrl: string;
 }
 
 interface SpreadPair {
@@ -111,101 +113,93 @@ async function postWorkbench(
   projectId: string,
   payload: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
-  const res = await fetch(`/api/workbench/${encodeURIComponent(toolName)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ project_id: projectId, ...payload }),
-  });
-  const text = await res.text();
-  let data: Record<string, unknown> = {};
-  if (text) {
-    try {
-      data = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      data = { raw: text };
-    }
-  }
-  if (!res.ok) throw new Error(String(data.error || `HTTP ${res.status}`));
-  return data;
+  const res = await runWorkbenchTool(toolName, projectId, payload);
+  return { ...res.data, artifact_urls: res.artifact_urls, url_map: res.url_map, primary_url: res.primary_url };
 }
 
 const SAMPLE_SPREADS: SpreadPair[] = [
   {
-    id: "cover",
-    label: "Pages 01 - 02 · Cover & Opening",
+    id: "editorial",
+    label: "Editorial Smoke · Pages 01 - 02",
     left: {
       pageNum: 1,
-      eyebrow: "EDITION 04 · 2026",
-      titleEn: "Salt & Brass",
-      titleAr: "الملح والنحاس",
-      captionEn: "An unhurried study of Gulf marine instruments and tide-worn timber.",
-      captionAr: "دراسة هادئة في أدوات الملاحة الخليجية والخشب المصقول بالمد.",
+      eyebrow: "EDITORIAL ISSUE 01",
+      titleEn: "Shoreline Cover & Low Tide",
+      titleAr: "غلاف الشاطئ",
+      captionEn: "Rendered OFL Cormorant Garamond cover over Met CC0 plate.",
+      captionAr: "غلاف مجلة حقيقية بخط OFL مع أرشيف متحف المتروبوليتان.",
       tone: "#efe5cf",
       accent: "#7a4e2b",
       kind: "cover",
+      imageUrl: "/samples/workbench/print/editorial_p1.webp",
     },
     right: {
       pageNum: 2,
-      eyebrow: "PROLOGUE",
-      titleEn: "Quiet Ground",
-      titleAr: "أرض ساكنة",
-      captionEn: "One compass card resting on raw bleached linen under northern window light.",
-      captionAr: "بوصلة واحدة على كتان خام تحت ضوء نافذة شمالي.",
+      eyebrow: "OPENING ESSAY",
+      titleEn: "The Logic of the Tide",
+      titleAr: "منطق المد والجزر",
+      captionEn: "Two-column prose + inset botanical fragment cut.",
+      captionAr: "مقال تحريري بعمودين وقصاصة نباتية مقصوصة.",
       tone: "#f5eddc",
       accent: "#3f5b4d",
       kind: "still_life",
+      imageUrl: "/samples/workbench/print/editorial_p2.webp",
     },
   },
   {
-    id: "dialogue",
-    label: "Pages 03 - 04 · Archive Dialogue",
+    id: "maison",
+    label: "Maison Water · Pages 03 - 04",
     left: {
       pageNum: 3,
-      eyebrow: "ARCHIVE PLATE 1924",
-      titleEn: "Pearl Diver's Weight",
-      titleAr: "ثقل الغواص",
-      captionEn: "Lead plumb line photographed in raking afternoon shadow, no annotation.",
-      captionAr: "ثقل رصاصي مصور في ظل العصر المائل دون شروح زائدة.",
+      eyebrow: "ARCHIVE PLATE",
+      titleEn: "The Cup on the Beach",
+      titleAr: "الكأس على الشاطئ",
+      captionEn: "Archival ceramic vessel in restrained cream ground dialogue.",
+      captionAr: "إناء خزفي أرشيفي في حوار مع المساحة الفارغة.",
       tone: "#e8dec7",
       accent: "#4a4036",
       kind: "archive",
+      imageUrl: "/samples/workbench/print/maison_p3.webp",
     },
     right: {
       pageNum: 4,
-      eyebrow: "CONTEMPORARY OBJECT",
-      titleEn: "Turned Limestone",
-      titleAr: "حجر جيري مخروط",
-      captionEn: "Modern coral-stone vessel answering the 1924 counterweight silhouette.",
-      captionAr: "إناء من حجر المرجان يحاور كتلة عام 1924 بالصمت نفسه.",
+      eyebrow: "CURATED OBJECTS",
+      titleEn: "Vessels Made to Be Filled",
+      titleAr: "أوانٍ للامتلاء",
+      captionEn: "3-vessel typology aligned on 12-column baseline grid.",
+      captionAr: "ثلاث قطع أثرية على شبكة 12 عموداً.",
       tone: "#f4ecda",
       accent: "#8c4b2f",
       kind: "contemporary",
+      imageUrl: "/samples/workbench/print/maison_p4.webp",
     },
   },
   {
-    id: "colophon",
-    label: "Pages 05 - 06 · Material Study",
+    id: "sundial",
+    label: "Maison Sundial · Cover & Critic Sheet",
     left: {
       pageNum: 5,
-      eyebrow: "MONOCHROME STUDY",
-      titleEn: "Rope & Cedar",
-      titleAr: "حبل وأرز",
-      captionEn: "Hand-laid coir twine coiled beside cedar ribs in dry studio air.",
-      captionAr: "حبل ليف مجدول يدوياً بجوار أضلاع الأرز.",
+      eyebrow: "MAISON CAMPAIGN",
+      titleEn: "The Hour, Kept.",
+      titleAr: "الساعة المحفوظة",
+      captionEn: "Single-object sundial campaign passed brand_lint & face gate.",
+      captionAr: "حملة ميزون لعنصر واحد مجتازة لفحص العلامة.",
       tone: "#efe6d2",
       accent: "#3b4958",
       kind: "archive",
+      imageUrl: "/samples/workbench/print/sundial_p1.webp",
     },
     right: {
       pageNum: 6,
-      eyebrow: "COLOPHON",
-      titleEn: "Set in Garamond & Amiri",
-      titleAr: "مضبوط بخط أميري وغاراموند",
-      captionEn: "Two families per script, baseline locked at 14pt, 3mm bleed verified.",
-      captionAr: "عائلتان لكل خط، شبكة 12 عموداً مع هامش قص 3 مم.",
+      eyebrow: "CRITIC CONTACT",
+      titleEn: "Multi-Page Critic Proof",
+      titleAr: "لوحة المراجعة الشاملة",
+      captionEn: "Full 4-page critique proof contact sheet.",
+      captionAr: "ورقة النقد المجمعة لجميع الصفحات.",
       tone: "#f7f0e1",
       accent: "#6b5a42",
       kind: "still_life",
+      imageUrl: "/samples/workbench/print/sundial_critic.webp",
     },
   },
 ];
@@ -321,39 +315,63 @@ export const PrintQaDesk: React.FC<WorkbenchViewProps> = ({
   const [platform, setPlatform] = useState<CarouselPlatform>("instagram");
   const [seamlessPanorama, setSeamlessPanorama] = useState(true);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [carouselSrcUrl, setCarouselSrcUrl] = useState("/samples/workbench/print/social_carousel_src.jpg");
+  const [slicedUrls, setSlicedUrls] = useState<string[]>([]);
 
   const slideAspect = platform === "linkedin" ? "aspect-square" : "aspect-[4/5]";
   const slideDims = platform === "instagram" ? "1080x1350" : platform === "linkedin" ? "1080x1080" : "1200x1500";
 
+  const handleUploadCarouselSrc = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setApiBusy(true);
+    setApiError(null);
+    try {
+      const up = await uploadWorkbenchFile(projectId, f);
+      setCarouselSrcUrl(up.preview_url);
+      setSlicedUrls([]);
+      setApiStatus(`Uploaded ${f.name} for carousel slicing.`);
+    } catch (err) {
+      setApiError((err as Error).message);
+    } finally {
+      setApiBusy(false);
+    }
+  };
+
   const handleBuildCarousel = async () => {
     setApiBusy(true);
     setApiError(null);
-    setApiStatus(`Exporting ${platform} panoramic carousel (${slideDims}) via editorial_layout...`);
+    setApiStatus(`Slicing ${platform} carousel (${slideDims}) via carousel_slicer...`);
     try {
-      const res = await postWorkbench("editorial_layout", projectId, {
-        mode: "carousel_deck",
-        platform,
-        seamless_panorama: seamlessPanorama,
-        slide_size: slideDims,
-        locale_tag: spreadDir === "rtl" ? "ar-KW-u-nu-latn" : "en-US",
-        slides: CAROUSEL_SLIDES,
+      const [sw, sh] = slideDims.split("x").map(Number);
+      const res = await runWorkbenchTool("carousel_slicer", projectId, {
+        image_path: carouselSrcUrl,
+        slices: 3,
+        slide_width: sw || 1080,
+        slide_height: sh || 1350,
+        format: "webp",
+        strict_dimensions: true,
       });
-      setApiStatus("Carousel deck compiled & slice seams verified.");
-      onArtifactSaved?.("editorial_layout", res);
+      const urls = (res.artifact_urls || []).filter((u) => u.includes(".webp") || u.includes(".png"));
+      if (urls.length) setSlicedUrls(urls);
+      setApiStatus(`Sliced ${urls.length || 3} panoramic plates (${slideDims}) via carousel_slicer.`);
+      onArtifactSaved?.("carousel_slicer", res);
     } catch (err) {
       setApiError((err as Error).message);
-      setApiStatus("Panoramic carousel preview ready locally.");
     } finally {
       setApiBusy(false);
     }
   };
 
   // =========================================================================
-  // 3. 5x4 Timecode Visual QA Contact Sheet Zoom Inspector
+  // 3. 5x4 / 4x3 Timecode Visual QA Contact Sheet Inspector (Real visual_qa_gate)
   // =========================================================================
   const [contactTiles] = useState<ContactTile[]>(() => buildContactTiles());
-  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [flaggedOnly] = useState(false);
   const [zoomedTile, setZoomedTile] = useState<ContactTile | null>(null);
+  const [qaVideoPath, setQaVideoPath] = useState("/samples/cinematic/preview.mp4");
+  const [qaContactSheetUrl, setQaContactSheetUrl] = useState<string | null>(null);
+  const [qaMetrics, setQaMetrics] = useState<{ min_luma_std?: number; mean_diff?: number; passed?: boolean } | null>(null);
 
   const visibleTiles = useMemo(
     () => (flaggedOnly ? contactTiles.filter((t) => t.status === "warn") : contactTiles),
@@ -363,18 +381,29 @@ export const PrintQaDesk: React.FC<WorkbenchViewProps> = ({
   const handleRunVisualQa = async () => {
     setApiBusy(true);
     setApiError(null);
-    setApiStatus("Running FFmpeg 5x4 timecode contact sheet extraction via visual_qa...");
+    setApiStatus(`Running real BT.709 luminance + motion + contact sheet gate on ${qaVideoPath}...`);
     try {
-      const res = await postWorkbench("visual_qa", projectId, {
-        operation: "review",
-        grid: "5x4",
-        tile_count: 20,
+      const res = await runWorkbenchTool<{ min_luma_std?: number; mean_diff?: number; passed?: boolean; contact_sheet?: string }>(
+        "visual_qa_gate",
+        projectId,
+        {
+          input_path: qaVideoPath,
+          num_frames: 12,
+        }
+      );
+      const sheetUrl = res.url_map?.contact_sheet || res.artifact_urls?.find((u) => u.includes("contact_sheet"));
+      if (sheetUrl) setQaContactSheetUrl(sheetUrl);
+      setQaMetrics({
+        min_luma_std: res.data?.min_luma_std,
+        mean_diff: res.data?.mean_diff,
+        passed: res.data?.passed,
       });
-      setApiStatus("5x4 Visual QA contact sheet updated.");
-      onArtifactSaved?.("visual_qa", res);
+      setApiStatus(
+        `Visual QA ${res.data?.passed ? "PASSED" : "FLAGGED"} · min_luma_std=${res.data?.min_luma_std ?? "?"} · mean_diff=${res.data?.mean_diff ?? "?"}`
+      );
+      onArtifactSaved?.("visual_qa_gate", res);
     } catch (err) {
       setApiError((err as Error).message);
-      setApiStatus("5x4 Timecode Contact Sheet telemetry loaded locally.");
     } finally {
       setApiBusy(false);
     }
@@ -606,23 +635,13 @@ export const PrintQaDesk: React.FC<WorkbenchViewProps> = ({
                       <span>P.{fmtNum(pg.pageNum, locale).padStart(2, "0")}</span>
                     </div>
 
-                    {/* Restrained editorial focal object */}
-                    <div className="relative z-20 my-6 flex flex-col items-center justify-center">
-                      <div
-                        style={{ borderColor: pg.accent }}
-                        className="flex h-36 w-28 items-center justify-center border bg-black/[0.04]"
-                      >
-                        <div
-                          style={{ backgroundColor: pg.accent }}
-                          className={
-                            pg.kind === "cover"
-                              ? "h-20 w-20 rounded-full opacity-85"
-                              : pg.kind === "archive"
-                                ? "h-24 w-6 rounded-sm opacity-80"
-                                : "h-16 w-16 rotate-45 opacity-80"
-                          }
-                        />
-                      </div>
+                    {/* Real rendered editorial / Maison plate */}
+                    <div className="relative z-20 my-3 overflow-hidden rounded border border-black/15 bg-white shadow-sm">
+                      <img
+                        src={pg.imageUrl}
+                        alt={spreadDir === "rtl" ? pg.titleAr : pg.titleEn}
+                        className="h-64 w-full object-contain bg-[#f7f2e7]"
+                      />
                     </div>
 
                     <div className="relative z-20">
@@ -714,104 +733,76 @@ export const PrintQaDesk: React.FC<WorkbenchViewProps> = ({
               ))}
             </div>
 
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-border bg-surface p-2 font-mono text-xs text-ink-2 hover:border-amber-studio">
+              <span>Upload Custom Wide Banner</span>
+              <input type="file" accept="image/*" hidden onChange={handleUploadCarouselSrc} />
+            </label>
+
             <button
               type="button"
               disabled={apiBusy}
               onClick={handleBuildCarousel}
               className="mt-auto rounded-lg bg-amber-studio px-3 py-2 text-xs font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
             >
-              Export Carousel Deck
+              Slice Carousel ({slideDims})
             </button>
           </aside>
 
           <section className="flex flex-col gap-3 lg:col-span-8">
             <div className="flex items-center justify-between rounded-lg border border-border bg-surface-2 px-3 py-2">
-              <button
-                type="button"
-                disabled={slideIndex === 0}
-                onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 text-xs disabled:opacity-40"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" /> Prev Slide
-              </button>
               <span className="font-mono text-xs text-ink-2">
-                {seamlessPanorama ? "PANORAMIC SEAM ALIGNED" : "INDEPENDENT CARDS"} · {slideDims}
+                {slicedUrls.length ? `${slicedUrls.length} SLICED PLATES READY · ${slideDims}` : `SOURCE PLATE PREVIEW · ${slideDims}`}
               </span>
-              <button
-                type="button"
-                disabled={slideIndex >= CAROUSEL_SLIDES.length - 1}
-                onClick={() => setSlideIndex((i) => Math.min(CAROUSEL_SLIDES.length - 1, i + 1))}
-                className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 text-xs disabled:opacity-40"
-              >
-                Next Slide <ChevronRight className="w-3.5 h-3.5" />
-              </button>
             </div>
 
-            <div className="flex justify-center overflow-hidden rounded-xl border border-border bg-surface-3 p-5">
-              <div className={`relative w-full max-w-[380px] overflow-hidden rounded-lg border border-border shadow-console ${slideAspect}`}>
-                {/* Continuous panoramic background strip shifted smoothly per slide */}
-                <div
-                  style={{
-                    width: `${CAROUSEL_SLIDES.length * 100}%`,
-                    transform: `translateX(-${(slideIndex * 100) / CAROUSEL_SLIDES.length}%)`,
-                    background: seamlessPanorama
-                      ? "linear-gradient(115deg, #1b1916 0%, #3d2c1e 25%, #8a5632 50%, #2a3e38 75%, #121316 100%)"
-                      : undefined,
-                  }}
-                  className="flex h-full transition-transform duration-300 ease-out"
-                >
-                  {CAROUSEL_SLIDES.map((s) => (
-                    <div
-                      key={s.index}
-                      style={{ width: `${100 / CAROUSEL_SLIDES.length}%` }}
-                      className={`flex h-full flex-col justify-between p-7 ${
-                        !seamlessPanorama ? "bg-surface-2" : ""
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-widest text-amber-studio">
-                        <span>{s.role}</span>
-                        <span>
-                          {fmtNum(s.index, locale)}/{fmtNum(CAROUSEL_SLIDES.length, locale)}
-                        </span>
-                      </div>
-
-                      <div className="my-auto">
-                        <h3 className="font-editorial text-2xl font-semibold leading-tight text-paper-cream">
-                          {s.headline}
-                        </h3>
-                        <p className="mt-3 text-xs leading-relaxed text-paper-cream/80">{s.sub}</p>
-                      </div>
-
-                      <div className="flex items-center justify-between border-t border-white/15 pt-3 font-mono text-[10px] text-paper-cream/65">
-                        <span>SLICE BBOX VERIFIED</span>
-                        <span>{slideDims}</span>
-                      </div>
+            {slicedUrls.length > 0 ? (
+              <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-surface-3 p-4">
+                {slicedUrls.map((u, idx) => (
+                  <a
+                    key={u}
+                    href={u}
+                    download={`slide_${idx + 1}.webp`}
+                    className="group overflow-hidden rounded-lg border border-border bg-surface hover:border-amber-studio"
+                  >
+                    <img src={u} alt={`Sliced slide ${idx + 1}`} className={`w-full object-cover ${slideAspect}`} />
+                    <div className="px-2 py-1 font-mono text-[10px] text-ink-2 group-hover:text-amber-studio">
+                      Slide #{idx + 1} · Download
                     </div>
-                  ))}
-                </div>
+                  </a>
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className="flex justify-center overflow-hidden rounded-xl border border-border bg-surface-3 p-4">
+                <img src={carouselSrcUrl} alt="Carousel master source" className="max-h-96 rounded-lg border border-border object-contain" />
+              </div>
+            )}
           </section>
         </div>
       )}
 
       {/* =================================================================== */}
-      {/* TAB 3: 5x4 Timecode Visual QA Contact Sheet Zoom Inspector          */}
+      {/* TAB 3: Real BT.709 Visual QA Gate & Contact Sheet                   */}
       {/* =================================================================== */}
       {activeTab === "contact_sheet" && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
-            <div className="flex items-center gap-3 font-mono text-xs">
-              <span className="text-ink">5x4 Stratified Contact Sheet (20 Tiles)</span>
-              <label className="flex items-center gap-1.5 text-ink-2">
-                <input
-                  type="checkbox"
-                  checked={flaggedOnly}
-                  onChange={(e) => setFlaggedOnly(e.target.checked)}
-                  className="accent-amber-500"
-                />
-                Flagged Only ({fmtNum(contactTiles.filter((t) => t.status === "warn").length, locale)})
-              </label>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              <span className="text-ink">Target MP4:</span>
+              <select
+                value={qaVideoPath}
+                onChange={(e) => setQaVideoPath(e.target.value)}
+                className="rounded border border-border bg-surface px-2 py-1 text-xs text-ink"
+              >
+                <option value="/samples/cinematic/preview.mp4">Cinematic Montage Cut</option>
+                <option value="/samples/3d-world-and-film/preview.mp4">Blender 4.5 PBR Orbit</option>
+                <option value="/samples/hybrid/preview.mp4">Hybrid Dawn Plate</option>
+                <option value="/samples/cv-biomechanics-hud/preview.mp4">CV Biomechanics HUD</option>
+              </select>
+              {qaMetrics && (
+                <span className={`rounded px-2 py-0.5 text-[11px] ${qaMetrics.passed ? "bg-surface text-signal-green" : "bg-amber-dim text-amber-studio"}`}>
+                  {qaMetrics.passed ? "PASS" : "CHECK"} · std={qaMetrics.min_luma_std} · diff={qaMetrics.mean_diff}
+                </span>
+              )}
             </div>
             <button
               type="button"
@@ -819,45 +810,42 @@ export const PrintQaDesk: React.FC<WorkbenchViewProps> = ({
               onClick={handleRunVisualQa}
               className="inline-flex items-center gap-1.5 rounded bg-amber-studio px-3 py-1.5 text-xs font-semibold text-canvas hover:opacity-90 disabled:opacity-50"
             >
-              <Film className="w-3.5 h-3.5" /> Refresh 5x4 via visual_qa
+              <Film className="w-3.5 h-3.5" /> Run visual_qa_gate
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {visibleTiles.map((tile) => (
-              <button
-                key={tile.index}
-                type="button"
-                onClick={() => setZoomedTile(tile)}
-                className={`group relative flex flex-col overflow-hidden rounded-lg border bg-surface-2 text-left transition-colors ${
-                  tile.status === "warn"
-                    ? "border-amber-studio hover:border-amber-studio"
-                    : "border-border hover:border-signal-blue"
-                }`}
-              >
-                <div
-                  style={{
-                    background: `linear-gradient(135deg, hsl(${(tile.index * 16) % 360}, 28%, 18%) 0%, #101216 100%)`,
-                  }}
-                  className="relative flex aspect-video w-full items-center justify-center p-2"
+          {qaContactSheetUrl ? (
+            <div className="rounded-xl border border-border bg-surface-2 p-3">
+              <div className="mb-2 flex items-center justify-between font-mono text-xs text-ink-2">
+                <span>Generated Stratified Contact Sheet (FFmpeg + BT.709 Telemetry)</span>
+                <a href={qaContactSheetUrl} download="contact_sheet.png" className="text-amber-studio hover:underline">Download PNG</a>
+              </div>
+              <img src={qaContactSheetUrl} alt="Visual QA contact sheet" className="w-full rounded-lg border border-border" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {visibleTiles.map((tile) => (
+                <button
+                  key={tile.index}
+                  type="button"
+                  onClick={() => setZoomedTile(tile)}
+                  className={`group relative flex flex-col overflow-hidden rounded-lg border bg-surface-2 text-left transition-colors ${
+                    tile.status === "warn" ? "border-amber-studio" : "border-border hover:border-signal-blue"
+                  }`}
                 >
-                  <span className="font-mono text-xs font-semibold text-ink/90">
-                    T{fmtNum(tile.index, locale).padStart(2, "0")}
-                  </span>
-                  <span className="absolute right-1.5 top-1.5 rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] text-ink">
-                    {tile.timecode}
-                  </span>
-                  <ZoomIn className="absolute bottom-1.5 right-1.5 h-3.5 w-3.5 text-ink-2 opacity-0 transition-opacity group-hover:opacity-100" />
-                </div>
-                <div className="flex items-center justify-between px-2 py-1 font-mono text-[10px]">
-                  <span className="text-ink-2">Y={fmtNum(tile.luma, locale, 2)}</span>
-                  <span className={tile.status === "warn" ? "text-amber-studio" : "text-signal-green"}>
-                    {tile.status.toUpperCase()}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
+                  <div className="relative flex aspect-video w-full items-center justify-center bg-[#12141a] p-2">
+                    <span className="font-mono text-xs font-semibold text-ink/90">T{fmtNum(tile.index, locale).padStart(2, "0")}</span>
+                    <span className="absolute right-1.5 top-1.5 rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] text-ink">{tile.timecode}</span>
+                    <ZoomIn className="absolute bottom-1.5 right-1.5 h-3.5 w-3.5 text-ink-2 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </div>
+                  <div className="flex items-center justify-between px-2 py-1 font-mono text-[10px]">
+                    <span className="text-ink-2">Y={fmtNum(tile.luma, locale, 2)}</span>
+                    <span className={tile.status === "warn" ? "text-amber-studio" : "text-signal-green"}>{tile.status.toUpperCase()}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
 
           {zoomedTile && (
             <div className="rounded-xl border border-amber-studio/60 bg-surface-2 p-4">

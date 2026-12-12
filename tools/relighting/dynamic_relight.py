@@ -373,17 +373,22 @@ def _extract_gbuffers_nanobanana(
     local_fallback: dict[str, Image.Image] | None = None
     outputs: dict[str, Image.Image] = {}
 
+    from tools.nanobanana.nanobanana_core import _build_generate_content_config
+
     for name, prompt in GBUFFER_TASKS.items():
+        cfg = _build_generate_content_config(
+            types,
+            thinking_level="minimal",
+            image_size="1K",
+            aspect_ratio=aspect_ratio,
+            background="opaque",
+            task=None,
+            output_gcs_uri=None,
+        )
         resp = client.models.generate_content(
             model=model,
             contents=[src_part, prompt],
-            config=types.GenerateContentConfig(
-                response_modalities=["IMAGE"],
-                image_config=types.ImageConfig(
-                    aspect_ratio=aspect_ratio,
-                    output_mime_type="image/png",
-                ),
-            ),
+            config=cfg,
         )
         raw_bytes: bytes | None = None
         candidates = getattr(resp, "candidates", None) or []

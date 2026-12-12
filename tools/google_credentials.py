@@ -13,7 +13,22 @@ surfaces as an actionable runtime error rather than a hard import failure.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
+
+
+def _ensure_repo_dotenv() -> None:
+    if os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY"):
+        return
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    if not env_file.is_file():
+        return
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(env_file, override=False)
+    except Exception:
+        pass
 
 # Broad scope that covers Cloud Text-to-Speech and Vertex AI prediction.
 CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
@@ -37,6 +52,7 @@ def service_account_configured() -> bool:
 
 def has_google_credentials() -> bool:
     """True when GOOGLE_API_KEY, GEMINI_API_KEY, or service account is configured."""
+    _ensure_repo_dotenv()
     return bool(
         os.environ.get("GOOGLE_API_KEY")
         or os.environ.get("GEMINI_API_KEY")
@@ -55,6 +71,7 @@ def get_genai_client(
     """
     from google import genai
 
+    _ensure_repo_dotenv()
     api_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
     use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in (
         "true",
@@ -72,9 +89,10 @@ def get_genai_client(
             kwargs["project"] = project_id
         return genai.Client(**kwargs)
     else:
+        effective_http = http_options if http_options is not None else {"api_version": "v1beta"}
         if api_key:
-            return genai.Client(api_key=api_key, http_options=http_options)
-        return genai.Client(http_options=http_options)
+            return genai.Client(api_key=api_key, http_options=effective_http)
+        return genai.Client(http_options=effective_http)
 
 
 def resolve_project_id(creds_project_id: str | None = None) -> str | None:

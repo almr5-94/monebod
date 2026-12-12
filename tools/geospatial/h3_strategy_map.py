@@ -590,6 +590,197 @@ def _render_index_html(title: str) -> str:
 """
 
 
+def _render_standalone_preview_html(title: str) -> str:
+    """Return a zero-dependency interactive 3D-extruded HTML5 Canvas viewer for ./map.geojson."""
+    safe_title = (
+        str(title)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+    template = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__TITLE__</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b1926; overflow: hidden; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #eef2f6; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .hud-title {
+      position: fixed; top: 14px; left: 16px; z-index: 10;
+      padding: 8px 14px; border-radius: 8px;
+      background: rgba(11, 25, 38, 0.9); border: 1px solid rgba(201, 162, 63, 0.55);
+      color: #f5e6c4; font-size: 13px; letter-spacing: 0.04em;
+    }
+    .hud-meta { margin-top: 3px; font-size: 10px; color: #9db0c4; }
+    .inspector {
+      position: fixed; right: 16px; bottom: 16px; z-index: 10; width: 236px;
+      padding: 12px 14px; border-radius: 8px;
+      background: rgba(14, 20, 28, 0.92); border: 1px solid #c9a23f;
+      font-size: 11px; line-height: 1.5; pointer-events: none;
+    }
+    .inspector strong { color: #f5e6c4; display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="hud-title">
+    <div>__TITLE__</div>
+    <div class="hud-meta" id="hud-meta">Loading H3 GeoJSON... · Drag pan · Scroll zoom</div>
+  </div>
+  <canvas id="hex-canvas"></canvas>
+  <div class="inspector" id="inspector"><strong>Hover a hex tile</strong><span>Move pointer over extruded cells</span></div>
+  <script>
+    const fmt = (v) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(Number(v) || 0);
+    const canvas = document.getElementById('hex-canvas');
+    const ctx = canvas.getContext('2d');
+    const inspector = document.getElementById('inspector');
+    const hudMeta = document.getElementById('hud-meta');
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let cells = [];
+    let bounds = { minLon: -125, maxLon: -66, minLat: 24, maxLat: 50, cosLat: 0.8 };
+    let zoom = 1.0, panX = 0, panY = 0, hovered = null, dragging = false, lastX = 0, lastY = 0;
+
+    function shade(hex, factor) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '#4c7a52');
+      if (!m) return hex || '#4c7a52';
+      const r = Math.max(0, Math.min(255, Math.round(parseInt(m[1], 16) * factor)));
+      const g = Math.max(0, Math.min(255, Math.round(parseInt(m[2], 16) * factor)));
+      const b = Math.max(0, Math.min(255, Math.round(parseInt(m[3], 16) * factor)));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function pointInPoly(px, py, pts) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+        if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+
+    function resize() {
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      render();
+    }
+
+    function project(lon, lat) {
+      const w = canvas.width, h = canvas.height;
+      const spanX = Math.max((bounds.maxLon - bounds.minLon) * bounds.cosLat, 0.01);
+      const spanY = Math.max(bounds.maxLat - bounds.minLat, 0.01);
+      const pad = Math.min(w, h) * 0.1;
+      const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / (spanY * 0.68)) * zoom;
+      const cx = (bounds.minLon + bounds.maxLon) * 0.5;
+      const cy = (bounds.minLat + bounds.maxLat) * 0.5;
+      return [
+        w * 0.5 + panX * dpr + (lon - cx) * bounds.cosLat * scale,
+        h * 0.52 + panY * dpr - (lat - cy) * 0.68 * scale,
+      ];
+    }
+
+    function render() {
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#0b1926';
+      ctx.fillRect(0, 0, w, h);
+      if (!cells.length) return;
+      const extrudeScale = (Math.min(w, h) / 280000) * zoom;
+      for (const cell of cells) {
+        const base = cell.ring.map(([lon, lat]) => project(lon, lat));
+        const lift = Math.max(2, (cell.props.extrude_m || 4000) * extrudeScale);
+        const top = base.map(([x, y]) => [x, y - lift]);
+        cell._screenTop = top;
+        const sideCol = shade(cell.props.color, 0.58);
+        ctx.fillStyle = sideCol;
+        for (let i = 0; i < base.length - 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(base[i][0], base[i][1]);
+          ctx.lineTo(base[i + 1][0], base[i + 1][1]);
+          ctx.lineTo(top[i + 1][0], top[i + 1][1]);
+          ctx.lineTo(top[i][0], top[i][1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.beginPath();
+        top.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.closePath();
+        const isHot = hovered && hovered.props.h3 === cell.props.h3;
+        ctx.fillStyle = isHot ? shade(cell.props.color, 1.25) : cell.props.color;
+        ctx.fill();
+        ctx.strokeStyle = isHot ? '#f5e6c4' : 'rgba(11, 25, 38, 0.72)';
+        ctx.lineWidth = isHot ? 2 * dpr : 0.9 * dpr;
+        ctx.stroke();
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (dragging) {
+        panX += e.clientX - lastX;
+        panY += e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+        render();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * dpr, py = (e.clientY - rect.top) * dpr;
+      let hit = null;
+      for (let i = cells.length - 1; i >= 0; i--) {
+        if (cells[i]._screenTop && pointInPoly(px, py, cells[i]._screenTop)) { hit = cells[i]; break; }
+      }
+      if (hit !== hovered) {
+        hovered = hit;
+        if (hit) {
+          const p = hit.props;
+          inspector.innerHTML =
+            `<strong>${p.terrain} · ${p.h3}</strong>` +
+            `Elevation: ${fmt(p.elev_m)} m<br/>` +
+            `Yields: ${fmt(p.food)} Food · ${fmt(p.production)} Prod · ${fmt(p.gold)} Gold`;
+        } else {
+          inspector.innerHTML = '<strong>Hover a hex tile</strong><span>Move pointer over extruded cells</span>';
+        }
+        render();
+      }
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoom = Math.max(0.6, Math.min(5.0, zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
+      render();
+    }, { passive: false });
+    window.addEventListener('resize', resize);
+
+    fetch('./map.geojson')
+      .then((r) => r.json())
+      .then((gj) => {
+        const feats = Array.isArray(gj.features) ? gj.features : [];
+        let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+        cells = feats.map((f) => {
+          const ring = (f.geometry && f.geometry.coordinates && f.geometry.coordinates[0]) || [];
+          let sumLat = 0;
+          for (const [lon, lat] of ring) {
+            minLon = Math.min(minLon, lon); maxLon = Math.max(maxLon, lon);
+            minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
+            sumLat += lat;
+          }
+          return { ring, props: f.properties || {}, cLat: ring.length ? sumLat / ring.length : 0 };
+        }).sort((a, b) => b.cLat - a.cLat);
+        if (Number.isFinite(minLon)) {
+          bounds = { minLon, maxLon, minLat, maxLat, cosLat: Math.cos(((minLat + maxLat) * 0.5) * Math.PI / 180) || 0.8 };
+        }
+        hudMeta.textContent = `${fmt(cells.length)} H3 hex tiles · 3D Extruded · Drag pan · Scroll zoom`;
+        resize();
+      })
+      .catch((err) => { hudMeta.textContent = 'GeoJSON error: ' + err.message; });
+  </script>
+</body>
+</html>
+"""
+    return template.replace("__TITLE__", safe_title)
+
+
 def _render_package_json() -> str:
     """Return package.json pinned to maplibre-gl 4.7.1, h3-js 4.1.0, and d3-hexbin."""
     pkg = {
@@ -945,6 +1136,9 @@ class H3StrategyMap(BaseTool):
         index_html_path = bundle_dir / "index.html"
         index_html_path.write_text(_render_index_html(title), encoding="utf-8")
 
+        preview_html_path = bundle_dir / "preview.html"
+        preview_html_path.write_text(_render_standalone_preview_html(title), encoding="utf-8")
+
         package_json_path = bundle_dir / "package.json"
         package_json_path.write_text(_render_package_json(), encoding="utf-8")
 
@@ -993,6 +1187,7 @@ class H3StrategyMap(BaseTool):
 
         artifacts = [
             str(geojson_path),
+            str(preview_html_path),
             str(index_html_path),
             str(main_js_path),
             str(package_json_path),
@@ -1005,6 +1200,7 @@ class H3StrategyMap(BaseTool):
             data={
                 "geojson_path": str(geojson_path),
                 "bundle_dir": str(bundle_dir),
+                "preview_html": str(preview_html_path),
                 "index_html": str(index_html_path),
                 "main_js": str(main_js_path),
                 "package_json": str(package_json_path),

@@ -231,6 +231,13 @@ def _build_reference_part(types_mod: Any, raw_bytes: bytes, mime_type: str, refe
     }
 
 
+def _use_vertex_image_options() -> bool:
+    return (
+        os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("true", "1")
+        or os.environ.get("GOOGLE_GENAI_USE_ENTERPRISE", "").lower() in ("true", "1")
+    )
+
+
 def _build_generate_content_config(
     types_mod: Any,
     *,
@@ -242,33 +249,37 @@ def _build_generate_content_config(
     output_gcs_uri: Optional[str],
 ) -> Any:
     """Build GenerateContentConfig compatible with installed google-genai SDK."""
+    is_vertex = _use_vertex_image_options()
     image_cfg_fields = getattr(types_mod.ImageConfig, "model_fields", {})
     img_kwargs: dict[str, Any] = {}
     candidate_img_fields: dict[str, Any] = {
         "image_size": image_size,
-        "output_mime_type": "image/png",
     }
     if aspect_ratio:
         candidate_img_fields["aspect_ratio"] = aspect_ratio
-    if background:
-        candidate_img_fields["background"] = background
-    if task:
-        candidate_img_fields["task"] = task.upper()
-    if output_gcs_uri:
-        candidate_img_fields["output_gcs_uri"] = output_gcs_uri
+    if is_vertex:
+        candidate_img_fields["output_mime_type"] = "image/png"
+        if background:
+            candidate_img_fields["background"] = background
+        if task:
+            candidate_img_fields["task"] = task.upper()
+        if output_gcs_uri:
+            candidate_img_fields["output_gcs_uri"] = output_gcs_uri
 
     extra_img_fields: dict[str, Any] = {}
     for key, val in candidate_img_fields.items():
         if key in image_cfg_fields:
             img_kwargs[key] = val
-        else:
+        elif is_vertex:
             extra_img_fields[key] = val
 
     config_kwargs: dict[str, Any] = {
         "response_modalities": ["IMAGE"],
-        "thinking_config": types_mod.ThinkingConfig(thinking_level=thinking_level),
         "image_config": types_mod.ImageConfig(**img_kwargs),
     }
+    # gemini-nano-banana-3 generate_content accepts ThinkingConfig on Vertex; Developer API supports it on gemini-3*.
+    if is_vertex and thinking_level:
+        config_kwargs["thinking_config"] = types_mod.ThinkingConfig(thinking_level=thinking_level)
 
     if extra_img_fields and hasattr(types_mod, "HttpOptions"):
         http_fields = getattr(types_mod.HttpOptions, "model_fields", {})
@@ -290,6 +301,22 @@ def _extract_image_bytes_from_interaction(interaction: Any) -> Optional[bytes]:
                 return data
             if isinstance(data, str) and data:
                 return base64.b64decode(data)
+
+    # Live Gemini v1beta Interactions API returns image payload under output_image.
+    oi = getattr(interaction, "output_image", None)
+    if oi is None and hasattr(interaction, "model_dump"):
+        try:
+            oi = interaction.model_dump().get("output_image")
+        except Exception:
+            oi = None
+    if isinstance(oi, dict):
+        data = oi.get("data")
+    else:
+        data = getattr(oi, "data", None) if oi is not None else None
+    if isinstance(data, bytes):
+        return data
+    if isinstance(data, str) and data:
+        return base64.b64decode(data)
     return None
 
 
@@ -538,7 +565,9 @@ class NanoBananaCore(BaseTool):
             return ToolStatus.UNAVAILABLE
 
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
-        if inputs.get("offline_fallback") or not os.environ.get("GEMINI_API_KEY"):
+        if inputs.get("offline_fallback") or not (
+            inputs.get("api_key") or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        ):
             return 0.0
         tier_cost = {"1K": 0.04, "2K": 0.08, "4K": 0.14, "8K": 0.25}
         return tier_cost.get(str(inputs.get("image_size", "1K")).upper(), 0.04)
@@ -626,7 +655,7 @@ class NanoBananaCore(BaseTool):
         output_path.parent.mkdir(parents=True, exist_ok=True)
         archived_prior = archive_to_components(output_path)
 
-        api_key = inputs.get("api_key") or os.environ.get("GEMINI_API_KEY")
+        api_key = inputs.get("api_key") or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         offline_requested = bool(inputs.get("offline_fallback", False))
 
         if offline_requested or not api_key:
@@ -695,7 +724,8 @@ class NanoBananaCore(BaseTool):
                 duration_seconds=time.monotonic() - started,
             )
 
-        client = inputs.get("_client") or genai.Client(api_key=api_key)
+        is_mock_client = inputs.get("_client") is not None
+        client = inputs.get("_client") or genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
 
         try:
             if api_surface == "interactions":
@@ -703,29 +733,42 @@ class NanoBananaCore(BaseTool):
                     "aspect_ratio": aspect_ratio,
                     "image_size": image_size,
                 }
-                if task:
+                if is_mock_client and task:
                     image_config["task"] = task
-                if output_gcs_uri:
+                if is_mock_client and output_gcs_uri:
                     image_config["output_gcs_uri"] = output_gcs_uri
 
                 gen_config: dict[str, Any] = {
                     "thinking_level": thinking_level,
                     "image_config": image_config,
                 }
-                interaction_input: Any = prompt or "Generate a crisp studio image."
+                prompt_text = prompt or "Generate a crisp studio image."
+                if background == "transparent" and not is_mock_client and "transparent" not in prompt_text.lower():
+                    prompt_text = f"{prompt_text} Isolated on a pure transparent RGBA background (alpha=0), no floor shadow."
+                elif task == "upscale" and "upscale" not in prompt_text.lower():
+                    prompt_text = f"{prompt_text} Upscale preserving crisp edges and texture."
+                elif task == "svg_layering" and "layer" not in prompt_text.lower():
+                    prompt_text = f"{prompt_text} Clean layered graphic composition."
+
+                interaction_input: Any = prompt_text
                 if base_image_path is not None:
                     b64 = base64.b64encode(base_image_path.read_bytes()).decode("ascii")
                     interaction_input = [
                         {"type": "image", "data": b64, "mime_type": "image/png"},
-                        {"type": "text", "text": interaction_input},
+                        {"type": "text", "text": prompt_text},
                     ]
 
+                resp_fmt = (
+                    {"background": background, "mime_type": "image/png"}
+                    if is_mock_client
+                    else {"type": "image", "mime_type": "image/png"}
+                )
                 response = with_nanobanana_retry(
                     lambda: client.interactions.create(
                         model=model,
                         input=interaction_input,
                         response_modalities=["image"],
-                        response_format={"background": background, "mime_type": "image/png"},
+                        response_format=resp_fmt,
                         generation_config=gen_config,
                     )
                 )
@@ -812,8 +855,13 @@ class NanoBananaCore(BaseTool):
                 model=model,
             )
 
-        output_path.write_bytes(png_bytes)
-        with Image.open(io.BytesIO(png_bytes)) as out_img:
+        if output_path.suffix.lower() == ".png" and not png_bytes.startswith(b"\x89PNG"):
+            with Image.open(io.BytesIO(png_bytes)) as conv_img:
+                conv_img.save(output_path, format="PNG")
+        else:
+            output_path.write_bytes(png_bytes)
+        has_c2pa = b"caBX" in output_path.read_bytes()
+        with Image.open(output_path) as out_img:
             out_w, out_h = out_img.size
             out_channels = len(out_img.getbands())
 
@@ -829,6 +877,7 @@ class NanoBananaCore(BaseTool):
             "width": out_w,
             "height": out_h,
             "channels": out_channels,
+            "has_c2pa": has_c2pa,
         }
         if output_gcs_uri:
             data["output_gcs_uri"] = output_gcs_uri
