@@ -47,3 +47,7 @@ A project file may not relax this rule.
 5. **Use the tool, not hand edits:** `python3 ~/.claude/tools/retire-tests.py scan <repo>` lists candidates; `retire <repo> <test-file> [--case "<title>"] --reason "<why>"` removes one file or one test; `retire-skipped <repo> --reason "<why>"` removes every switched-off test. It refuses anything that is not a test file, and never deletes a test only because it fails.
 6. **Prove nothing real was lost:** count the passing tests in the touched files before and after; the number must be the same. Put a `Retired-test: <path> -- <why>` line in the commit message.
 A project file may not relax this rule.
+
+### No numbered feature/architecture slogans in websites, brands, or ads (owner order 2026-12-13)
+Never mention internal architecture counts or numbered feature lists (such as «المكاتب الستة», «ستة حواجز برمجية», «11 خطوة», «3 أجهزة», or numbered `1. / 2. / 3.` tabs) when building a website, building a brand, or creating an ad. Speak strictly in outcomes and editorial authority. Genuine commercial buyer facts (price, phone, schedule times, verified corpus totals) stay allowed where directly useful.
+A project file may not relax this rule.

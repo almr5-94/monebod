@@ -12,6 +12,7 @@ For architecture, key files, and conventions see [`PROJECT_CONTEXT.md`](PROJECT_
 4. **Latin digits `0-9` only (`ar-KW-u-nu-latn`)**: Even in Arabic/RTL outputs (videos, magazines, websites, mobile apps, Monebod Studio), never emit Arabic-Indic (`٠-٩`) or Extended Arabic-Indic (`۰-۹`) digits. Always pin `ar-KW-u-nu-latn`.
 5. **Zero Vercel**: Never generate `vercel.json`, `@vercel/*` packages, or Vercel deploy configs. Target self-hosted static `dist/` tarballs, `nginx`, Docker, or `systemd`.
 6. **Related-tests-only**: Never run the full `pytest` or `vitest` suite; run only tests covering the modules and files changed.
+7. **No numbered feature/architecture slogans in websites, brands, or ads (owner order 2026-12-13)**: Never cite internal architecture counts or numbered feature lists in copy, headlines, navigation, or ads (for example, «المكاتب الستة», «ستة حواجز برمجية», «11 خطوة», «9 مراحل», «22 فحصاً», «3 أجهزة», or numbered `1. / 2. / 3.` tabs). Speak in human outcomes and brand authority. Genuine buyer facts (pricing, phone numbers, real corpus totals where verified, clock times) stay allowed when needed.
 
 ## First Interaction — Onboarding
 
