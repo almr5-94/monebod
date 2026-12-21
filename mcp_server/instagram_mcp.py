@@ -1,9 +1,13 @@
-"""Instagram MCP server for one professional account (Instagram API with Instagram Login).
+"""Instagram MCP server for one professional account.
 
 Why it exists: Meta's hosted ``mcp.facebook.com/instagram`` refuses sign-in ("this app isn't
 available", 2026-12-21). This server talks to Meta's documented API directly.
 
-Sign in once, in a terminal:  .venv/bin/python -m mcp_server.instagram_mcp login
+Both kinds of Meta token work: Instagram Login (IG..., graph.instagram.com) and Facebook Login (EA...,
+graph.facebook.com, the account reached through its linked Page).
+
+Sign in once, in a terminal:  .venv/bin/python -m mcp_server.instagram_mcp login [username] [instagram id]
+  (tokens may also be piped in, one per line; the first that reaches that account is kept)
 Check the sign-in:            .venv/bin/python -m mcp_server.instagram_mcp status
 Run (stdio):                  .venv/bin/python mcp_server/instagram_mcp.py
 
@@ -31,12 +35,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 HOST = "https://graph.instagram.com"
+FB_HOST = "https://graph.facebook.com"
 VERSION = "v27.0"
 SECRET = Path.home() / ".config/monebod/instagram.json"
 DAY = 86400
 LIFETIME = 60 * DAY
 MEDIA_FIELDS = "id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count"
 PROFILE_FIELDS = "user_id,username,name,account_type,followers_count,follows_count,media_count"
+FB_PROFILE_FIELDS = "id,username,name,followers_count,follows_count,media_count"
 
 
 class InstagramError(ToolError):
@@ -49,8 +55,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Client:
-    def __init__(self, secret: Path = SECRET, host: str = HOST, poll_seconds: float = 5.0) -> None:
-        self.secret, self.host, self.poll_seconds = secret, host, poll_seconds
+    def __init__(self, secret: Path = SECRET, host: str = HOST, poll_seconds: float = 5.0,
+                 fb_host: str = FB_HOST) -> None:
+        self.secret, self.host, self.poll_seconds, self.fb_host = secret, host, poll_seconds, fb_host
 
     # -- sign-in -----------------------------------------------------------
     def load(self) -> dict[str, Any]:
@@ -76,18 +83,58 @@ class Client:
             Path(tmp).unlink(missing_ok=True)
             raise
 
-    def login(self, token: str) -> dict[str, Any]:
-        me = self._send("GET", f"/{VERSION}/me", {"fields": PROFILE_FIELDS}, token)
+    def login(self, token: str, account: Optional[str] = None, ig_id: Optional[str] = None) -> dict[str, Any]:
+        """Check the token with Meta and store it. Nothing is stored when it is not for ``account``."""
         now = int(time.time())
-        self.save({"access_token": token, "user_id": str(me["user_id"]), "username": me["username"],
-                   "renewed_at": now, "expires_at": now + LIFETIME})
+        if token.startswith("EA"):
+            me, extra = self._facebook_account(token, account, ig_id)
+            cred = {"kind": "facebook", "user_id": str(me["id"]), "expires_at": self._facebook_expiry(token), **extra}
+        else:
+            me = self._send("GET", f"/{VERSION}/me", {"fields": PROFILE_FIELDS}, token)
+            cred = {"kind": "instagram", "user_id": str(me["user_id"]), "expires_at": now + LIFETIME}
+        if account and account.lstrip("@").lower() != me["username"].lower():
+            raise InstagramError(f"This token is for @{me['username']}, not @{account.lstrip('@')}; it was not stored")
+        self.save({**cred, "access_token": token, "username": me["username"], "renewed_at": now})
         return me
 
+    def _facebook_account(self, token: str, account: Optional[str], ig_id: Optional[str]) -> tuple[dict, dict]:
+        """The Instagram account behind a Facebook token, plus its Page (direct messages go through the Page)."""
+        linked = f"instagram_business_account{{{FB_PROFILE_FIELDS}}}"
+        pages: list[dict[str, Any]] = []
+        for path, fields in (("me/accounts", f"id,access_token,{linked}"), ("me", f"id,{linked}")):
+            try:  # the first works for a person's or system user's token, the second for a Page's own token
+                got = self._send("GET", f"/{VERSION}/{path}", {"fields": fields, "limit": 100}, token, self.fb_host)
+            except InstagramError:
+                continue
+            pages += got.get("data", [] if path == "me/accounts" else [{"access_token": token, **got}])
+        pages = [p for p in pages if p.get("instagram_business_account")]
+        if account:
+            want = account.lstrip("@").lower()
+            pages = [p for p in pages if p["instagram_business_account"]["username"].lower() == want]
+        names = sorted({p["instagram_business_account"]["username"] for p in pages})
+        if len(names) > 1:
+            raise InstagramError(f"This token reaches several accounts ({', '.join(names)}); name one: login <username>")
+        if pages:
+            page = pages[0]
+            return page["instagram_business_account"], {"page_id": page["id"], "page_token": page.get("access_token")}
+        if ig_id:  # a token without the Page-listing permission still works on the account itself
+            return self._send("GET", f"/{VERSION}/{ig_id}", {"fields": FB_PROFILE_FIELDS}, token, self.fb_host), {}
+        raise InstagramError("This Facebook token reaches no matching Instagram account")
+
+    def _facebook_expiry(self, token: str) -> Optional[int]:
+        """When Meta says the token ends; None when it never ends or Meta will not say."""
+        try:
+            info = self._send("GET", f"/{VERSION}/debug_token", {"input_token": token}, token, self.fb_host)
+        except InstagramError:
+            return None
+        return info.get("data", {}).get("expires_at") or None
+
     def credential(self) -> dict[str, Any]:
-        """The stored sign-in, renewed for another 60 days once it is a week old."""
+        """The stored sign-in. An Instagram Login token is renewed for another 60 days once a week old;
+        a Facebook token cannot be renewed here, so Meta's own answer says when it has ended."""
         cred = self.load()
         now = int(time.time())
-        if now - cred["renewed_at"] > 7 * DAY:
+        if cred.get("kind") != "facebook" and now - cred["renewed_at"] > 7 * DAY:
             try:
                 new = self._send("GET", "/refresh_access_token", {"grant_type": "ig_refresh_token"},
                                  cred["access_token"])
@@ -100,10 +147,11 @@ class Client:
         return cred
 
     # -- calls -------------------------------------------------------------
-    def _send(self, method: str, path: str, params: dict[str, Any], token: str) -> dict[str, Any]:
+    def _send(self, method: str, path: str, params: dict[str, Any], token: str,
+              host: Optional[str] = None) -> dict[str, Any]:
         query = {k: v for k, v in params.items() if v is not None}
         headers = {"Authorization": f"Bearer {token}"}
-        url, data = self.host + path, None
+        url, data = (host or self.host) + path, None
         if method == "POST":
             data = json.dumps(query).encode()
             headers["Content-Type"] = "application/json"
@@ -121,11 +169,25 @@ class Client:
         except urllib.error.URLError as exc:
             raise InstagramError(f"Instagram {method} {path} could not be reached: {exc.reason}") from None
 
-    def get(self, path: str, **params: Any) -> dict[str, Any]:
-        return self._send("GET", f"/{VERSION}/{path}", params, self.credential()["access_token"])
+    def _as(self, cred: dict[str, Any], method: str, path: str, params: dict[str, Any], page: bool = False) -> dict:
+        facebook = cred.get("kind") == "facebook"
+        token = cred["page_token"] if facebook and page else cred["access_token"]
+        return self._send(method, f"/{VERSION}/{path}", params, token, self.fb_host if facebook else self.host)
 
-    def change(self, method: str, account: str, path: str, **params: Any) -> dict[str, Any]:
-        return self._send(method, f"/{VERSION}/{path}", params, self.own(account)["access_token"])
+    def get(self, path: str, page: bool = False, **params: Any) -> dict[str, Any]:
+        return self._as(self.credential(), "GET", path, params, page)
+
+    def change(self, method: str, account: str, path: str, page: bool = False, **params: Any) -> dict[str, Any]:
+        return self._as(self.own(account), method, path, params, page)
+
+    def inbox(self) -> str:
+        """The id that owns the direct messages: the account itself, or its Page for a Facebook token."""
+        cred = self.credential()
+        if cred.get("kind") != "facebook":
+            return cred["user_id"]
+        if not cred.get("page_token"):
+            raise InstagramError("This sign-in has no access to the linked Facebook Page, so it cannot use direct messages")
+        return cred["page_id"]
 
     def own(self, account: str) -> dict[str, Any]:
         cred = self.credential()
@@ -191,8 +253,11 @@ DESTROY = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHin
 @mcp.tool(annotations=RO)
 def account_status() -> dict[str, Any]:
     """Which account is signed in, its profile numbers, and when the sign-in ends."""
-    me = client.get("me", fields=PROFILE_FIELDS)
-    return {**me, "sign_in_ends_in_days": round((client.load()["expires_at"] - time.time()) / DAY)}
+    cred = client.credential()
+    me = (client.get(cred["user_id"], fields=FB_PROFILE_FIELDS) if cred.get("kind") == "facebook"
+          else client.get("me", fields=PROFILE_FIELDS))
+    ends = client.load()["expires_at"]
+    return {**me, "sign_in_ends_in_days": round((ends - time.time()) / DAY) if ends else "no end date given by Meta"}
 
 
 @mcp.tool(annotations=RO)
@@ -251,14 +316,14 @@ def list_comments(media_id: str, limit: int = 50, after: Optional[str] = None) -
 @mcp.tool(annotations=RO)
 def list_conversations(limit: int = 20, after: Optional[str] = None) -> dict[str, Any]:
     """Direct message conversations, most recent first."""
-    return client.get(_uid() + "/conversations", platform="instagram", fields="id,updated_time,participants",
+    return client.get(client.inbox() + "/conversations", page=True, platform="instagram", fields="id,updated_time,participants",
                       limit=limit, after=after)
 
 
 @mcp.tool(annotations=RO)
 def read_conversation(conversation_id: str) -> dict[str, Any]:
     """The latest messages in one conversation."""
-    return client.get(conversation_id, fields="messages{id,created_time,from,to,message}")
+    return client.get(conversation_id, page=True, fields="messages{id,created_time,from,to,message}")
 
 
 @mcp.tool(annotations=WRITE)
@@ -335,8 +400,8 @@ def delete_comment(account: str, comment_id: str) -> dict[str, Any]:
 def send_message(account: str, recipient_id: str, text: str) -> dict[str, Any]:
     """Send a direct message to someone who wrote to the account. Instagram allows it for 24 hours after
     their last message."""
-    uid = client.own(account)["user_id"]
-    return client.change("POST", account, f"{uid}/messages", recipient={"id": recipient_id}, message={"text": text})
+    client.own(account)
+    return client.change("POST", account, f"{client.inbox()}/messages", page=True, recipient={"id": recipient_id}, message={"text": text})
 
 
 def main(argv: list[str]) -> int:
@@ -344,10 +409,23 @@ def main(argv: list[str]) -> int:
         mcp.run("stdio")
         return 0
     try:
-        if argv == ["login"]:
-            token = getpass.getpass("Paste the Instagram access token (it stays hidden), then press Enter: ").strip()
-            me = client.login(token)
-            print(f"Signed in as @{me['username']} ({me.get('account_type')}). You can close this.")
+        if argv[0] == "login" and len(argv) <= 3:
+            if sys.stdin.isatty():
+                tokens = [getpass.getpass("Paste the Instagram access token (it stays hidden), then press Enter: ")]
+            else:
+                tokens = sys.stdin.read().split()
+            tokens = [t.strip() for t in tokens if t.strip()]
+            if not tokens:
+                raise InstagramError("No token arrived, so nothing was changed")
+            for n, token in enumerate(tokens, 1):
+                try:
+                    me = client.login(token, *argv[1:])
+                    break
+                except InstagramError as exc:
+                    print(f"Token {n} of {len(tokens)} does not work: {exc}", file=sys.stderr)
+            else:
+                return 1
+            print(f"Signed in as @{me['username']}. You can close this.")
         elif argv == ["status"]:
             print(json.dumps(account_status(), ensure_ascii=False, indent=2))
         else:

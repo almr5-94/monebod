@@ -29,7 +29,7 @@ def meta(tmp_path, monkeypatch):
             u = urlparse(self.path)
             size = int(self.headers.get("Content-Length") or 0)
             params = json.loads(self.rfile.read(size)) if size else {k: v[0] for k, v in parse_qs(u.query).items()}
-            path = u.path.replace("/v27.0", "", 1)
+            path = u.path.replace("/v27.0", "", 1)  # Facebook-host calls keep their /fb prefix
             calls.append((self.command, path, params, self.headers.get("Authorization")))
             code, out = 200, {"data": []}
             if state["fail"]:
@@ -38,6 +38,11 @@ def meta(tmp_path, monkeypatch):
                 out = {"access_token": "renewed", "expires_in": 5184000}
             elif path == "/me":
                 out = {"user_id": "77", "username": "lt_test", "account_type": "BUSINESS"}
+            elif state.get("fb") and path in state["fb"]:
+                out = state["fb"][path]
+                code = 400 if "error" in out else 200
+            elif path == "/fb/debug_token":
+                out = {"data": {"expires_at": 0}}
             elif path == "/77/media" and self.command == "POST":
                 state["n"] += 1
                 out = {"id": f"c{state['n']}"}
@@ -57,7 +62,8 @@ def meta(tmp_path, monkeypatch):
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
-    client = ig.Client(tmp_path / "s" / "instagram.json", f"http://127.0.0.1:{server.server_port}", 0)
+    client = ig.Client(tmp_path / "s" / "instagram.json", f"http://127.0.0.1:{server.server_port}", 0,
+                       f"http://127.0.0.1:{server.server_port}/fb")
     monkeypatch.setattr(ig, "client", client)
     client.login("tok")
     calls.clear()
@@ -159,3 +165,77 @@ def test_agent_is_told_the_real_reason(meta):
     client.secret.unlink()
     with pytest.raises(ToolError, match="not signed in"):
         asyncio.run(ig.mcp.call_tool("account_status", {}))
+
+
+PAGE = {"id": "900", "access_token": "pagetok", "instagram_business_account": {"id": "88", "username": "lt_test"}}
+OTHER = {"id": "901", "access_token": "p2", "instagram_business_account": {"id": "89", "username": "someone"}}
+
+
+def test_facebook_token_uses_facebook_and_the_page_only_for_messages(meta):
+    client, calls, state = meta
+    state["fb"] = {"/fb/me/accounts": {"data": [OTHER, PAGE]}, "/fb/debug_token": {"data": {"expires_at": 0}},
+                   "/fb/88/media": {"data": []}, "/fb/88": {"id": "88", "username": "lt_test"}}
+    client.login("EAAtok", "@LT_test")
+    assert ig.account_status()["sign_in_ends_in_days"] == "no end date given by Meta"
+    calls.clear()
+    ig.list_media()
+    ig.list_conversations()
+    ig.send_message("lt_test", "5", "hi")
+    assert [(m, p, a) for m, p, _, a in calls] == [
+        ("GET", "/fb/88/media", "Bearer EAAtok"),
+        ("GET", "/fb/900/conversations", "Bearer pagetok"),
+        ("POST", "/fb/900/messages", "Bearer pagetok"),
+    ]
+
+
+def test_facebook_token_is_never_renewed_through_instagram(meta):
+    client, calls, state = meta
+    state["fb"] = {"/fb/me/accounts": {"data": [PAGE]}}
+    client.login("EAAtok")
+    cred = client.load()
+    cred["renewed_at"] -= 30 * ig.DAY
+    client.save(cred)
+    calls.clear()
+    ig.list_media()
+    assert [p for _, p, _, _ in calls] == ["/fb/88/media"]
+
+
+def test_facebook_token_without_page_access_still_reads_the_account(meta):
+    client, _, state = meta
+    denied = {"error": {"message": "no"}}
+    state["fb"] = {"/fb/me/accounts": denied, "/fb/me": denied, "/fb/88": {"id": "88", "username": "lt_test"}}
+    client.login("EAAtok", "lt_test", "88")
+    ig.list_media()
+    with pytest.raises(ig.InstagramError, match="direct messages"):
+        ig.list_conversations()
+
+
+def test_facebook_token_for_several_accounts_needs_a_name(meta):
+    client, _, state = meta
+    state["fb"] = {"/fb/me/accounts": {"data": [OTHER, PAGE]}}
+    with pytest.raises(ig.InstagramError, match="lt_test, someone"):
+        client.login("EAAtok")
+
+
+def test_piped_tokens_keep_the_one_for_the_named_account(meta, monkeypatch, capsys):
+    import io
+    client, _, state = meta
+    client.secret.unlink()
+    state["fb"] = {"/fb/me/accounts": {"data": [PAGE]}}
+    monkeypatch.setattr("sys.stdin", io.StringIO("wrongkind\nEAAtok\n"))
+    assert ig.main(["login", "someone"]) == 1
+    assert not client.secret.exists()
+    monkeypatch.setattr("sys.stdin", io.StringIO("EAAtok\n"))
+    assert ig.main(["login", "lt_test"]) == 0
+    assert client.load()["access_token"] == "EAAtok"
+    out = capsys.readouterr()
+    assert "EAAtok" not in out.out + out.err
+
+
+def test_piping_nothing_changes_nothing(meta, monkeypatch, capsys):
+    import io
+    client, _, _ = meta
+    before = client.load()
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert ig.main(["login", "lt_test"]) == 1
+    assert client.load() == before
