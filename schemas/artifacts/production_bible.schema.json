@@ -1,0 +1,754 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/production_bible",
+  "title": "Production Bible",
+  "description": "The canon every shot obeys: brand, story, look, cast, locations, props, sound and deliverables. Unset shot fields inherit from here (see lib/film_company/shots.py).",
+  "type": "object",
+  "required": [
+    "version",
+    "title",
+    "story",
+    "look",
+    "cast",
+    "locations",
+    "deliverables"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "title": {
+      "type": "string"
+    },
+    "brand": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "voice": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "logo_path": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "hex": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "role": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "hex"
+            ]
+          }
+        },
+        "typography": {
+          "type": "object",
+          "properties": {
+            "display": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "arabic": {
+              "type": "string"
+            }
+          }
+        },
+        "never": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "properties": {
+        "logline": {
+          "type": "string"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "cta": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method_references": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "logline"
+      ]
+    },
+    "look": {
+      "type": "object",
+      "properties": {
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5",
+            "4:3",
+            "3:4",
+            "21:9",
+            "2.39:1",
+            "3:2",
+            "2:3"
+          ]
+        },
+        "fps": {
+          "type": "number",
+          "enum": [
+            23.976,
+            24,
+            25,
+            29.97,
+            30,
+            48,
+            50,
+            60
+          ]
+        },
+        "resolution": {
+          "type": "string"
+        },
+        "camera_package": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "sensor": {
+              "type": "string"
+            },
+            "lenses_mm": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "lens_family": {
+              "type": "string"
+            },
+            "filtration": {
+              "type": "string"
+            },
+            "anamorphic": {
+              "type": "boolean"
+            }
+          }
+        },
+        "film_emulation": {
+          "type": "string"
+        },
+        "grain": {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "size": {
+              "type": "string"
+            }
+          }
+        },
+        "halation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "contrast": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "crushed"
+          ]
+        },
+        "lut": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          }
+        },
+        "color_script": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "beat": {
+                "type": "string"
+              },
+              "dominant": {
+                "type": "string"
+              },
+              "accent": {
+                "type": "string"
+              },
+              "mood": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "beat"
+            ]
+          }
+        },
+        "texture_keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default_lens_mm": {
+          "type": "number"
+        },
+        "default_aperture_f": {
+          "type": "number"
+        },
+        "default_shutter_angle": {
+          "type": "number"
+        },
+        "never": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "aspect_ratio",
+        "fps"
+      ]
+    },
+    "cast": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "age_range": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "invented",
+              "licensed_talent",
+              "owner_supplied"
+            ],
+            "description": "Invented people only, unless a licence or the owner's own footage covers a real one"
+          },
+          "appearance": {
+            "type": "object",
+            "properties": {
+              "face": {
+                "type": "string"
+              },
+              "hair": {
+                "type": "string"
+              },
+              "skin": {
+                "type": "string"
+              },
+              "build": {
+                "type": "string"
+              },
+              "height": {
+                "type": "string"
+              },
+              "distinguishing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "makeup": {
+                "type": "string"
+              }
+            }
+          },
+          "wardrobe_sets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "condition": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "items"
+              ]
+            }
+          },
+          "voice": {
+            "type": "object",
+            "properties": {
+              "provider_tool": {
+                "type": "string"
+              },
+              "voice_id": {
+                "type": "string"
+              },
+              "language": {
+                "type": "string"
+              },
+              "accent": {
+                "type": "string"
+              },
+              "pace_wpm": {
+                "type": "number"
+              },
+              "timbre": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "performance": {
+            "type": "object",
+            "properties": {
+              "energy": {
+                "type": "string"
+              },
+              "mannerisms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "never": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "reference_images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "flow_character_id": {
+            "type": "string",
+            "description": "Google Flow @Character entity id when one exists"
+          },
+          "runway_reference_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "origin",
+          "appearance"
+        ]
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "interior": {
+            "type": "boolean"
+          },
+          "times_of_day": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dawn",
+                "morning",
+                "midday",
+                "afternoon",
+                "golden_hour",
+                "sunset",
+                "blue_hour",
+                "dusk",
+                "night",
+                "interior"
+              ]
+            }
+          },
+          "light_baseline": {
+            "type": "object",
+            "properties": {
+              "key_direction": {
+                "type": "string",
+                "enum": [
+                  "front",
+                  "front_left",
+                  "left",
+                  "back_left",
+                  "back",
+                  "back_right",
+                  "right",
+                  "front_right",
+                  "top",
+                  "under"
+                ]
+              },
+              "color_temp_k": {
+                "type": "integer",
+                "minimum": 1500,
+                "maximum": 12000
+              },
+              "quality": {
+                "type": "string",
+                "enum": [
+                  "hard",
+                  "soft",
+                  "diffused",
+                  "bounced"
+                ]
+              },
+              "practicals": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "motivation": {
+                "type": "string"
+              }
+            }
+          },
+          "set_dressing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "props": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ambience": {
+            "type": "string"
+          },
+          "reference_images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "geography": {
+            "type": "string",
+            "description": "Where things are in the space, for screen direction"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ]
+      }
+    },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "hero": {
+            "type": "boolean"
+          },
+          "reference_images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "sound": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ambience_bed": {
+          "type": "string"
+        },
+        "music_direction": {
+          "type": "object",
+          "properties": {
+            "genre": {
+              "type": "string"
+            },
+            "bpm_min": {
+              "type": "number"
+            },
+            "bpm_max": {
+              "type": "number"
+            },
+            "instrumentation": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "mood_arc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "vocals": {
+              "type": "boolean"
+            },
+            "source_order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "voice_direction": {
+          "type": "string"
+        },
+        "loudness_target_lufs": {
+          "type": "number",
+          "default": -14
+        },
+        "true_peak_max_db": {
+          "type": "number",
+          "default": -1
+        }
+      }
+    },
+    "deliverables": {
+      "type": "object",
+      "properties": {
+        "masters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "aspect_ratio": {
+                "type": "string",
+                "enum": [
+                  "16:9",
+                  "9:16",
+                  "1:1",
+                  "4:5",
+                  "4:3",
+                  "3:4",
+                  "21:9",
+                  "2.39:1",
+                  "3:2",
+                  "2:3"
+                ]
+              },
+              "resolution": {
+                "type": "string"
+              },
+              "fps": {
+                "type": "number"
+              },
+              "codec": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "aspect_ratio"
+            ]
+          }
+        },
+        "cutdowns_seconds": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "caption_languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dub_languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "masters"
+      ]
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "must": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "never": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "production": {
+      "type": "object",
+      "properties": {
+        "budget_flow_credits": {
+          "type": "number"
+        },
+        "budget_runway_credits": {
+          "type": "number"
+        },
+        "budget_usd": {
+          "type": "number"
+        },
+        "deadline": {
+          "type": "string"
+        },
+        "owner_approvals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

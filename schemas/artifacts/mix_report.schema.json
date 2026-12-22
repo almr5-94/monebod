@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/mix_report",
+  "title": "Mix Report",
+  "description": "Sound department hand-off: stems, music cues and their licences, measured loudness.",
+  "type": "object",
+  "required": [
+    "version",
+    "stems"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "stems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "dialogue",
+              "voiceover",
+              "music",
+              "sfx",
+              "foley",
+              "ambience",
+              "mix"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "integrated_lufs": {
+            "type": "number"
+          },
+          "true_peak_db": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "path"
+        ]
+      }
+    },
+    "music_cues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cue_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "in_s": {
+            "type": "number"
+          },
+          "out_s": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "target_lufs": {
+      "type": "number"
+    },
+    "measured_lufs": {
+      "type": "number"
+    },
+    "true_peak_db": {
+      "type": "number"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

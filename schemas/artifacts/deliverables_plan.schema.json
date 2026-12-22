@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/deliverables_plan",
+  "title": "Deliverables Plan",
+  "description": "Every master, cutdown and platform version, with shots, trims, reframes and safe areas (filled in by tools/publishers/deliverables_planner.py).",
+  "type": "object",
+  "required": [
+    "version",
+    "deliverables"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "deliverables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "aspect_ratio"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

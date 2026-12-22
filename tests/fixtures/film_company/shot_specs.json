@@ -1,0 +1,79 @@
+{
+  "version": "1.0",
+  "bible": "artifacts/production_bible.json",
+  "scenes": [
+    {"id": "sc1", "name": "Coming home", "location_id": "stairwell", "time_of_day": "blue_hour", "weather": "indoor", "story_purpose": "she is spent", "cast": ["maryam"], "wardrobe": {"maryam": "scrubs"}},
+    {"id": "sc2", "name": "First cup", "location_id": "kitchen", "time_of_day": "dawn", "weather": "indoor", "story_purpose": "the ritual restores her", "cast": ["maryam"], "wardrobe": {"maryam": "scrubs"}, "defaults": {"edit": {"pace": "held"}}}
+  ],
+  "shots": [
+    {
+      "id": "s01", "scene_id": "sc1", "order": 1, "beat": "hook", "priority": "hero", "duration_s": 4,
+      "description": "Maryam climbs the last flight of stairs, one hand on the rail",
+      "camera": {"shot_size": "wide", "angle": "low", "height": "knee", "movement": {"type": "static"}, "lens_mm": 24, "aperture_f": 4},
+      "composition": {"rule": "leading_lines", "subject_position": "lower right third", "screen_direction": "left_to_right", "axis_side": "A", "foreground": "painted handrail"},
+      "blocking": {"characters": [{"cast_id": "maryam", "action": "climbs slowly, shoulders dropped", "eyeline": "the next step", "emotion": "exhausted", "micro_expression": "eyes half closed", "intensity": 2}]},
+      "lighting": {"setup": "natural", "key": {"direction": "left", "quality": "soft", "color_temp_k": 6500}, "fill_ratio": "4:1", "practicals": ["sodium wall lamp"], "motivated_by": "landing window"},
+      "sound": {"ambience": "distant traffic", "foley": ["trainers on concrete", "keys"]},
+      "edit": {"transition_in": "fade_in", "transition_out": "cut", "cut_on": "action"},
+      "generation": {"route": "flow_keyframe_then_i2v", "references": ["@Maryam"]},
+      "qc": {"face_gate": true}
+    },
+    {
+      "id": "s02", "scene_id": "sc1", "order": 2, "beat": "setup", "priority": "support", "duration_s": 2.5,
+      "description": "Her keys find the lock on the second try",
+      "camera": {"shot_size": "insert", "movement": {"type": "static"}, "lens_mm": 100, "aperture_f": 2.8},
+      "composition": {"rule": "centered", "subject_position": "center", "screen_direction": "left_to_right", "axis_side": "A"},
+      "blocking": {"characters": [{"cast_id": "maryam", "action": "turns the key", "hands": "slightly unsteady", "intensity": 2}]},
+      "sound": {"foley": ["key in lock", "door latch"]},
+      "edit": {"transition_in": "cut", "transition_out": "match_cut", "cut_on": "sound"},
+      "generation": {"route": "flow_keyframe_then_i2v"}
+    },
+    {
+      "id": "s03", "scene_id": "sc2", "order": 3, "beat": "turn", "priority": "hero", "duration_s": 5,
+      "description": "Maryam fills the brass kettle at the sink as dawn light reaches the window",
+      "camera": {"shot_size": "medium", "angle": "eye_level", "movement": {"type": "dolly_in", "speed": "imperceptible"}, "lens_mm": 50, "aperture_f": 2},
+      "composition": {"rule": "rule_of_thirds", "subject_position": "left third", "screen_direction": "left_to_right", "axis_side": "A", "background": "east window, plant on sill"},
+      "blocking": {"characters": [{"cast_id": "maryam", "action": "fills the kettle, watches the window", "eyeline": "window, camera right", "emotion": "quietly relieved", "micro_expression": "a breath out", "intensity": 2}]},
+      "lighting": {"setup": "golden_hour", "key": {"direction": "right", "quality": "soft", "color_temp_k": 3800}, "fill_ratio": "3:1", "rim": {"on": true, "color_temp_k": 3600}},
+      "production_design": {"props": [{"prop_id": "kettle", "state": "cold", "in_hand_of": "maryam"}]},
+      "sound": {"foley": ["tap water into brass"], "ambience": "birds", "music_cue": {"cue_id": "m1", "mood": "warm piano enters", "hit_point_s": 1.5}},
+      "edit": {"transition_in": "match_cut", "transition_out": "cut", "cut_on": "movement"},
+      "generation": {"route": "flow_r2v", "references": ["@Maryam", "assets/locations/kitchen_plate.png"]},
+      "qc": {"face_gate": true}
+    },
+    {
+      "id": "s04", "scene_id": "sc2", "order": 4, "beat": "product", "priority": "hero", "duration_s": 3,
+      "description": "She opens the Lantern Tea tin; loose leaves catch the light",
+      "camera": {"shot_size": "extreme_close_up", "angle": "high", "movement": {"type": "push_in", "speed": "slow"}, "lens_mm": 100, "aperture_f": 2.8, "focus": {"subject": "tea leaves"}},
+      "composition": {"rule": "centered", "subject_position": "center"},
+      "blocking": {"characters": [{"cast_id": "maryam", "action": "lifts the lid", "hands": "both hands, unhurried"}]},
+      "lighting": {"key": {"direction": "right", "quality": "soft", "color_temp_k": 3800}, "fill_ratio": "2:1"},
+      "production_design": {"props": [{"prop_id": "lantern_tin", "state": "open", "in_hand_of": "maryam"}]},
+      "sound": {"foley": ["tin lid lifting", "leaves rustle"]},
+      "edit": {"cut_on": "action"},
+      "generation": {"route": "runway_gen45", "references": ["assets/props/tin_front.png"]}
+    },
+    {
+      "id": "s05", "scene_id": "sc2", "order": 5, "beat": "payoff", "priority": "hero", "duration_s": 5,
+      "description": "Maryam holds the cup with both hands at the window and closes her eyes",
+      "camera": {"shot_size": "close_up", "angle": "eye_level", "movement": {"type": "static"}, "lens_mm": 85, "aperture_f": 1.8},
+      "composition": {"rule": "rule_of_thirds", "subject_position": "right third", "screen_direction": "right_to_left", "axis_side": "A", "lead_room": "toward the window"},
+      "blocking": {"characters": [{"cast_id": "maryam", "wardrobe_set": "home", "action": "holds the cup, closes her eyes", "emotion": "restored", "micro_expression": "small private smile", "intensity": 1, "dialogue": "Mine."}]},
+      "lighting": {"setup": "golden_hour", "key": {"direction": "right", "quality": "soft", "color_temp_k": 3600}, "fill_ratio": "3:1"},
+      "production_design": {"props": [{"prop_id": "kettle", "state": "steaming"}]},
+      "sound": {"dialogue": "Mine.", "music_cue": {"cue_id": "m1", "mood": "piano resolves"}},
+      "edit": {"transition_out": "dip_to_black", "cut_on": "stillness"},
+      "generation": {"route": "flow_keyframe_then_i2v", "references": ["@Maryam"]},
+      "qc": {"face_gate": true}
+    },
+    {
+      "id": "s06", "scene_id": "sc2", "order": 6, "beat": "cta", "priority": "end_card", "duration_s": 3,
+      "description": "The tin alone on the counter in morning light, title and call to action",
+      "camera": {"shot_size": "medium_close_up", "movement": {"type": "static"}, "lens_mm": 50},
+      "production_design": {"props": [{"prop_id": "lantern_tin", "state": "closed"}]},
+      "text": {"supertitle": "First light. Yours.", "caption": "Find your first light"},
+      "edit": {"transition_in": "fade_in", "transition_out": "fade_out"},
+      "generation": {"route": "flow_image_only", "references": ["assets/props/tin_front.png"]}
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/continuity_report",
+  "title": "Continuity Report",
+  "description": "The script supervisor's findings across the shot sheet (and, once shot, the frames).",
+  "type": "object",
+  "required": [
+    "version",
+    "passed",
+    "findings"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "checked_shots": {
+      "type": "integer"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "blocker",
+              "warning",
+              "note"
+            ]
+          },
+          "rule": {
+            "type": "string"
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "rule",
+          "message"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}
