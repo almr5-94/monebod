@@ -22,12 +22,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ARABIC_INDIC_DIGIT_RE = re.compile(r"[\u0660-\u0669\u06f0-\u06f9]")
 
 EXPECTED_WORKBENCHES = [
-    ("command-hub", "Six Workbenches. Thirty Deterministic Pipelines."),
+    ("command-hub", "Every Workbench. Every Deterministic Pipeline."),
     ("co-production", "Co-Production Board"),
     ("nanobanana-lab", "NANO BANANA 3 WORKBENCH"),
     ("3d-relight", "Interactive Cook-Torrance G-Buffer Relighting"),
     ("print-qa", "Magazine Spread Flipbook"),
     ("app-simulator", "Multi-Device Preview Frame"),
+    ("film-company", "Film Company"),
 ]
 
 
@@ -125,7 +126,7 @@ def _attach_observers(page):
     return console_errors, page_errors, external_requests
 
 
-def test_all_six_workbenches_fonts_and_latin_digits(studio_server):
+def test_all_workbenches_fonts_and_latin_digits(studio_server):
     base_url, _projects_dir = studio_server
 
     with sync_playwright() as pw:
@@ -158,9 +159,9 @@ def test_all_six_workbenches_fonts_and_latin_digits(studio_server):
                 f"Expected local document.fonts to load, got {font_report}"
             )
 
-            # Verify all 6 data-workbench buttons exist and render real view content.
+            # Verify every data-workbench button exists and renders real view content.
             buttons = page.locator("nav[aria-label='Studio Workbenches'] button[data-workbench]")
-            assert buttons.count() == 6
+            assert buttons.count() == len(EXPECTED_WORKBENCHES)
 
             for workbench_id, expected_marker in EXPECTED_WORKBENCHES:
                 btn = page.locator(f'button[data-workbench="{workbench_id}"]')
@@ -183,7 +184,7 @@ def test_all_six_workbenches_fonts_and_latin_digits(studio_server):
                         "Expected WebGL canvas in 3d-relight view"
                     )
 
-            # Switch to Arabic RTL (ar-KW-u-nu-latn) and verify zero Arabic-Indic digits across all 6 views.
+            # Switch to Arabic RTL (ar-KW-u-nu-latn) and verify zero Arabic-Indic digits across every view.
             locale_btn = page.locator('button[title*="Arabic"]')
             locale_btn.click()
             page.wait_for_timeout(200)
