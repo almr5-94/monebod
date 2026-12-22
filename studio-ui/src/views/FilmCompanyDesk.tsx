@@ -9,6 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Building2,
   Calculator,
@@ -17,6 +18,7 @@ import {
   CheckCircle2,
   Clapperboard,
   Coins,
+  Eye,
   Copy,
   FileCheck2,
   ImageOff,
@@ -33,7 +35,7 @@ import {
 import { studioActions, useStudioStore } from "../store/studioStore";
 import { formatCurrency, formatNumber, type StudioLocale } from "../utils/formatters";
 
-type DeskTab = "company" | "bible" | "shots" | "office" | "deliverables" | "qc";
+type DeskTab = "overview" | "company" | "bible" | "shots" | "office" | "deliverables" | "qc";
 type Json = Record<string, unknown>;
 
 // ---------------------------------------------------------------------------
@@ -2508,10 +2510,404 @@ function QcTab({ projectId, locale }: { projectId: string; locale: StudioLocale 
 }
 
 // ---------------------------------------------------------------------------
+// Tab: Overview (the simple view: the film at a glance, in plain words)
+// ---------------------------------------------------------------------------
+
+const PLAIN_SIZE: Record<string, { en: string; ar: string }> = {
+  extreme_wide: { en: "Very wide", ar: "واسعة جداً" },
+  wide: { en: "Wide", ar: "واسعة" },
+  full: { en: "Full body", ar: "الجسم كاملاً" },
+  medium_wide: { en: "Medium wide", ar: "متوسطة واسعة" },
+  medium: { en: "Medium", ar: "متوسطة" },
+  medium_close_up: { en: "Medium close-up", ar: "متوسطة قريبة" },
+  close_up: { en: "Close-up", ar: "قريبة" },
+  extreme_close_up: { en: "Extreme close-up", ar: "قريبة جداً" },
+  insert: { en: "Detail", ar: "تفصيل" },
+  over_the_shoulder: { en: "Over the shoulder", ar: "من فوق الكتف" },
+  pov: { en: "Point of view", ar: "من عين الشخصية" },
+  two_shot: { en: "Two people", ar: "شخصان" },
+  group: { en: "Group", ar: "مجموعة" },
+};
+
+const PLAIN_MOVE: Record<string, { en: string; ar: string }> = {
+  static: { en: "still camera", ar: "كاميرا ثابتة" },
+  rack_focus: { en: "focus shifts", ar: "تنتقل البؤرة" },
+  push_in: { en: "moves in", ar: "تقترب" },
+  dolly_in: { en: "moves in", ar: "تقترب" },
+  zoom_in: { en: "zooms in", ar: "تكبير" },
+  pull_out: { en: "moves back", ar: "تبتعد" },
+  dolly_out: { en: "moves back", ar: "تبتعد" },
+  zoom_out: { en: "zooms out", ar: "تصغير" },
+  dolly_zoom: { en: "the room stretches", ar: "تمدد المكان" },
+  pan: { en: "turns across", ar: "تلتفّ أفقياً" },
+  whip_pan: { en: "whips across", ar: "التفاف سريع" },
+  tilt: { en: "tilts", ar: "تميل رأسياً" },
+  truck_left: { en: "slides left", ar: "تنزلق يساراً" },
+  truck_right: { en: "slides right", ar: "تنزلق يميناً" },
+  tracking: { en: "follows", ar: "تتبع" },
+  pedestal_up: { en: "rises", ar: "ترتفع" },
+  pedestal_down: { en: "lowers", ar: "تنخفض" },
+  crane_up: { en: "rises", ar: "ترتفع" },
+  crane_down: { en: "lowers", ar: "تنخفض" },
+  orbit: { en: "circles", ar: "تدور حول" },
+  drone: { en: "from the air", ar: "من الجو" },
+  handheld: { en: "handheld", ar: "محمولة باليد" },
+  steadicam: { en: "glides", ar: "تنساب" },
+  gimbal: { en: "glides", ar: "تنساب" },
+};
+
+const PLAIN_DELIVERABLE: Record<string, { en: string; ar: string }> = {
+  master: { en: "full-length masters", ar: "نسخ كاملة" },
+  cutdown: { en: "short versions", ar: "نسخ مختصرة" },
+  platform_version: { en: "versions sized for each platform", ar: "نسخ بمقاس كل منصة" },
+  still: { en: "stills", ar: "صور ثابتة" },
+};
+
+function plainShot(shot: ResolvedShot, isAr: boolean): string {
+  const cam = (shot.camera ?? {}) as Json;
+  const size = String(cam.shot_size ?? "");
+  const move = String(((cam.movement ?? {}) as Json).type ?? "static");
+  const s = PLAIN_SIZE[size] ? (isAr ? PLAIN_SIZE[size].ar : PLAIN_SIZE[size].en) : humanize(size);
+  const m = PLAIN_MOVE[move] ? (isAr ? PLAIN_MOVE[move].ar : PLAIN_MOVE[move].en) : humanize(move);
+  return [s, m].filter(Boolean).join(" · ");
+}
+
+function StatusCard({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub?: React.ReactNode;
+  tone?: "good" | "bad" | "plain";
+}) {
+  const color = tone === "good" ? "var(--green)" : tone === "bad" ? "var(--red)" : undefined;
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4" data-overview-card={label}>
+      <div className="font-mono text-[10px] uppercase tracking-wider text-ink-3">{label}</div>
+      <div className="mt-1.5 text-lg font-semibold leading-snug text-ink" style={color ? { color } : undefined}>
+        {value}
+      </div>
+      {sub && <div className="mt-1 text-xs text-ink-2">{sub}</div>}
+    </div>
+  );
+}
+
+function OverviewTab({
+  projectId,
+  locale,
+  onOpen,
+}: {
+  projectId: string;
+  locale: StudioLocale;
+  onOpen: (tab: DeskTab) => void;
+}) {
+  const isAr = locale === "ar";
+  const base = `/api/film/${enc(projectId)}`;
+  const bible = useFilmResource<{ bible: Json }>(`${base}/bible`);
+  const resolved = useFilmResource<ResolveResponse & { storyboard?: Record<string, string> }>(`${base}/resolve`);
+  const office = useFilmResource<OfficeResponse>(`${base}/office`);
+  const continuity = useFilmResource<ContinuityReport>(`${base}/continuity`);
+  const deliverables = useFilmResource<DeliverablesResponse>(`${base}/deliverables`);
+  const animatic = useFilmResource<AnimaticResponse>(`${base}/animatic`);
+  const [rendering, setRendering] = useState(false);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [video, setVideo] = useState<AnimaticResponse["video"]>(null);
+
+  if (resolved.loading && !resolved.data) return <Loading isAr={isAr} />;
+  if (resolved.error) return <NeedsFilmArtifacts error={resolved.error} isAr={isAr} />;
+  if (!resolved.data) return null;
+
+  const b = bible.data?.bible ?? {};
+  const story = (b.story ?? {}) as Json;
+  const look = (b.look ?? {}) as Json;
+  const shots = resolved.data.shots;
+  const summary = resolved.data.summary;
+  const frames = { ...(resolved.data.keyframes ?? {}), ...(resolved.data.storyboard ?? {}) };
+  const drawn = shots.filter((s) => frames[s.id]).length;
+
+  const totals = office.data?.budget.totals;
+  const ceiling = office.data?.budget.ceiling ?? {};
+  const within = office.data?.budget.within_ceiling;
+  const money = totals
+    ? [
+        totals.flow_credits ? `${fmtCredits(totals.flow_credits, locale)} ${isAr ? "رصيد Flow" : "Flow credits"}` : "",
+        totals.runway_credits ? `${fmtCredits(totals.runway_credits, locale)} ${isAr ? "رصيد Runway" : "Runway credits"}` : "",
+      ]
+        .filter(Boolean)
+        .join(" + ") || (isAr ? "مجاني" : "Free")
+    : "—";
+  const limits = [
+    typeof ceiling.flow_credits === "number" ? `${fmtCredits(ceiling.flow_credits, locale)} Flow` : "",
+    typeof ceiling.runway_credits === "number" ? `${fmtCredits(ceiling.runway_credits, locale)} Runway` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const report = continuity.data;
+  const toLook = (report?.metadata?.warnings ?? 0) + (report?.metadata?.blockers ?? 0);
+  const waiting = office.data?.elections_needed ?? [];
+  const counts = deliverables.data?.counts ?? {};
+  const shownVideo = video ?? animatic.data?.video ?? null;
+
+  const makeAnimatic = async () => {
+    setRendering(true);
+    setRenderError(null);
+    try {
+      const d = await filmRequest<AnimaticResponse>(`${base}/animatic`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      setVideo(d.video);
+    } catch (e) {
+      setRenderError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRendering(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5" data-film-overview>
+      <section className="rounded-xl border border-border bg-surface p-5">
+        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-studio">
+          {isAr ? "الفيلم" : "The film"}
+        </div>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+          {String(b.title ?? projectId)}
+        </h2>
+        {typeof story.logline === "string" && <p className="mt-2 max-w-3xl text-base leading-relaxed text-ink-2">{story.logline}</p>}
+        {typeof story.cta === "string" && (
+          <p className="mt-2 text-sm text-ink-3">
+            {isAr ? "الدعوة في النهاية: " : "It ends on: "}
+            <span className="text-ink">{story.cta}</span>
+          </p>
+        )}
+      </section>
+
+      <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <StatusCard
+          label={isAr ? "المدة" : "Length"}
+          value={`${fmtNum(summary.total_duration_s, locale, 1)} ${isAr ? "ثانية" : "seconds"}`}
+          sub={`${formatNumber(summary.shots, locale)} ${isAr ? "لقطات" : "shots"}${look.aspect_ratio ? ` · ${String(look.aspect_ratio)}` : ""}`}
+        />
+        <StatusCard
+          label={isAr ? "التكلفة المخططة" : "Planned cost"}
+          value={money}
+          tone={within === undefined ? "plain" : within ? "good" : "bad"}
+          sub={
+            within === undefined
+              ? isAr
+                ? "جارٍ الحساب..."
+                : "Working it out..."
+              : `${within ? (isAr ? "ضمن الميزانية" : "Within budget") : isAr ? "فوق الميزانية" : "Over budget"}${limits ? ` (${isAr ? "الحد" : "limit"}: ${limits})` : ""}. ${isAr ? "لا يُصرف شيء قبل موافقتك." : "Nothing is spent before you say yes."}`
+          }
+        />
+        <StatusCard
+          label={isAr ? "الفحوص" : "Checks"}
+          value={
+            !report
+              ? "—"
+              : report.passed
+                ? isAr
+                  ? "الاستمرارية سليمة"
+                  : "Continuity is clean"
+                : isAr
+                  ? "يحتاج إصلاحاً"
+                  : "Needs a fix"
+          }
+          tone={!report ? "plain" : report.passed ? "good" : "bad"}
+          sub={
+            report
+              ? toLook
+                ? `${formatNumber(toLook, locale)} ${isAr ? "أمور تستحق النظر" : "things worth a look"}`
+                : isAr
+                  ? "لا شيء يستحق النظر"
+                  : "Nothing to look at"
+              : undefined
+          }
+        />
+      </section>
+
+      <Panel
+        title={isAr ? "الفيلم لقطة لقطة" : "The film, shot by shot"}
+        icon={<Clapperboard className="h-3.5 w-3.5" />}
+        right={
+          <span className="text-xs text-ink-3">
+            {formatNumber(drawn, locale)} / {formatNumber(shots.length, locale)} {isAr ? "مرسومة" : "drawn"}
+          </span>
+        }
+      >
+        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shots.map((shot, i) => {
+            const url = frames[shot.id];
+            return (
+              <li key={shot.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen("shots")}
+                  className="group block w-full overflow-hidden rounded-lg border border-border bg-surface-2 text-start transition-colors hover:border-amber-studio"
+                  title={isAr ? "افتح كل التفاصيل" : "Open every detail"}
+                >
+                  <div className="relative aspect-video w-full bg-black/40">
+                    {url ? (
+                      <img src={url} alt={shot.description ?? shot.id} className="h-full w-full object-cover" loading="lazy" />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-3">
+                        <span className="text-3xl font-semibold text-ink-2">{formatNumber(i + 1, locale)}</span>
+                        <span className="text-[11px]">{isAr ? "لم تُرسم بعد" : "not drawn yet"}</span>
+                      </div>
+                    )}
+                    <span className="absolute start-2 top-2 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                      {formatNumber(i + 1, locale)} · {fmtNum(shot.duration_s ?? 0, locale, 1)} s
+                    </span>
+                  </div>
+                  <div className="space-y-1 p-3">
+                    <div className="text-[11px] text-amber-studio">{plainShot(shot, isAr)}</div>
+                    <p className="line-clamp-2 text-sm leading-snug text-ink">{shot.description}</p>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </Panel>
+
+      <Panel
+        title={isAr ? "الأنيماتيك" : "Animatic"}
+        icon={<Clapperboard className="h-3.5 w-3.5" />}
+        right={
+          <button
+            type="button"
+            onClick={() => void makeAnimatic()}
+            disabled={rendering}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs text-ink hover:border-amber-studio disabled:opacity-50"
+          >
+            {rendering ? <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-studio" /> : <RefreshCw className="h-3.5 w-3.5 text-amber-studio" />}
+            {rendering
+              ? isAr
+                ? "جارٍ الإعداد..."
+                : "Making it..."
+              : shownVideo
+                ? isAr
+                  ? "أعد صنعه"
+                  : "Make it again"
+                : isAr
+                  ? "اصنع الأنيماتيك (مجاناً)"
+                  : "Make the animatic (free)"}
+          </button>
+        }
+      >
+        <p className="mb-3 text-xs text-ink-2">
+          {isAr
+            ? "القصة المصورة تُعرض بتوقيت الفيلم الحقيقي، لتحكم على الإيقاع قبل صرف أي رصيد."
+            : "The storyboard played at the film's real timing, so you can judge the pace before any credit is spent."}
+        </p>
+        {shownVideo ? (
+          <video
+            key={shownVideo.url}
+            src={shownVideo.url}
+            controls
+            preload="auto"
+            className="aspect-video w-full max-w-3xl rounded-lg border border-border bg-black"
+          />
+        ) : (
+          <div className="flex aspect-video w-full max-w-3xl flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-surface-2 text-ink-3">
+            <Clapperboard className="h-5 w-5" />
+            <span className="text-xs">{isAr ? "لم يُصنع بعد" : "Not made yet"}</span>
+          </div>
+        )}
+        {renderError && (
+          <div className="mt-2">
+            <CalmNotice tone="warn" title={isAr ? "تعذّر صنع الأنيماتيك" : "The animatic could not be made"}>
+              <span className="font-mono">{renderError}</span>
+            </CalmNotice>
+          </div>
+        )}
+      </Panel>
+
+      <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <Panel title={isAr ? "ينتظر قرارك" : "Waiting on you"} icon={<ListChecks className="h-3.5 w-3.5" />}>
+          {office.loading && !office.data ? (
+            <Loading isAr={isAr} />
+          ) : waiting.length === 0 ? (
+            <p className="flex items-center gap-2 text-sm text-ink-2">
+              <CheckCircle2 className="h-4 w-4 text-signal-green" />
+              {isAr ? "لا شيء ينتظرك الآن." : "Nothing is waiting on you right now."}
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {waiting.map((w, i) => (
+                <li key={i} className="flex gap-2 text-sm">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-studio" />
+                  <span>
+                    <span className="font-medium text-ink">{w.capability.charAt(0).toUpperCase() + w.capability.slice(1)}</span>
+                    {w.shots.length > 0 && (
+                      <span className="text-ink-3">
+                        {" "}
+                        · {formatNumber(w.shots.length, locale)} {isAr ? "لقطات" : w.shots.length === 1 ? "shot" : "shots"}
+                      </span>
+                    )}
+                    <span className="block text-xs text-ink-2">{w.why}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title={isAr ? "ما ستحصل عليه" : "What you'll get"} icon={<Package className="h-3.5 w-3.5" />}>
+          {deliverables.loading && !deliverables.data ? (
+            <Loading isAr={isAr} />
+          ) : Object.keys(counts).length === 0 ? (
+            <p className="text-sm text-ink-3">{isAr ? "لا توجد خطة تسليمات بعد." : "No deliverables plan yet."}</p>
+          ) : (
+            <ul className="space-y-2">
+              {Object.entries(PLAIN_DELIVERABLE)
+                .filter(([k]) => (counts[k] ?? 0) > 0)
+                .map(([k, words]) => (
+                  <li key={k} className="flex items-baseline gap-2 text-sm">
+                    <span className="min-w-[2.5rem] text-end text-xl font-semibold tabular-nums text-ink">{formatNumber(counts[k], locale)}</span>
+                    <span className="text-ink-2">{isAr ? words.ar : words.en}</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </Panel>
+      </section>
+
+      <section className="flex flex-wrap gap-2">
+        {(
+          [
+            ["shots", isAr ? "كل تفاصيل اللقطات" : "Every shot detail"],
+            ["office", isAr ? "الميزانية وأيام التصوير" : "Budget and shoot days"],
+            ["deliverables", isAr ? "كل النسخ" : "Every version"],
+            ["company", isAr ? "فريق العمل" : "The crew"],
+          ] as Array<[DeskTab, string]>
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onOpen(id)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-ink-2 hover:border-amber-studio hover:text-ink"
+          >
+            {label}
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          </button>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Desk shell
 // ---------------------------------------------------------------------------
 
 const TABS: ReadonlyArray<{ id: DeskTab; en: string; ar: string; icon: React.ReactNode; needsProject: boolean }> = [
+  { id: "overview", en: "Overview", ar: "نظرة عامة", icon: <Eye className="h-3.5 w-3.5" />, needsProject: true },
   { id: "company", en: "Company", ar: "الشركة", icon: <Building2 className="h-3.5 w-3.5" />, needsProject: false },
   { id: "bible", en: "Bible", ar: "الدليل", icon: <BookOpen className="h-3.5 w-3.5" />, needsProject: true },
   { id: "shots", en: "Shot Board", ar: "لوحة اللقطات", icon: <Clapperboard className="h-3.5 w-3.5" />, needsProject: true },
@@ -2521,9 +2917,9 @@ const TABS: ReadonlyArray<{ id: DeskTab; en: string; ar: string; icon: React.Rea
 ];
 
 function readInitialTab(): DeskTab {
-  if (typeof window === "undefined") return "company";
+  if (typeof window === "undefined") return "overview";
   const t = new URLSearchParams(window.location.search).get("film_tab");
-  return TABS.some((x) => x.id === t) ? (t as DeskTab) : "company";
+  return TABS.some((x) => x.id === t) ? (t as DeskTab) : "overview";
 }
 
 export function FilmCompanyDesk() {
@@ -2607,6 +3003,8 @@ export function FilmCompanyDesk() {
       <div key={`${projectId ?? "none"}-${refreshKey}`}>
         {current.needsProject && !projectId ? (
           <ChooseProject isAr={isAr} />
+        ) : tab === "overview" ? (
+          <OverviewTab projectId={projectId as string} locale={locale} onOpen={setTab} />
         ) : tab === "company" ? (
           <CompanyTab locale={locale} />
         ) : tab === "bible" ? (

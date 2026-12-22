@@ -177,6 +177,17 @@ def test_resolve_links_a_keyframe_that_is_on_disk(client, film_project):
     assert client.get(body["keyframes"]["s02"]).status_code == 200
 
 
+def test_resolve_links_the_newest_storyboard_frame(client, film_project):
+    board = film_project / "assets" / "storyboard"
+    board.mkdir(parents=True)
+    for name in ("s03_v1.png", "s03_v2.png", "s030_v9.png"):
+        (board / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+    body = client.get(f"/api/film/{PID}/resolve").json()
+    assert set(body["storyboard"]) == {"s03"}
+    assert body["storyboard"]["s03"].startswith(f"/preview/{PID}/assets/storyboard/s03_v2.png")
+    assert client.get(body["storyboard"]["s03"]).status_code == 200
+
+
 def test_deliverables_plans_without_saving(client, film_project):
     r = client.get(f"/api/film/{PID}/deliverables")
     assert r.status_code == 200, r.text

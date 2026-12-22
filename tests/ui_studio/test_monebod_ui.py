@@ -278,3 +278,50 @@ def test_interactive_project_creation_persists_to_disk(studio_server):
         finally:
             context.close()
             browser.close()
+
+
+def test_film_overview_is_the_simple_first_view(studio_server, monkeypatch):
+    """Opening the Film Company on a film shows the plain-words overview first."""
+    base_url, projects_dir = studio_server
+    monkeypatch.setenv("OPENMONTAGE_PROJECTS_DIR", str(projects_dir))
+    from lib import studio_api as api
+
+    fix = REPO_ROOT / "tests" / "fixtures" / "film_company"
+    pid = "overview-film"
+    api.init_project(pid, "campaign-film", "First Light")
+    api.save_artifact(pid, "production_bible", json.loads((fix / "bible.json").read_text(encoding="utf-8")), stage="bible")
+    api.save_artifact(pid, "shot_specs", json.loads((fix / "shot_specs.json").read_text(encoding="utf-8")), stage="storyboard")
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = context.new_page()
+        console_errors, page_errors, external_requests = _attach_observers(page)
+        try:
+            page.goto(f"{base_url}/p/{pid}?workbench=film-company", wait_until="domcontentloaded")
+            page.wait_for_selector("[data-film-overview]", timeout=20000)
+            assert page.locator('button[data-film-tab="overview"]').get_attribute("aria-selected") == "true"
+            page.wait_for_selector("text=Within budget", timeout=20000)
+            page.wait_for_selector("text=full-length masters", timeout=30000)
+            view = page.locator("[data-film-overview]")
+            text = view.inner_text()
+            assert "Lantern Tea - First Light" in text
+            assert "22.5 seconds" in text and "6 shots" in text
+            assert "Continuity is clean" in text
+            assert "Waiting on you" in text.title() or "WAITING ON YOU" in text
+            assert "Wide · still camera" in text
+            assert view.locator("ol > li").count() == 6
+            assert not ARABIC_INDIC_DIGIT_RE.search(text)
+
+            page.locator('button[title*="Arabic"]').click()
+            page.wait_for_timeout(400)
+            ar_text = page.locator("[data-film-overview]").inner_text()
+            assert "ثانية" in ar_text
+            assert not ARABIC_INDIC_DIGIT_RE.search(ar_text), "Arabic-Indic digits in the Arabic overview"
+
+            assert not external_requests, f"External requests detected: {external_requests}"
+            assert not console_errors, f"Console errors detected: {console_errors}"
+            assert not page_errors, f"Page errors detected: {page_errors}"
+        finally:
+            context.close()
+            browser.close()

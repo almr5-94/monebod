@@ -1496,9 +1496,18 @@ def create_api_router(
             data = await asyncio.to_thread(api.film_resolve_shots, project_id)
         except Exception as exc:  # noqa: BLE001
             _raise_http_for_error(exc)
+        from lib.film_company.animatic import find_frame
+
         files: dict[str, Optional[str]] = {}
         keyframes: dict[str, str] = {}
+        storyboard: dict[str, str] = {}
+        board_dir = pd / "assets" / "storyboard"
         for shot in data.get("shots") or []:
+            # The newest storyboard frame (<shot_id>_v<n>.png), the same one the animatic uses.
+            frame = find_frame({"id": str(shot.get("id") or "")}, {}, board_dir) if shot.get("id") else None
+            frame_url = _film_file_url(pd, project_id, frame) if frame else None
+            if frame_url:
+                storyboard[str(shot["id"])] = frame_url
             for ref in (shot.get("_refs") or {}).get("images") or []:
                 files.setdefault(str(ref), _film_file_url(pd, project_id, ref))
             sid = str(shot.get("id") or "")
@@ -1509,7 +1518,7 @@ def create_api_router(
                 if url:
                     keyframes[sid] = url
                     break
-        return {**data, "files": files, "keyframes": keyframes}
+        return {**data, "files": files, "keyframes": keyframes, "storyboard": storyboard}
 
     @router.get("/api/film/{project_id}/compile")
     async def film_compile(
