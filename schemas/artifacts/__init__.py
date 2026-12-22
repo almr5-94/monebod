@@ -54,6 +54,14 @@ ARTIFACT_NAMES = [
     "mobile_app_spec",
     "podcast_episode",
     "carousel_deck",
+    # Film company (campaign-film pipeline): bible -> atomic shots -> office -> continuity -> mix -> deliverables -> QC
+    "production_bible",
+    "shot_specs",
+    "production_office",
+    "continuity_report",
+    "mix_report",
+    "deliverables_plan",
+    "qc_report",
 ]
 
 

@@ -18,9 +18,9 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Optional
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -129,6 +129,21 @@ class CopilotRequest(BaseModel):
     prompt: Optional[str] = None
     stage: Optional[str] = None
     mode: Literal["auto", "claude", "local", "deterministic"] = "auto"
+
+
+class FilmQuoteRequest(BaseModel):
+    use_alternates: bool = False
+
+
+class FilmQcRequest(BaseModel):
+    file: str
+    spec: Optional[dict[str, Any]] = None
+
+
+class FilmAnimaticRequest(BaseModel):
+    audio_path: Optional[str] = None
+    aspect: Optional[str] = None
+    plan_only: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -1353,6 +1368,260 @@ def create_api_router(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    # ---- Film Company (campaign-film) -------------------------------------
+    # Every route delegates to lib/studio_api.py (implemented in lib/film_company/api.py).
+    # GET routes only read: they compute with save=False so opening the desk never writes artifacts.
+    # Quoting spends nothing; paid generation still goes through the election routes above.
+
+    _FILM_RENDER_EXT = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".mxf"}
+    _FILM_KEYFRAME_EXT = (".png", ".jpg", ".jpeg", ".webp")
+
+    def _film_file_url(pd: Path, project_id: str, raw: Any) -> Optional[str]:
+        """A /preview URL for a project file the sheet points at, or None when it is not on disk yet."""
+        s = str(raw or "").strip()
+        if not s or s.startswith(("@", "<")):
+            return None
+        cand = Path(s) if Path(s).is_absolute() else pd / s
+        try:
+            return _path_to_browser_url(str(cand), pd, project_id)
+        except OSError:
+            return None
+
+    def _film_project_file(pd: Path, raw_value: str, *, what: str) -> Path:
+        """Resolve a path the desk sent (relative, absolute or /preview/...) to a file inside this project."""
+        raw = (raw_value or "").strip()
+        if not raw:
+            raise HTTPException(status_code=400, detail=f"give the {what} (a path inside the project)")
+        if raw.startswith("/preview/"):
+            raw = _resolve_studio_input_path(raw, pd)
+        target = (Path(raw) if Path(raw).is_absolute() else pd / raw).resolve()
+        try:
+            target.relative_to(pd.resolve())
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=403, detail=f"the {what} must be a file inside this project's folder"
+            ) from exc
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail=f"no such file in the project: {raw_value}")
+        return target
+
+    def _film_media(pd: Path, project_id: str, path: Any) -> Optional[dict[str, Any]]:
+        """The /media URL (range-capable, like every other project render) for a file inside the project."""
+        if not path:
+            return None
+        p = Path(str(path)).resolve()
+        try:
+            rel = p.relative_to(pd.resolve()).as_posix()
+        except ValueError:
+            return None
+        if not p.is_file():
+            return None
+        mtime = int(p.stat().st_mtime)
+        return {
+            "rel_path": rel,
+            "url": f"/media/{quote(project_id, safe='')}/{quote(rel)}?t={mtime}",
+            "bytes": p.stat().st_size,
+            "modified": mtime,
+        }
+
+    def _film_saved(pd: Path, name: str) -> Optional[dict[str, Any]]:
+        p = pd / "artifacts" / f"{name}.json"
+        if not p.is_file():
+            return None
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    @router.get("/api/film/roster")
+    async def film_roster(stage: Optional[str] = None) -> dict[str, Any]:
+        try:
+            data = await asyncio.to_thread(api.film_company_roster, stage=stage)
+        except FileNotFoundError as exc:
+            # The roster file is installed separately; the desk shows a calm "not installed yet" state.
+            return {"installed": False, "divisions": [], "departments": [], "count": 0, "stage": stage,
+                    "reason": str(exc)}
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+        return {**data, "installed": True}
+
+    @router.get("/api/film/roster/{dept_id}")
+    async def film_roster_department(dept_id: str) -> dict[str, Any]:
+        if not dept_id or any(ch in dept_id for ch in "/\\:") or ".." in dept_id:
+            raise HTTPException(status_code=400, detail="invalid department id")
+        try:
+            return await asyncio.to_thread(api.film_company_roster, department=dept_id, include_card=True)
+        except ValueError as exc:
+            if str(exc).startswith("no department"):
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            _raise_http_for_error(exc)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+    @router.get("/api/film/templates")
+    async def film_templates() -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(api.film_templates)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+    @router.get("/api/film/{project_id}/bible")
+    async def film_bible(project_id: str) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        bible = _film_saved(pd, "production_bible")
+        if bible is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{project_id} has no production_bible yet (bible stage); see film_templates",
+            )
+        refs: list[Any] = []
+        for group in ("cast", "locations", "props"):
+            for item in bible.get(group) or []:
+                if isinstance(item, dict):
+                    refs.extend(item.get("reference_images") or [])
+        files = {str(r): _film_file_url(pd, project_id, r) for r in refs}
+        return {
+            "project_id": project_id,
+            "bible": bible,
+            "has_shot_specs": (pd / "artifacts" / "shot_specs.json").is_file(),
+            "files": files,
+        }
+
+    @router.get("/api/film/{project_id}/resolve")
+    async def film_resolve(project_id: str) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        try:
+            data = await asyncio.to_thread(api.film_resolve_shots, project_id)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+        files: dict[str, Optional[str]] = {}
+        keyframes: dict[str, str] = {}
+        for shot in data.get("shots") or []:
+            for ref in (shot.get("_refs") or {}).get("images") or []:
+                files.setdefault(str(ref), _film_file_url(pd, project_id, ref))
+            sid = str(shot.get("id") or "")
+            candidates = [(shot.get("generation") or {}).get("keyframe")]
+            candidates += [f"assets/keyframes/{sid}{ext}" for ext in _FILM_KEYFRAME_EXT] if sid else []
+            for cand in candidates:
+                url = _film_file_url(pd, project_id, cand)
+                if url:
+                    keyframes[sid] = url
+                    break
+        return {**data, "files": files, "keyframes": keyframes}
+
+    @router.get("/api/film/{project_id}/compile")
+    async def film_compile(
+        project_id: str,
+        aspect: Optional[str] = None,
+        shot_ids: Optional[list[str]] = Query(default=None),
+    ) -> dict[str, Any]:
+        _require_project_dir(project_id)
+        try:
+            return await asyncio.to_thread(
+                api.film_compile_shots, project_id, shot_ids=shot_ids or None, aspect=aspect, save=False
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+    @router.get("/api/film/{project_id}/continuity")
+    async def film_continuity(project_id: str) -> dict[str, Any]:
+        _require_project_dir(project_id)
+        try:
+            return await asyncio.to_thread(api.film_continuity_check, project_id, save=False)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+    @router.get("/api/film/{project_id}/office")
+    async def film_office(project_id: str, include_alternates: bool = False) -> dict[str, Any]:
+        _require_project_dir(project_id)
+        try:
+            return await asyncio.to_thread(
+                api.film_production_office, project_id, include_alternates=include_alternates, save=False
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+    @router.get("/api/film/{project_id}/deliverables")
+    async def film_deliverables(project_id: str) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        try:
+            plan = await asyncio.to_thread(api.film_deliverables_plan, project_id, render=False, save=False)
+        except Exception as exc:  # noqa: BLE001
+            saved = _film_saved(pd, "deliverables_plan")
+            if isinstance(exc, api.StudioError) and saved is not None:
+                return {**saved, "source": "saved", "planner_note": str(exc)}
+            _raise_http_for_error(exc)
+        return {**plan, "source": "planned"}
+
+    @router.post("/api/film/{project_id}/quote/{shot_id}")
+    async def film_quote(project_id: str, shot_id: str, body: Optional[FilmQuoteRequest] = None) -> dict[str, Any]:
+        _require_project_dir(project_id)
+        use_alternates = bool(body.use_alternates) if body is not None else False
+        try:
+            return await asyncio.to_thread(api.film_quote_shot, project_id, shot_id, use_alternates=use_alternates)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+    @router.get("/api/film/{project_id}/qc")
+    async def film_qc_latest(project_id: str) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+
+        def _renders() -> list[str]:
+            out: list[str] = []
+            for sub in ("renders", "assets"):
+                base = pd / sub
+                if not base.is_dir():
+                    continue
+                for p in sorted(base.rglob("*")):
+                    if "components" in p.relative_to(pd).parts:
+                        continue
+                    if p.is_file() and p.suffix.lower() in _FILM_RENDER_EXT:
+                        out.append(p.relative_to(pd).as_posix())
+                    if len(out) >= 100:
+                        return out
+            return out
+
+        renders = await asyncio.to_thread(_renders)
+        return {"project_id": project_id, "report": _film_saved(pd, "qc_report"), "renders": renders}
+
+    @router.post("/api/film/{project_id}/qc")
+    async def film_qc_run(project_id: str, body: FilmQcRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        target = _film_project_file(pd, body.file, what="file to check")
+        try:
+            report = await asyncio.to_thread(api.film_qc, str(target), project_id=project_id, spec=body.spec)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+        _notify(project_id)
+        return report
+
+    @router.get("/api/film/{project_id}/animatic")
+    async def film_animatic_latest(project_id: str) -> dict[str, Any]:
+        """The timing plan (no render) plus the last rendered animatic, if there is one."""
+        pd = _require_project_dir(project_id)
+        try:
+            plan = await asyncio.to_thread(api.film_animatic, project_id, plan_only=True)
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+        return {**plan, "video": _film_media(pd, project_id, pd / "renders" / "animatic.mp4")}
+
+    @router.post("/api/film/{project_id}/animatic")
+    async def film_animatic_render(project_id: str, body: Optional[FilmAnimaticRequest] = None) -> dict[str, Any]:
+        """Render renders/animatic.mp4 (free, FFmpeg); an earlier one moves to components/."""
+        pd = _require_project_dir(project_id)
+        req = body or FilmAnimaticRequest()
+        audio = str(_film_project_file(pd, req.audio_path, what="audio track")) if req.audio_path else None
+        try:
+            data = await asyncio.to_thread(
+                api.film_animatic, project_id, audio_path=audio, aspect=req.aspect, plan_only=req.plan_only
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+        if not req.plan_only:
+            _notify(project_id)
+        return {**data, "video": _film_media(pd, project_id, data.get("path"))}
 
     # ---- Secure Preview Route ---------------------------------------------
 

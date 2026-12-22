@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/qc_report",
+  "title": "QC Report",
+  "description": "Technical quality control of a rendered file, the way a broadcast QC engineer checks a master: stream probe, spec conformance, loudness and true peak, black, freeze, silence, photosensitive flash and video range. Filled in by tools/analysis/film_qc.py. `passed` is true when no blocker-severity check failed.",
+  "type": "object",
+  "required": [
+    "version",
+    "passed",
+    "checks"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "passed": {
+      "type": "boolean",
+      "description": "True when no check with severity 'blocker' failed. Failed warnings and notes do not change it."
+    },
+    "file": {
+      "type": "string",
+      "description": "Path of the file that was checked."
+    },
+    "spec": {
+      "type": "object",
+      "description": "What the file was checked against: the caller's spec merged over the defaults.",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration_tolerance_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "video_codec": {
+          "type": "string"
+        },
+        "audio_required": {
+          "type": "boolean"
+        },
+        "sample_rate": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "loudness_target_lufs": {
+          "type": "number"
+        },
+        "loudness_tolerance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "true_peak_max_db": {
+          "type": "number"
+        },
+        "allow_black_head_tail_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "description": "What ffprobe read from the container and its first video and audio streams. A field is null when the stream or value is absent.",
+      "properties": {
+        "duration_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "height": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fps": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "video_codec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pix_fmt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "audio_codec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sample_rate": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "channels": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "bitrate": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Overall container bit rate in bits per second."
+        },
+        "format_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_video": {
+          "type": "boolean"
+        },
+        "has_audio": {
+          "type": "boolean"
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Counts of failed checks by severity.",
+      "properties": {
+        "checks_run": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blockers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "required": [
+        "name",
+        "passed",
+        "severity",
+        "measured",
+        "expected",
+        "message"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "blocker",
+            "warning",
+            "note"
+          ],
+          "description": "On a failed check: how bad the failure is. On a passed check: the worst severity the check can raise."
+        },
+        "measured": {
+          "description": "What was measured (number, string, object or null when it could not be measured)."
+        },
+        "expected": {
+          "description": "The limit or value the measurement was held against."
+        },
+        "message": {
+          "type": "string"
+        },
+        "at_s": {
+          "type": "array",
+          "description": "Timestamps in seconds where the problem starts.",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

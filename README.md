@@ -9,7 +9,7 @@
 
 # Monebod
 
-**Agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production system — 30 pipelines, 7 Master Guide stacks, Website & Mobile App builders, `monebod` CLI, `monebod` MCP server, and `Monebod Studio` (`:4750`).**
+**Agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production system — 31 pipelines (including a full film company), 7 Master Guide stacks, Website & Mobile App builders, `monebod` CLI, `monebod` MCP server, and `Monebod Studio` (`:4750`).**
 
 <p align="center">
   <a href="#start-from-a-video-you-already-love">Paste A Video</a> &nbsp;·&nbsp;
@@ -364,12 +364,13 @@ Want more? See the full **[Prompt Gallery](PROMPT_GALLERY.md)** for tested promp
 
 ---
 
-## Pipelines (All 30)
+## Pipelines (All 31)
 
 Each pipeline is a complete production workflow in `pipeline_defs/*.yaml`, covering video, 3D worlds, interactive relighting, sprites/2D games, CV telemetry, geospatial maps, print/Maison, websites, and mobile apps:
 
 | # | Pipeline | What It Produces | Best For |
 |---|---|---|---|
+| 0 | **`campaign-film`** | A full campaign run like a film company: hero film, cutdowns, platform versions, key art, QC and publishing plan, every shot directed to the atomic detail | Brand campaigns, ad films, launch films |
 | 1 | **`animated-explainer`** | AI-generated explainer with research, narration, visuals, music | Educational content, tutorials, topic breakdowns |
 | 2 | **`animation`** | Motion graphics, kinetic typography, animated sequences | Social media, product demos, abstract concepts |
 | 3 | **`motion-canvas-explainer`** | Motion Canvas generator choreography + HyperFrames + Remotion | Technical & mathematical explainers |

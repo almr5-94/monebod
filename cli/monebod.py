@@ -70,6 +70,8 @@ web_app = typer.Typer(no_args_is_help=True, help="Website builder shortcuts (sca
 mobile_app = typer.Typer(no_args_is_help=True, help="Mobile app builder shortcuts (scaffold, assets, qa, export).")
 app.add_typer(web_app, name="web")
 app.add_typer(mobile_app, name="mobile")
+film_app = typer.Typer(no_args_is_help=True, help="Film company: roster, shots, office, continuity, deliverables, QC.")
+app.add_typer(film_app, name="film")
 
 
 def _out(data: Any) -> None:
@@ -909,6 +911,84 @@ def version() -> None:
     """Print the Monebod version and package name as JSON."""
     _out({"name": "monebod", "version": "0.2.0", "studio": "Monebod Studio"})
 
+
+# ---------------------------------------------------------------- film company
+@film_app.command("roster")
+def film_roster(stage: Optional[str] = typer.Option(None, "--stage"),
+                department: Optional[str] = typer.Option(None, "--department", "-d"),
+                card: bool = typer.Option(False, "--card", help="Print the department's full role card")) -> None:
+    """Divisions and departments; one department with --department, its role card with --card."""
+    res = _guard(api.film_company_roster, stage=stage, department=department, include_card=card)
+    if card and department:
+        typer.echo(res["department"].get("card_text", ""))
+        return
+    _out(res)
+
+
+@film_app.command("templates")
+def film_templates_cmd() -> None:
+    """A worked production bible and shot sheet to copy."""
+    _out(api.film_templates())
+
+
+@film_app.command("resolve")
+def film_resolve(project_id: str) -> None:
+    """Every shot with every atomic field filled, plus gaps and studio defaults."""
+    _out(_guard(api.film_resolve_shots, project_id))
+
+
+@film_app.command("compile")
+def film_compile(project_id: str, shot: Optional[list[str]] = typer.Option(None, "--shot"),
+                 aspect: Optional[str] = typer.Option(None, "--aspect")) -> None:
+    """Word-for-word Flow and Runway requests per shot (spends nothing)."""
+    _out(_guard(api.film_compile_shots, project_id, shot_ids=shot or None, aspect=aspect))
+
+
+@film_app.command("quote")
+def film_quote(project_id: str, shot_id: str, alternates: bool = typer.Option(False, "--alternates")) -> None:
+    """Quote every paid request one shot needs (spends nothing)."""
+    _out(_guard(api.film_quote_shot, project_id, shot_id, use_alternates=alternates))
+
+
+@film_app.command("continuity")
+def film_continuity(project_id: str) -> None:
+    """The script supervisor's continuity report."""
+    res = _guard(api.film_continuity_check, project_id)
+    _out(res)
+    if not res.get("passed"):
+        raise typer.Exit(1)
+
+
+@film_app.command("office")
+def film_office(project_id: str, alternates: bool = typer.Option(False, "--alternates")) -> None:
+    """Budget, shoot days, call sheets and elections owed (spends nothing)."""
+    _out(_guard(api.film_production_office, project_id, include_alternates=alternates))
+
+
+@film_app.command("deliverables")
+def film_deliverables(project_id: str, render: bool = typer.Option(False, "--render"),
+                      master: Optional[str] = typer.Option(None, "--master")) -> None:
+    """Masters, cutdowns and platform versions; --render cuts them from --master."""
+    _out(_guard(api.film_deliverables_plan, project_id, render=render, master_path=master))
+
+
+@film_app.command("qc")
+def film_qc_cmd(file: str, project_id: Optional[str] = typer.Option(None, "--project"),
+                spec: Optional[str] = typer.Option(None, "--spec", help="JSON text or a path")) -> None:
+    """Technical QC of a rendered file."""
+    res = _guard(api.film_qc, file, project_id=project_id, spec=_json_arg(spec))
+    _out(res)
+    if not res.get("passed"):
+        raise typer.Exit(1)
+
+
+@film_app.command("animatic")
+def film_animatic_cmd(project_id: str,
+                      audio: Optional[str] = typer.Option(None, "--audio", help="scratch read or temp track"),
+                      aspect: Optional[str] = typer.Option(None, "--aspect", help="e.g. 16:9 or 9:16"),
+                      plan_only: bool = typer.Option(False, "--plan-only", help="timing plan, no render")) -> None:
+    """The storyboard played back at the cut's timing (free): renders/animatic.mp4."""
+    _out(_guard(api.film_animatic, project_id, audio_path=audio, aspect=aspect, plan_only=plan_only))
 
 def main() -> None:
     app()

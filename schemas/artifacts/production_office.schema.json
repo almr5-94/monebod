@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/production_office",
+  "title": "Production Office",
+  "description": "Budget, shoot order, call sheets and the elections still needed before anything is spent.",
+  "type": "object",
+  "required": [
+    "version",
+    "budget",
+    "schedule",
+    "call_sheets"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "shot_id": {
+                "type": "string"
+              },
+              "department": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "flow_credits": {
+                "type": "number"
+              },
+              "runway_credits": {
+                "type": "number"
+              },
+              "usd": {
+                "type": "number"
+              },
+              "free": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "item"
+            ]
+          }
+        },
+        "totals": {
+          "type": "object",
+          "properties": {
+            "flow_credits": {
+              "type": "number"
+            },
+            "runway_credits": {
+              "type": "number"
+            },
+            "usd": {
+              "type": "number"
+            },
+            "free_items": {
+              "type": "integer"
+            },
+            "paid_items": {
+              "type": "integer"
+            }
+          }
+        },
+        "ceiling": {
+          "type": "object",
+          "properties": {
+            "flow_credits": {
+              "type": "number"
+            },
+            "runway_credits": {
+              "type": "number"
+            },
+            "usd": {
+              "type": "number"
+            }
+          }
+        },
+        "within_ceiling": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "lines",
+        "totals"
+      ]
+    },
+    "schedule": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "day": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              },
+              "shots": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "location_id": {
+                "type": "string"
+              },
+              "cast": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "why_grouped": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "shots"
+            ]
+          }
+        }
+      },
+      "required": [
+        "days"
+      ]
+    },
+    "call_sheets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer"
+          },
+          "location": {
+            "type": "string"
+          },
+          "time_of_day": {
+            "type": "string"
+          },
+          "cast": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cast_id": {
+                  "type": "string"
+                },
+                "wardrobe_set": {
+                  "type": "string"
+                },
+                "references": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "props": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "shot_id": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "duration_s": {
+                  "type": "number"
+                },
+                "references": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "day",
+          "shots"
+        ]
+      }
+    },
+    "elections_needed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "shots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

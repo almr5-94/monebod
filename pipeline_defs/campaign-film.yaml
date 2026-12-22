@@ -1,0 +1,587 @@
+name: campaign-film
+version: "1.0"
+description: >
+  One brief in, a complete campaign out: a hero film, its cutdowns, every platform version,
+  key art and a publishing and ads plan, run like a full film company. A production bible
+  fixes the world once (brand, story, look, cast, locations, props, sound, deliverables);
+  the storyboard directs every shot to the atomic detail (camera, lens, composition,
+  blocking, performance, light, atmosphere, design, sound, edit, grade, text, generation
+  route, continuity, QC); a production office budgets, schedules and puts every paid call
+  to the owner before the shoot. Storyboard frames are made free with Nano Banana 3 before
+  any video credit is spent. Generation runs on BOTH Google Flow and Runway MCP. Posting
+  and ad spend stay the owner's own press.
+category: cinematic
+stability: beta
+default_checkpoint_policy: guided
+
+# Reference video input support (same analysis set as the cinematic pipeline)
+reference_input:
+  supported: true
+  analysis_depth: deep
+  analysis_tools:
+    - video_analyzer
+    - transcript_fetcher
+    - video_downloader
+    - scene_detect
+    - frame_sampler
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/campaign-film/executive-producer
+  # 0 on purpose: Google Flow credits and Runway credits are not dollars from this budget.
+  # They are budgeted line by line in the production_office stage (production_office.budget
+  # and production_bible.production.budget_flow_credits / budget_runway_credits) and every
+  # paid call is approved there by the owner before the shoot.
+  budget_default_usd: 0
+  max_revisions_per_stage: 3
+  max_send_backs: 3
+
+extensions:
+  custom_scripts: false
+  custom_playbooks: true
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/campaign-film/executive-producer
+  - pipelines/campaign-film/brief-director
+  - pipelines/campaign-film/development-director
+  - pipelines/campaign-film/bible-director
+  - pipelines/campaign-film/script-director
+  - pipelines/campaign-film/storyboard-director
+  - pipelines/campaign-film/production-office-director
+  - pipelines/campaign-film/shoot-director
+  - pipelines/campaign-film/dailies-director
+  - pipelines/campaign-film/edit-director
+  - pipelines/campaign-film/sound-director
+  - pipelines/campaign-film/compose-director
+  - pipelines/campaign-film/deliverables-director
+  - pipelines/campaign-film/qc-director
+  - pipelines/campaign-film/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+  - meta/animation-runtime-selector
+  - meta/taste-direction
+
+compatible_playbooks:
+  recommended:
+    - premium-minimalist
+    - clean-professional
+  also_works:
+    - flat-motion-graphics
+  custom_allowed: true
+
+stages:
+  - name: brief
+    skill: pipelines/campaign-film/brief-director
+    optional_artifacts_in:
+      - video_analysis_brief
+      - source_media_review
+    produces:
+      - brief
+      - research_brief
+    tools_available:
+      - video_analyzer
+      - transcript_fetcher
+      - video_downloader
+      - scene_detect
+      - frame_sampler
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - The brief names one audience, one message and one call to action in the owner's own words
+      - Every owner-supplied asset (logo, product shots, footage, voice) is listed with its path
+      - Deliverables are named per platform with aspect ratio and duration, not "social versions"
+      - Research cites real sources with URLs; no claim is presented as confirmed without one
+      - Nothing in the brief asks to imitate a real person, brand or existing film
+    success_criteria:
+      - Schema-valid brief and research_brief artifacts
+      - brief.target_duration_seconds and brief.target_platform are set
+      - research_brief.sources has at least 5 entries, each with a URL
+      - research_brief.angles_discovered has at least 3 distinct angles
+
+  - name: development
+    skill: pipelines/campaign-film/development-director
+    required_artifacts_in:
+      - brief
+      - research_brief
+    optional_artifacts_in:
+      - video_analysis_brief
+      - source_media_review
+    produces:
+      - proposal_packet
+      - decision_log
+    optional_tools:
+      - google_flow_image
+    tools_available:
+      - google_flow_image
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - At least 3 concepts with different emotional arcs, each traceable to a research angle
+      - render_runtime was put to the owner with both runtimes presented, and the choice is logged
+      - Music plan is resolved through music_library, music_search and music_generation in that order
+      - Provider plan uses BOTH Google Flow and Runway MCP, with Nano Banana 3 as the only Flow image model
+      - Cost estimate separates Flow credits, Runway credits and USD, and shows what free options saved
+      - Ad and campaign copy carries no numbered feature or architecture slogans
+    success_criteria:
+      - Schema-valid proposal_packet artifact with approval.status recorded
+      - proposal_packet.concept_options has at least 3 entries
+      - proposal_packet.production_plan.render_runtime is set and a render_runtime_selection decision exists
+      - decision_log has one entry per election with every option considered
+
+  - name: bible
+    skill: pipelines/campaign-film/bible-director
+    required_artifacts_in:
+      - proposal_packet
+    optional_artifacts_in:
+      - brief
+      - research_brief
+      - decision_log
+    produces:
+      - production_bible
+    optional_tools:
+      - google_flow_image
+      - google_flow_studio
+      - bg_remove
+      - image_crop
+      - frame_sampler
+    tools_available:
+      - google_flow_image
+      - google_flow_studio
+      - bg_remove
+      - image_crop
+      - frame_sampler
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every cast member is invented, licensed or owner-supplied; none resembles a real person
+      - Every cast member has a face-gated reference sheet and a Flow @Character id
+      - Look fixes aspect ratio, fps, default lens, aperture, shutter angle and a beat-by-beat color script
+      - Every location has a light baseline with key direction, Kelvin, quality and motivation
+      - Every hero prop has reference images and every state it appears in
+      - Deliverables list every master, cutdown length, platform and caption language
+      - Typography for Arabic text pins Latin digits (ar-KW-u-nu-latn)
+    success_criteria:
+      - Schema-valid production_bible artifact
+      - Every cast[].reference_images path exists on disk and passed the face gate
+      - Every cast[] with origin "invented" has flow_character_id set
+      - production.budget_flow_credits and production.budget_runway_credits are set
+
+  - name: script
+    skill: pipelines/campaign-film/script-director
+    required_artifacts_in:
+      - proposal_packet
+      - production_bible
+    optional_artifacts_in:
+      - brief
+      - research_brief
+    produces:
+      - script
+    optional_tools:
+      - piper_tts
+      - tts_selector
+      - transcriber
+    tools_available:
+      - piper_tts
+      - tts_selector
+      - transcriber
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every section maps to one beat of the bible color script and one story purpose
+      - Dialogue and VO fit the timing at the bible voice pace; a scratch read proves it
+      - Every on-screen claim is a genuine buyer fact or is cut; no numbered feature slogans
+      - Every number in the script, Arabic lines included, uses Latin digits
+    success_criteria:
+      - Schema-valid script artifact
+      - script.total_duration_seconds is within 10 percent of brief.target_duration_seconds
+      - Sections are contiguous with no gaps or overlaps
+
+  - name: storyboard
+    skill: pipelines/campaign-film/storyboard-director
+    required_artifacts_in:
+      - script
+      - production_bible
+    optional_artifacts_in:
+      - proposal_packet
+    produces:
+      - shot_specs
+    optional_tools:
+      - film_shot_compiler
+      - continuity_check
+      - google_flow_image
+      - google_flow_studio
+      - frame_sampler
+    tools_available:
+      - film_shot_compiler
+      - continuity_check
+      - google_flow_image
+      - google_flow_studio
+      - frame_sampler
+      - animatic
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every shot resolves (film_resolve_shots) to a full atomic spec with no unset required field
+      - Every shot has a story_purpose and a beat, and the shot durations sum to the script duration
+      - Screen direction and axis side hold across every cut unless a crossing is motivated and noted
+      - Every shot with a person has qc.face_gate true and a cast_id that exists in the bible
+      - Every storyboard frame was made with Nano Banana 3 at 0 credits before any video credit was spent
+      - continuity_check reports no blocker on the shot list
+    success_criteria:
+      - Schema-valid shot_specs artifact
+      - Every shots[].scene_id exists in scenes[] and every scenes[].location_id exists in the bible
+      - Every shot has generation.route set and generation.keyframe pointing at a storyboard frame on disk
+      - film_compile_shots returns a Flow or Runway request for every generated shot
+
+  - name: production_office
+    skill: pipelines/campaign-film/production-office-director
+    required_artifacts_in:
+      - shot_specs
+      - production_bible
+    optional_artifacts_in:
+      - proposal_packet
+      - script
+    produces:
+      - production_office
+      - decision_log
+    optional_tools:
+      - production_office
+      - film_shot_compiler
+    tools_available:
+      - production_office
+      - film_shot_compiler
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every generated shot has a budget line with provider, model, operation, count and credits
+      - Free routes (stock, archive, motion graphics, Nano Banana 3 frames) are used wherever they can serve
+      - Totals sit within the bible ceiling, or the overrun is put to the owner as a question
+      - The schedule groups shots by location, cast and time of day, and every group says why
+      - Every paid call has a prepare_flow_call or prepare_runway_call quote and an owner yes recorded with record_election
+      - The plan uses BOTH Google Flow and Runway MCP (check_dual_provider_coverage)
+    success_criteria:
+      - Schema-valid production_office artifact
+      - production_office.budget.within_ceiling is true or an owner decision covers the overrun
+      - Every shot in shot_specs appears in exactly one schedule day and one call sheet
+      - Every elections_needed entry has a matching election_id in the decision log
+
+  - name: shoot
+    skill: pipelines/campaign-film/shoot-director
+    required_artifacts_in:
+      - shot_specs
+      - production_office
+      - production_bible
+    optional_artifacts_in:
+      - decision_log
+    produces:
+      - asset_manifest
+    optional_tools:
+      - film_shot_compiler
+      - google_flow_image
+      - google_flow_video
+      - google_flow_studio
+      - pexels_video
+      - pixabay_video
+      - pexels_image
+      - frame_sampler
+      - bg_remove
+      - upscale
+      - video_trimmer
+    tools_available:
+      - film_shot_compiler
+      - google_flow_image
+      - google_flow_video
+      - google_flow_studio
+      - pexels_video
+      - pixabay_video
+      - pexels_image
+      - frame_sampler
+      - bg_remove
+      - upscale
+      - video_trimmer
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Every generated clip started from an approved keyframe (keyframe-first), never a bare text prompt
+      - Every paid call carries the election_id from the production office; no call ran without one
+      - Every frame with a person passed the face gate; failures were re-seeded, never retouched
+      - Every clip records its source beside it (tool plus media or job id), model and seed
+      - Rejected takes were moved to components/, never deleted or overwritten
+      - Cast consistency comes from @Character entities and the bible references, not prompt wording
+    success_criteria:
+      - Schema-valid asset_manifest artifact
+      - Every shot in shot_specs has at least one accepted take in asset_manifest
+      - Every referenced file exists on disk and every generated asset has model, seed and source recorded
+      - Spend matches the production office budget within the approved ceiling
+
+  - name: dailies
+    skill: pipelines/campaign-film/dailies-director
+    required_artifacts_in:
+      - asset_manifest
+      - shot_specs
+    optional_artifacts_in:
+      - production_bible
+      - production_office
+    produces:
+      - continuity_report
+    optional_tools:
+      - continuity_check
+      - frame_sampler
+      - scene_detect
+      - visual_qa
+      - audio_probe
+    tools_available:
+      - continuity_check
+      - frame_sampler
+      - scene_detect
+      - visual_qa
+      - audio_probe
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Wardrobe, prop state, hand, eyeline and screen direction match across every cut pair
+      - Light direction and Kelvin match the scene baseline within each scene
+      - Every take shows what qc.must_show lists and nothing in qc.must_not_show
+      - Every blocker names the shot, the rule, and the fix (re-shoot, Aleph edit, or trim)
+    success_criteria:
+      - Schema-valid continuity_report artifact
+      - continuity_report.checked_shots equals the number of shots in shot_specs
+      - continuity_report.passed is true, or every blocker has a re-shoot recorded in asset_manifest
+
+  - name: edit
+    skill: pipelines/campaign-film/edit-director
+    required_artifacts_in:
+      - shot_specs
+      - asset_manifest
+      - continuity_report
+    optional_artifacts_in:
+      - script
+      - production_bible
+      - proposal_packet
+    produces:
+      - edit_decisions
+    optional_tools:
+      - video_trimmer
+      - frame_sampler
+      - scene_detect
+      - audio_energy
+    tools_available:
+      - video_trimmer
+      - frame_sampler
+      - scene_detect
+      - audio_energy
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every cut follows its shot's edit.cut_on and transition, or the change is noted with a reason
+      - Hero shots and the payoff get room; the reveal is not compressed
+      - Runtime matches the script within one second
+      - render_runtime in edit_decisions matches proposal_packet; a silent swap is CRITICAL
+    success_criteria:
+      - Schema-valid edit_decisions artifact
+      - Every cut source exists in asset_manifest and the cuts cover the full runtime with no gaps
+
+  - name: sound
+    skill: pipelines/campaign-film/sound-director
+    required_artifacts_in:
+      - edit_decisions
+      - shot_specs
+    optional_artifacts_in:
+      - script
+      - production_bible
+      - asset_manifest
+    produces:
+      - mix_report
+    required_tools:
+      - audio_mixer
+    optional_tools:
+      - music_library
+      - pixabay_music
+      - freesound_music
+      - music_gen
+      - piper_tts
+      - tts_selector
+      - google_flow_studio
+      - audio_enhance
+      - audio_probe
+      - transcriber
+    tools_available:
+      - audio_mixer
+      - music_library
+      - pixabay_music
+      - freesound_music
+      - music_gen
+      - piper_tts
+      - tts_selector
+      - google_flow_studio
+      - audio_enhance
+      - audio_probe
+      - transcriber
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Music came from music_library, then pixabay_music, then freesound_music, and paid generation only after an owner yes
+      - Every shot's dialogue, foley, sfx and ambience from shot_specs is present in a stem
+      - Music hit points land on the shot_specs music_cue hit_point_s within 2 frames
+      - Measured loudness and true peak meet the bible targets
+    success_criteria:
+      - Schema-valid mix_report artifact with dialogue or voiceover, music, sfx, ambience and mix stems
+      - mix_report.measured_lufs is within 1 LU of mix_report.target_lufs and true_peak_db is at or below the bible maximum
+      - Every music cue has source and licence recorded
+
+  - name: compose
+    skill: pipelines/campaign-film/compose-director
+    required_artifacts_in:
+      - edit_decisions
+      - mix_report
+      - asset_manifest
+    optional_artifacts_in:
+      - shot_specs
+      - production_bible
+      - proposal_packet
+    produces:
+      - render_report
+      - final_review
+    required_tools:
+      - video_compose
+    optional_tools:
+      - hyperframes_compose
+      - color_grade
+      - subtitle_gen
+      - video_stitch
+      - video_trimmer
+      - upscale
+      - ffmpeg_mastering
+      - audio_mixer
+      - google_flow_video
+    tools_available:
+      - video_compose
+      - hyperframes_compose
+      - color_grade
+      - subtitle_gen
+      - video_stitch
+      - video_trimmer
+      - upscale
+      - ffmpeg_mastering
+      - audio_mixer
+      - google_flow_video
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - The grade follows the bible look and color script; skin tones hold across cuts
+      - Titles and text use the bible typography and Latin digits, inside the safe area
+      - VFX cleanup listed in shot_specs is done on every shot that needs it
+      - render_runtime matches proposal_packet; a silent swap is CRITICAL
+      - The master is probed (duration, resolution, fps, codec, loudness) and matches the bible master spec
+    success_criteria:
+      - Schema-valid render_report and final_review artifacts
+      - The master file exists and passes ffprobe validation
+      - final_review.status is pass before the owner sees it
+
+  - name: deliverables
+    skill: pipelines/campaign-film/deliverables-director
+    required_artifacts_in:
+      - render_report
+      - production_bible
+    optional_artifacts_in:
+      - edit_decisions
+      - shot_specs
+      - mix_report
+    produces:
+      - deliverables_plan
+    optional_tools:
+      - deliverables_planner
+      - auto_reframe
+      - video_trimmer
+      - video_compose
+      - subtitle_gen
+      - ffmpeg_mastering
+      - google_flow_image
+      - image_crop
+      - page_render
+      - export_bundle
+    tools_available:
+      - deliverables_planner
+      - auto_reframe
+      - video_trimmer
+      - video_compose
+      - subtitle_gen
+      - ffmpeg_mastering
+      - google_flow_image
+      - image_crop
+      - page_render
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Every master, cutdown and platform version in the bible has a deliverable entry
+      - Every reframe keeps the subject and all text inside the platform safe area
+      - Every cutdown still tells the story and ends on the call to action
+      - Key art comes from hero frames, uses the bible typography and carries no numbered slogans
+    success_criteria:
+      - Schema-valid deliverables_plan artifact
+      - Every deliverable file exists with the planned aspect ratio and duration
+
+  - name: qc
+    skill: pipelines/campaign-film/qc-director
+    required_artifacts_in:
+      - deliverables_plan
+      - render_report
+    optional_artifacts_in:
+      - mix_report
+      - continuity_report
+      - shot_specs
+      - production_bible
+    produces:
+      - qc_report
+    optional_tools:
+      - film_qc
+      - audio_probe
+      - frame_sampler
+      - visual_qa
+      - transcriber
+    tools_available:
+      - film_qc
+      - audio_probe
+      - frame_sampler
+      - visual_qa
+      - transcriber
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every deliverable file was checked, not a sample
+      - Loudness, true peak, black frames, frozen frames, resolution, fps and duration all pass
+      - Captions match the spoken words, sit in the safe area and use Latin digits
+      - Every frame with a person passed the face gate in the final files
+    success_criteria:
+      - Schema-valid qc_report artifact
+      - qc_report.passed is true, or every failed check has a fix applied and re-checked
+
+  - name: publish
+    skill: pipelines/campaign-film/publish-director
+    required_artifacts_in:
+      - qc_report
+      - deliverables_plan
+    optional_artifacts_in:
+      - production_bible
+      - proposal_packet
+      - render_report
+    produces:
+      - publish_log
+    optional_tools:
+      - export_bundle
+    tools_available:
+      - export_bundle
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every deliverable has a platform, caption, schedule slot and status draft or pending_review
+      - Nothing was posted and no ad money was spent; posting and ad spend are the owner's press
+      - Ad copy speaks in outcomes, carries no numbered feature slogans and uses Latin digits
+      - The ads plan names audience, budget per day and duration as a proposal for the owner, not a launch
+    success_criteria:
+      - Schema-valid publish_log artifact
+      - Every publish_log entry has status draft or pending_review, never published
+      - The export bundle contains every deliverable, the captions and the plan

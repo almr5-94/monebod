@@ -27,6 +27,7 @@ import {
 import { AppGameMapSimulator } from "./views/AppGameMapSimulator";
 import { CommandHub } from "./views/CommandHub";
 import { CoProductionBoard } from "./views/CoProductionBoard";
+import { FilmCompanyDesk } from "./views/FilmCompanyDesk";
 import { NanoBananaLab } from "./views/NanoBananaLab";
 import { PrintQaDesk } from "./views/PrintQaDesk";
 import { ThreeDRelightViewport } from "./views/ThreeDRelightViewport";
@@ -38,6 +39,7 @@ const WORKBENCH_VIEWS: Record<WorkbenchId, React.ComponentType> = {
   "3d-relight": ThreeDRelightViewport,
   "print-qa": PrintQaDesk,
   "app-simulator": AppGameMapSimulator,
+  "film-company": FilmCompanyDesk,
 };
 
 const WORKBENCH_ICONS: Record<WorkbenchId, React.ReactNode> = {
@@ -47,6 +49,7 @@ const WORKBENCH_ICONS: Record<WorkbenchId, React.ReactNode> = {
   "3d-relight": <Box className="h-3.5 w-3.5" />,
   "print-qa": <Printer className="h-3.5 w-3.5" />,
   "app-simulator": <MonitorSmartphone className="h-3.5 w-3.5" />,
+  "film-company": <Clapperboard className="h-3.5 w-3.5" />,
 };
 
 function CommandPaletteModal() {
@@ -283,6 +286,12 @@ export function App() {
             ? "اتصال..."
             : "CONNECTING";
 
+  // When the rail is wider than the header, keep the active workbench in view instead of clipping it.
+  useEffect(() => {
+    const btn = document.querySelector<HTMLElement>(`nav[aria-label='Studio Workbenches'] button[data-workbench="${workbench}"]`);
+    btn?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [workbench]);
+
   const ActiveView = WORKBENCH_VIEWS[workbench];
 
   return (
@@ -330,7 +339,7 @@ export function App() {
           {/* 6 Workbench Switcher Buttons */}
           <nav
             aria-label="Studio Workbenches"
-            className="flex flex-1 items-center gap-1 overflow-x-auto py-0.5 lg:justify-center"
+            className="flex flex-1 items-center gap-1 overflow-x-auto py-0.5 lg:[justify-content:safe_center]"
           >
             {WORKBENCH_META.map((wb) => {
               const active = workbench === wb.id;

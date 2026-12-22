@@ -1,0 +1,893 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/shot_specs",
+  "title": "Shot Specs",
+  "description": "Atomic per-shot direction: story, camera, lens, composition, blocking, performance, light, atmosphere, design, VFX, sound, edit, grade, text, generation route, continuity and QC.",
+  "type": "object",
+  "required": [
+    "version",
+    "scenes",
+    "shots"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "bible": {
+      "type": "string",
+      "description": "Path of the production_bible this sheet obeys"
+    },
+    "scenes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "location_id": {
+            "type": "string"
+          },
+          "time_of_day": {
+            "type": "string",
+            "enum": [
+              "dawn",
+              "morning",
+              "midday",
+              "afternoon",
+              "golden_hour",
+              "sunset",
+              "blue_hour",
+              "dusk",
+              "night",
+              "interior"
+            ]
+          },
+          "weather": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "partly_cloudy",
+              "overcast",
+              "rain",
+              "drizzle",
+              "fog",
+              "mist",
+              "snow",
+              "dust",
+              "wind",
+              "storm",
+              "indoor"
+            ]
+          },
+          "story_purpose": {
+            "type": "string"
+          },
+          "cast": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wardrobe": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "cast_id -> wardrobe_set id for this scene"
+          },
+          "defaults": {
+            "type": "object",
+            "description": "Any shot field set once for every shot in the scene"
+          }
+        },
+        "required": [
+          "id",
+          "location_id"
+        ]
+      },
+      "minItems": 1
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scene_id": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "beat": {
+            "type": "string",
+            "enum": [
+              "hook",
+              "setup",
+              "problem",
+              "turn",
+              "reveal",
+              "proof",
+              "payoff",
+              "product",
+              "cta",
+              "brand_outro",
+              "montage",
+              "breath"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "hero",
+              "support",
+              "cutaway",
+              "insert",
+              "end_card"
+            ]
+          },
+          "story_purpose": {
+            "type": "string"
+          },
+          "duration_s": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 60
+          },
+          "description": {
+            "type": "string",
+            "description": "What we see, in one plain sentence"
+          },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "shot_size": {
+                "type": "string",
+                "enum": [
+                  "extreme_wide",
+                  "wide",
+                  "full",
+                  "medium_wide",
+                  "medium",
+                  "medium_close_up",
+                  "close_up",
+                  "extreme_close_up",
+                  "insert",
+                  "over_the_shoulder",
+                  "pov",
+                  "two_shot",
+                  "group"
+                ]
+              },
+              "angle": {
+                "type": "string",
+                "enum": [
+                  "eye_level",
+                  "low",
+                  "high",
+                  "dutch",
+                  "overhead",
+                  "worms_eye",
+                  "birds_eye",
+                  "shoulder_level",
+                  "hip_level"
+                ]
+              },
+              "height": {
+                "type": "string",
+                "enum": [
+                  "ground",
+                  "knee",
+                  "hip",
+                  "chest",
+                  "eye",
+                  "high",
+                  "overhead",
+                  "aerial"
+                ]
+              },
+              "movement": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "static",
+                      "pan",
+                      "tilt",
+                      "dolly_in",
+                      "dolly_out",
+                      "truck_left",
+                      "truck_right",
+                      "pedestal_up",
+                      "pedestal_down",
+                      "crane_up",
+                      "crane_down",
+                      "handheld",
+                      "steadicam",
+                      "gimbal",
+                      "orbit",
+                      "zoom_in",
+                      "zoom_out",
+                      "push_in",
+                      "pull_out",
+                      "whip_pan",
+                      "rack_focus",
+                      "drone",
+                      "dolly_zoom",
+                      "tracking"
+                    ]
+                  },
+                  "speed": {
+                    "type": "string",
+                    "enum": [
+                      "imperceptible",
+                      "slow",
+                      "medium",
+                      "fast",
+                      "snap"
+                    ]
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "string"
+                  },
+                  "end": {
+                    "type": "string"
+                  },
+                  "motivation": {
+                    "type": "string"
+                  }
+                }
+              },
+              "lens_mm": {
+                "type": "number",
+                "minimum": 8,
+                "maximum": 1200
+              },
+              "aperture_f": {
+                "type": "number",
+                "minimum": 0.7,
+                "maximum": 32
+              },
+              "focus": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string"
+                  },
+                  "rack_to": {
+                    "type": "string"
+                  }
+                }
+              },
+              "depth_of_field": {
+                "type": "string",
+                "enum": [
+                  "shallow",
+                  "medium",
+                  "deep"
+                ]
+              },
+              "shutter_angle": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 360
+              },
+              "fps": {
+                "type": "number"
+              },
+              "iso": {
+                "type": "integer"
+              },
+              "filtration": {
+                "type": "string"
+              },
+              "anamorphic": {
+                "type": "boolean"
+              }
+            }
+          },
+          "composition": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "rule_of_thirds",
+                  "centered",
+                  "symmetry",
+                  "leading_lines",
+                  "negative_space",
+                  "frame_within_frame",
+                  "golden_ratio",
+                  "diagonal",
+                  "layered_depth"
+                ]
+              },
+              "subject_position": {
+                "type": "string"
+              },
+              "headroom": {
+                "type": "string"
+              },
+              "lead_room": {
+                "type": "string"
+              },
+              "foreground": {
+                "type": "string"
+              },
+              "midground": {
+                "type": "string"
+              },
+              "background": {
+                "type": "string"
+              },
+              "screen_direction": {
+                "type": "string",
+                "enum": [
+                  "left_to_right",
+                  "right_to_left",
+                  "toward_camera",
+                  "away_from_camera",
+                  "neutral"
+                ]
+              },
+              "axis_side": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              }
+            }
+          },
+          "blocking": {
+            "type": "object",
+            "properties": {
+              "characters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "cast_id": {
+                      "type": "string"
+                    },
+                    "wardrobe_set": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "eyeline": {
+                      "type": "string"
+                    },
+                    "emotion": {
+                      "type": "string"
+                    },
+                    "micro_expression": {
+                      "type": "string"
+                    },
+                    "intensity": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5
+                    },
+                    "dialogue": {
+                      "type": "string"
+                    },
+                    "hands": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cast_id"
+                  ]
+                }
+              },
+              "extras": {
+                "type": "string"
+              },
+              "animals": {
+                "type": "string"
+              }
+            }
+          },
+          "lighting": {
+            "type": "object",
+            "properties": {
+              "setup": {
+                "type": "string",
+                "enum": [
+                  "high_key",
+                  "low_key",
+                  "natural",
+                  "practical",
+                  "silhouette",
+                  "rembrandt",
+                  "butterfly",
+                  "split",
+                  "loop",
+                  "broad",
+                  "short",
+                  "chiaroscuro",
+                  "overcast_soft",
+                  "golden_hour",
+                  "blue_hour",
+                  "night_neon"
+                ]
+              },
+              "key": {
+                "type": "object",
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "front",
+                      "front_left",
+                      "left",
+                      "back_left",
+                      "back",
+                      "back_right",
+                      "right",
+                      "front_right",
+                      "top",
+                      "under"
+                    ]
+                  },
+                  "quality": {
+                    "type": "string",
+                    "enum": [
+                      "hard",
+                      "soft",
+                      "diffused",
+                      "bounced"
+                    ]
+                  },
+                  "color_temp_k": {
+                    "type": "integer",
+                    "minimum": 1500,
+                    "maximum": 12000
+                  },
+                  "intensity": {
+                    "type": "string"
+                  }
+                }
+              },
+              "fill_ratio": {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?:1$"
+              },
+              "rim": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "color_temp_k": {
+                    "type": "integer"
+                  },
+                  "color": {
+                    "type": "string"
+                  }
+                }
+              },
+              "practicals": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "motivated_by": {
+                "type": "string"
+              },
+              "contrast": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "negative_fill": {
+                "type": "boolean"
+              }
+            }
+          },
+          "atmosphere": {
+            "type": "object",
+            "properties": {
+              "time_of_day": {
+                "type": "string",
+                "enum": [
+                  "dawn",
+                  "morning",
+                  "midday",
+                  "afternoon",
+                  "golden_hour",
+                  "sunset",
+                  "blue_hour",
+                  "dusk",
+                  "night",
+                  "interior"
+                ]
+              },
+              "weather": {
+                "type": "string",
+                "enum": [
+                  "clear",
+                  "partly_cloudy",
+                  "overcast",
+                  "rain",
+                  "drizzle",
+                  "fog",
+                  "mist",
+                  "snow",
+                  "dust",
+                  "wind",
+                  "storm",
+                  "indoor"
+                ]
+              },
+              "haze": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "light",
+                  "medium",
+                  "heavy"
+                ]
+              },
+              "particles": {
+                "type": "string"
+              },
+              "wind": {
+                "type": "string"
+              },
+              "season": {
+                "type": "string"
+              }
+            }
+          },
+          "production_design": {
+            "type": "object",
+            "properties": {
+              "set_dressing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "props": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "prop_id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "in_hand_of": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "prop_id"
+                  ]
+                }
+              },
+              "palette_override": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                }
+              },
+              "signage_text": {
+                "type": "string"
+              }
+            }
+          },
+          "vfx": {
+            "type": "object",
+            "properties": {
+              "needs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "cleanup": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "composite": {
+                "type": "string"
+              }
+            }
+          },
+          "sound": {
+            "type": "object",
+            "properties": {
+              "dialogue": {
+                "type": "string"
+              },
+              "vo_line": {
+                "type": "string"
+              },
+              "ambience": {
+                "type": "string"
+              },
+              "foley": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sfx": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "cue": {
+                      "type": "string"
+                    },
+                    "at_s": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "cue"
+                  ]
+                }
+              },
+              "music_cue": {
+                "type": "object",
+                "properties": {
+                  "cue_id": {
+                    "type": "string"
+                  },
+                  "mood": {
+                    "type": "string"
+                  },
+                  "hit_point_s": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          },
+          "edit": {
+            "type": "object",
+            "properties": {
+              "transition_in": {
+                "type": "string",
+                "enum": [
+                  "cut",
+                  "hard_cut",
+                  "match_cut",
+                  "graphic_match",
+                  "j_cut",
+                  "l_cut",
+                  "dissolve",
+                  "fade_in",
+                  "fade_out",
+                  "dip_to_black",
+                  "whip",
+                  "smash_cut",
+                  "jump_cut",
+                  "cross_cut",
+                  "invisible_cut",
+                  "none"
+                ]
+              },
+              "transition_out": {
+                "type": "string",
+                "enum": [
+                  "cut",
+                  "hard_cut",
+                  "match_cut",
+                  "graphic_match",
+                  "j_cut",
+                  "l_cut",
+                  "dissolve",
+                  "fade_in",
+                  "fade_out",
+                  "dip_to_black",
+                  "whip",
+                  "smash_cut",
+                  "jump_cut",
+                  "cross_cut",
+                  "invisible_cut",
+                  "none"
+                ]
+              },
+              "cut_on": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "beat",
+                  "look",
+                  "sound",
+                  "line",
+                  "movement",
+                  "stillness"
+                ]
+              },
+              "pace": {
+                "type": "string",
+                "enum": [
+                  "held",
+                  "measured",
+                  "brisk",
+                  "rapid"
+                ]
+              },
+              "speed_ramp": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "grade": {
+            "type": "object",
+            "properties": {
+              "lut": {
+                "type": "string"
+              },
+              "look_note": {
+                "type": "string"
+              },
+              "exposure": {
+                "type": "string"
+              },
+              "saturation": {
+                "type": "string"
+              },
+              "temperature_shift": {
+                "type": "string"
+              }
+            }
+          },
+          "text": {
+            "type": "object",
+            "properties": {
+              "supertitle": {
+                "type": "string"
+              },
+              "caption": {
+                "type": "string"
+              },
+              "lower_third": {
+                "type": "string"
+              },
+              "legal": {
+                "type": "string"
+              }
+            }
+          },
+          "generation": {
+            "type": "object",
+            "properties": {
+              "route": {
+                "type": "string",
+                "enum": [
+                  "flow_keyframe_then_i2v",
+                  "flow_r2v",
+                  "flow_t2v",
+                  "flow_image_only",
+                  "runway_gen45",
+                  "runway_seedance",
+                  "runway_aleph_edit",
+                  "runway_multishot",
+                  "stock_footage",
+                  "archive",
+                  "3d_render",
+                  "motion_graphics",
+                  "supplied_footage"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "keyframe": {
+                "type": "string",
+                "description": "Start-frame image path, once made"
+              },
+              "end_frame": {
+                "type": "string"
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Asset paths or @Character ids handed to the model"
+              },
+              "seed": {
+                "type": "integer"
+              },
+              "negative": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "election_id": {
+                "type": "string"
+              },
+              "stock_query": {
+                "type": "string"
+              }
+            }
+          },
+          "continuity": {
+            "type": "object",
+            "properties": {
+              "follows": {
+                "type": "string"
+              },
+              "matches": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "qc": {
+            "type": "object",
+            "properties": {
+              "face_gate": {
+                "type": "boolean"
+              },
+              "must_show": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "must_not_show": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "scene_id",
+          "duration_s",
+          "description"
+        ]
+      },
+      "minItems": 1
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

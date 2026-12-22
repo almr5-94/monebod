@@ -79,7 +79,7 @@ The intelligence is in the skills, not in improvised code. An agent that reads t
 
 ## What Monebod Is
 
-Monebod is an instruction-driven omnimedia production system spanning 30 pipelines, 7 Master Guide technical stacks, `monebod` CLI, the `monebod` MCP server, and `Monebod Studio` (`:4750`). The AI agent IS the intelligence — it reads instructions (pipeline manifests + stage director skills + meta skills) and drives the pipeline using tools.
+Monebod is an instruction-driven omnimedia production system spanning 31 pipelines (including the `campaign-film` film company), 7 Master Guide technical stacks, `monebod` CLI, the `monebod` MCP server, and `Monebod Studio` (`:4750`). The AI agent IS the intelligence — it reads instructions (pipeline manifests + stage director skills + meta skills) and drives the pipeline using tools.
 
 ```
 Agent reads pipeline manifest (YAML) -> reads stage director skill (MD)
@@ -251,10 +251,11 @@ music_library/
 
 If the folder has tracks, the proposal and asset stages should present them as options alongside generated music. See the proposal-director and asset-director skills for details.
 
-## Available Pipelines (All 30)
+## Available Pipelines (All 31)
 
 | Pipeline | Best For | Stability |
 |----------|----------|-----------|
+| `campaign-film` | A whole campaign run like a film company: brief, bible, atomic shot sheet, production office, shoot, post, cutdowns, QC and the publishing plan | beta |
 | `animated-explainer` | Topic to fully generated explainer | production |
 | `talking-head` | Footage-led speaker videos | beta |
 | `screen-demo` | Screen recordings and synthetic TerminalScene walkthroughs | production |
@@ -301,6 +302,37 @@ Monebod integrates all 7 Master Guide technical stacks via Layer-2 skills (`skil
 6. **Autonomous Long-Horizon Video & Beat-Synced Anime MV** (`skills/creative/beat-synced-anime-mv.md`): subscription-first `claude -p` autonomous harness, `beat_shotlist_planner` (Whisper + `librosa` 8-beat bar quantization).
 7. **Procedural Worlds, DSP Audio, CV Biomechanics & H3 Maps** (`skills/creative/procedural-worlds-and-dsp-audio.md`, `skills/creative/cv-biomechanics-and-h3-maps.md`): zero-asset Three.js worlds, `procedural_dsp_synth`, `podcast_master`, 33-keypoint `biomechanics_grader`, `h3_strategy_map`.
 8. **Website & Mobile App Builders** (`skills/core/website-and-mobile-engineering.md`): `website-builder` (`web_scaffold`, `web_design_bridge`, `web_qa_gate`, `web_package_deploy`) and `mobile-app-builder` (`mobile_scaffold`, `mobile_asset_kit`, `mobile_qa_gate`, `mobile_package_export`, `export_bundle`), enforcing zero Vercel and `ar-KW-u-nu-latn` Latin digits `0-9`.
+
+### Film Company — `campaign-film`
+
+When the user wants a **campaign**, an **ad film**, a **brand film with its cutdowns**, or "the whole thing from
+idea to posting", route to `campaign-film`. It runs Monebod as a full production company: 31 departments in six
+divisions (development, pre-production, production, post, delivery & marketing, business & rights), each with a role
+card the agent loads to do that job (`skills/studio/roster.yaml` → `skills/studio/departments/<id>.md`; overview in
+`skills/studio/README.md`). Rule Zero, free-first, elections, the face gate and never-delete-media apply unchanged.
+
+- **The canon:** `production_bible` (brand, story, look and camera package, cast with wardrobe sets and
+  `@Character` ids, locations with light baselines, props, sound, deliverables, rules, budget ceiling).
+- **Atomic direction:** `shot_specs` — every shot carries camera (size, angle, height, movement type + speed, lens,
+  aperture, focus, depth of field, shutter), composition (rule, subject position, screen direction, 180-degree axis
+  side), blocking and performance (cast, wardrobe, action, eyeline, emotion, micro-expression, intensity), lighting
+  (setup, key direction, quality, Kelvin, fill ratio, rim, practicals), atmosphere, design, VFX, sound, edit, grade,
+  text, generation route and references, continuity and QC. Unset fields inherit shot > scene > location > bible >
+  studio default; `film_resolve_shots` shows where every decision came from and which are still open.
+- **Engine (free, deterministic):** `film_shot_compiler` writes the word-for-word Nano Banana 3 keyframe, Flow
+  i2v / r2v / t2v and Runway requests per shot; `continuity_check` is the script supervisor (180-degree line, screen
+  direction, wardrobe, light direction and Kelvin, jump cuts, unknown cast/props/locations, reference limits);
+  `production_office` prices the film in Flow and Runway credits against the bible's ceiling, groups shoot days by
+  location and wardrobe, writes call sheets and lists the elections still owed; `animatic` plays the storyboard on
+  the scratch read at the cut's timing (frames moved the way the camera moves, slate cards where not drawn yet);
+  `deliverables_planner` plans masters,
+  6/15/30/60 s cutdowns and every platform version with trims, reframes, safe areas, captions and ffmpeg lines;
+  `film_qc` is broadcast-style technical QC (spec, loudness and true peak, black, freeze, silence, photosensitive
+  flashes).
+- **Controls:** MCP `film_company_roster`, `film_templates`, `film_resolve_shots`, `film_compile_shots`,
+  `film_quote_shot` (quotes only — the human still elects with `record_election`), `film_continuity_check`,
+  `film_production_office`, `film_animatic`, `film_deliverables_plan`, `film_qc`; CLI `monebod film roster|templates|
+  resolve|compile|quote|continuity|office|animatic|deliverables|qc`; Studio desk **Film Company** at `:4750`.
 
 ### Print Studio — images and magazines
 

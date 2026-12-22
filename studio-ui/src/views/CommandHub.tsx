@@ -543,7 +543,8 @@ function PipelineSampleModal({
   }, [pipeline, onClose]);
 
   if (!pipeline) return null;
-  const poster = pipeline.sample?.poster || `/samples/${pipeline.id}/poster.webp`;
+  // Only pipelines with a recorded sample have a poster; never invent a path that 404s.
+  const poster = pipeline.sample?.poster || undefined;
   const video = pipeline.sample?.video;
   const showcase = pipeline.sample?.showcase;
   const mediaKind = pipeline.sample?.mediaKind || pipeline.engineBadge;
@@ -595,12 +596,16 @@ function PipelineSampleModal({
               playsInline
               className="aspect-video w-full object-contain"
             />
-          ) : (
+          ) : showcase || poster ? (
             <img
               src={showcase || poster}
               alt={pipeline.title}
               className="aspect-video w-full object-contain"
             />
+          ) : (
+            <div className="flex aspect-video w-full items-center justify-center font-mono text-xs text-[var(--text-3)]">
+              {locale === "ar" ? "لا توجد عينة لهذا الخط بعد" : "No sample for this pipeline yet"}
+            </div>
           )}
         </div>
 
@@ -675,7 +680,8 @@ function PipelineCard({
   onLaunch: (id: string) => void;
 }) {
   const [hovered, setHovered] = useState(false);
-  const posterUrl = pipe.sample?.poster || `/samples/${pipe.id}/poster.webp`;
+  // Only pipelines with a recorded sample have a poster; never invent a path that 404s.
+  const posterUrl = pipe.sample?.poster || undefined;
   const videoUrl = pipe.sample?.video;
   const mediaKind = pipe.sample?.mediaKind || pipe.engineBadge;
 
@@ -690,12 +696,18 @@ function PipelineCard({
           onClick={() => onPreview(pipe)}
           className="relative aspect-video w-full cursor-pointer overflow-hidden bg-[#0c0d12]"
         >
-          <img
-            src={posterUrl}
-            alt={pipe.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
+          {posterUrl ? (
+            <img
+              src={posterUrl}
+              alt={pipe.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center px-4 text-center font-mono text-[11px] text-[var(--text-3)]">
+              {locale === "ar" ? "لا توجد عينة بعد" : "No sample yet"}
+            </div>
+          )}
           {hovered && videoUrl && (
             <video
               src={videoUrl}
@@ -883,7 +895,7 @@ export function CommandHub() {
             <h1 className="mt-1 font-display text-2xl font-medium tracking-tight text-[var(--text)] sm:text-3xl">
               {locale === "ar"
                 ? "مركز قيادة أوبن مونتاج"
-                : "Six Workbenches. Thirty Deterministic Pipelines."}
+                : "Every Workbench. Every Deterministic Pipeline."}
             </h1>
           </div>
 

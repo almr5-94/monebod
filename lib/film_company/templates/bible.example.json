@@ -1,0 +1,343 @@
+{
+  "version": "1.0",
+  "title": "Lantern Tea - First Light",
+  "brand": {
+    "name": "Lantern Tea",
+    "voice": "warm, unhurried, specific",
+    "values": [
+      "patience",
+      "craft",
+      "morning rituals"
+    ],
+    "palette": [
+      {
+        "name": "ember",
+        "hex": "#C8642D",
+        "role": "accent"
+      },
+      {
+        "name": "linen",
+        "hex": "#EFE6D8",
+        "role": "base"
+      },
+      {
+        "name": "night tea",
+        "hex": "#1F2A2E",
+        "role": "shadow"
+      }
+    ],
+    "typography": {
+      "display": "Canela",
+      "body": "Inter",
+      "arabic": "IBM Plex Sans Arabic"
+    },
+    "never": [
+      "steam that looks like smoke",
+      "plastic cups"
+    ]
+  },
+  "story": {
+    "logline": "A night-shift nurse comes home at dawn and the first cup of the day is hers alone.",
+    "theme": "the small ritual that marks the day as yours",
+    "audience": "working adults 25-45 in the Gulf",
+    "message": "Lantern Tea makes the first quiet minute of your day feel earned.",
+    "cta": "Find your first light",
+    "tone": [
+      "quiet",
+      "tender",
+      "true to life"
+    ],
+    "languages": [
+      "en",
+      "ar"
+    ],
+    "method_references": [
+      "real people in everyday moments, held beats, product alone at the end"
+    ]
+  },
+  "look": {
+    "aspect_ratio": "16:9",
+    "fps": 24,
+    "resolution": "3840x2160",
+    "camera_package": {
+      "body": "ARRI Alexa 35",
+      "sensor": "Super 35",
+      "lenses_mm": [
+        24,
+        35,
+        50,
+        85,
+        100
+      ],
+      "lens_family": "Cooke S4/i",
+      "filtration": "1/8 Black Pro-Mist",
+      "anamorphic": false
+    },
+    "film_emulation": "Kodak Vision3 250D",
+    "grain": {
+      "amount": 0.25,
+      "size": "fine"
+    },
+    "halation": 0.2,
+    "contrast": "medium",
+    "lut": "luts/first_light.cube",
+    "palette": [
+      "#C8642D",
+      "#EFE6D8",
+      "#1F2A2E",
+      "#7A8B7F"
+    ],
+    "color_script": [
+      {
+        "beat": "hook",
+        "dominant": "blue hour teal",
+        "accent": "sodium orange",
+        "mood": "tired"
+      },
+      {
+        "beat": "payoff",
+        "dominant": "warm linen",
+        "accent": "ember",
+        "mood": "restored"
+      }
+    ],
+    "texture_keywords": [
+      "natural skin texture",
+      "soft window light",
+      "fine film grain"
+    ],
+    "default_lens_mm": 35,
+    "default_aperture_f": 2.8,
+    "default_shutter_angle": 180,
+    "never": [
+      "oversharpened skin",
+      "HDR halos",
+      "teal-orange cliche grade"
+    ]
+  },
+  "cast": [
+    {
+      "id": "maryam",
+      "name": "Maryam",
+      "role": "night-shift nurse, lead",
+      "age_range": "32-36",
+      "origin": "invented",
+      "appearance": {
+        "face": "oval face, tired kind eyes, faint freckles",
+        "hair": "dark brown, tied low",
+        "skin": "warm olive",
+        "build": "slim",
+        "height": "average",
+        "distinguishing": [
+          "small silver watch on left wrist"
+        ],
+        "makeup": "none, natural"
+      },
+      "wardrobe_sets": [
+        {
+          "id": "scrubs",
+          "items": [
+            "navy scrubs",
+            "grey cardigan",
+            "white trainers"
+          ],
+          "colors": [
+            "#1F2A44",
+            "#8A8D91"
+          ],
+          "condition": "end of a long shift"
+        },
+        {
+          "id": "home",
+          "items": [
+            "oversized linen shirt",
+            "loose trousers"
+          ],
+          "colors": [
+            "#EFE6D8"
+          ],
+          "condition": "fresh"
+        }
+      ],
+      "voice": {
+        "provider_tool": "google_flow_studio",
+        "language": "en",
+        "accent": "Gulf English",
+        "pace_wpm": 135,
+        "timbre": "low, warm"
+      },
+      "performance": {
+        "energy": "spent, then quietly restored",
+        "mannerisms": [
+          "rolls her shoulders",
+          "holds the cup with both hands"
+        ],
+        "never": [
+          "big smiles to camera"
+        ]
+      },
+      "reference_images": [
+        "assets/cast/maryam_front.png",
+        "assets/cast/maryam_profile.png"
+      ],
+      "flow_character_id": "@Maryam"
+    }
+  ],
+  "locations": [
+    {
+      "id": "stairwell",
+      "name": "Apartment stairwell",
+      "description": "concrete stairwell of a mid-rise apartment block, painted handrail, one window per landing",
+      "interior": true,
+      "times_of_day": [
+        "blue_hour"
+      ],
+      "light_baseline": {
+        "key_direction": "left",
+        "color_temp_k": 6500,
+        "quality": "soft",
+        "practicals": [
+          "sodium wall lamp"
+        ],
+        "motivation": "landing window"
+      },
+      "set_dressing": [
+        "shoe rack by a door",
+        "potted pothos"
+      ],
+      "ambience": "distant traffic, building hum",
+      "geography": "stairs rise left to right; her door is at the top right"
+    },
+    {
+      "id": "kitchen",
+      "name": "Small kitchen",
+      "description": "narrow kitchen with a window over the sink facing east, wooden counter, brass kettle",
+      "interior": true,
+      "times_of_day": [
+        "dawn",
+        "morning"
+      ],
+      "light_baseline": {
+        "key_direction": "right",
+        "color_temp_k": 4300,
+        "quality": "soft",
+        "practicals": [
+          "under-cabinet light"
+        ],
+        "motivation": "east window"
+      },
+      "set_dressing": [
+        "linen tea towel",
+        "two mugs on a rack",
+        "plant on sill"
+      ],
+      "props": [
+        "kettle",
+        "lantern_tin"
+      ],
+      "ambience": "fridge hum, birds outside",
+      "geography": "window is camera right; counter runs left to right"
+    }
+  ],
+  "props": [
+    {
+      "id": "lantern_tin",
+      "name": "Lantern Tea tin",
+      "description": "matte ember tin with embossed lantern mark",
+      "hero": true,
+      "reference_images": [
+        "assets/props/tin_front.png"
+      ],
+      "states": [
+        "closed",
+        "open"
+      ]
+    },
+    {
+      "id": "kettle",
+      "name": "Brass kettle",
+      "description": "small brass kettle, slightly worn",
+      "hero": false,
+      "states": [
+        "cold",
+        "steaming"
+      ]
+    }
+  ],
+  "sound": {
+    "palette": [
+      "room tone",
+      "ceramic",
+      "water"
+    ],
+    "ambience_bed": "early morning city",
+    "music_direction": {
+      "genre": "felt piano and soft strings",
+      "bpm_min": 60,
+      "bpm_max": 72,
+      "instrumentation": [
+        "felt piano",
+        "cello"
+      ],
+      "mood_arc": [
+        "tired",
+        "warm"
+      ],
+      "vocals": false,
+      "source_order": [
+        "music_library",
+        "pixabay_music",
+        "freesound_music",
+        "generated"
+      ]
+    },
+    "voice_direction": "no narration; one whispered line at the end",
+    "loudness_target_lufs": -14,
+    "true_peak_max_db": -1
+  },
+  "deliverables": {
+    "masters": [
+      {
+        "aspect_ratio": "16:9",
+        "resolution": "3840x2160",
+        "fps": 24,
+        "codec": "prores_422hq"
+      },
+      {
+        "aspect_ratio": "9:16",
+        "resolution": "1080x1920",
+        "fps": 24,
+        "codec": "h264"
+      }
+    ],
+    "cutdowns_seconds": [
+      6,
+      15,
+      30
+    ],
+    "platforms": [
+      "instagram_reel",
+      "instagram_feed",
+      "youtube",
+      "meta_ads"
+    ],
+    "caption_languages": [
+      "en",
+      "ar"
+    ],
+    "dub_languages": []
+  },
+  "rules": {
+    "must": [
+      "hands and steam always physically plausible"
+    ],
+    "never": [
+      "text on screen before the end card"
+    ]
+  },
+  "production": {
+    "budget_flow_credits": 300,
+    "budget_runway_credits": 100,
+    "budget_usd": 5
+  }
+}

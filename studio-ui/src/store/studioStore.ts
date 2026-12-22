@@ -7,7 +7,8 @@ export type WorkbenchId =
   | "nanobanana-lab"
   | "3d-relight"
   | "print-qa"
-  | "app-simulator";
+  | "app-simulator"
+  | "film-company";
 
 export type StudioTheme = "dark" | "light";
 
@@ -186,6 +187,14 @@ export const WORKBENCH_META: ReadonlyArray<{
     labelAr: "محاكي التطبيقات",
     shortCode: "06",
     description: "Flutter & Android SDK interactive viewport, frame-accurate motion & ADB telemetry",
+  },
+  {
+    id: "film-company",
+    label: "Film Company",
+    labelAr: "شركة الإنتاج",
+    shortCode: "07",
+    description:
+      "Departments & role cards, production bible, atomic shot board, compiled Flow/Runway prompts, office, deliverables & QC",
   },
 ];
 
@@ -1067,8 +1076,9 @@ export async function fetchPipelines(): Promise<void> {
       if (!id) continue;
       const existing = byId.get(id);
       const stages = (item.stages || []).map((s) => (typeof s === "string" ? s : s.name));
+      // A pipeline without a recorded sample gets no poster path (the hub shows a "no sample yet" slate).
       const defaultSample: PipelineSampleMeta = item.sample || {
-        poster: `/samples/${id}/poster.webp`,
+        poster: "",
         mediaKind: "PIPELINE",
         outputSpec: "Deterministic Studio Output",
         caption: existing?.description || item.description || id,
