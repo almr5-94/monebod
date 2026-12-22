@@ -1631,3 +1631,18 @@ def maison_export(project_id: str, issue: Optional[dict[str, Any] | str] = None,
     house = yaml.safe_load((pd / "house.yaml").read_text(encoding="utf-8"))
     stock = proof_stock or (house.get("production") or {}).get("paper_stock", "uncoated_offwhite")
     return export_pdf(project_id, str(ij) if ij else issue, nm, ["print_pdf", "screen_pdf", "pngs", "proofs"], stock)
+
+
+# ---------------------------------------------------------------- film company (campaign-film pipeline)
+# Implemented in lib/film_company/api.py; exposed here so the CLI, the MCP server and the Studio share one door.
+from lib.film_company.api import (  # noqa: E402  (kept at the end: lib.film_company.api imports this module lazily)
+    film_company_roster,
+    film_compile_shots,
+    film_continuity_check,
+    film_deliverables_plan,
+    film_production_office,
+    film_qc,
+    film_quote_shot,
+    film_resolve_shots,
+    film_templates,
+)

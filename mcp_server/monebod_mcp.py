@@ -777,6 +777,73 @@ def run_workbench_tool(
     }
 
 
+# ---------------------------------------------------------------- film company (campaign-film pipeline)
+@mcp.tool(annotations=RO)
+def film_company_roster(stage: Optional[str] = None, department: Optional[str] = None,
+                        include_card: bool = False) -> dict[str, Any]:
+    """The film company's divisions and departments; with department=<id> and include_card=true, that
+    department's full role card (the instructions to work as it). stage filters to who acts in that stage."""
+    return api.film_company_roster(stage=stage, department=department, include_card=include_card)
+
+
+@mcp.tool(annotations=RO)
+def film_templates() -> dict[str, Any]:
+    """A worked production_bible and atomic shot_specs to copy and fill (read-only)."""
+    return api.film_templates()
+
+
+@mcp.tool(annotations=RO)
+def film_resolve_shots(project_id: str) -> dict[str, Any]:
+    """Every shot with every atomic field filled (shot > scene > location > bible > studio default), with
+    provenance, the fields the studio defaulted, and the atomic gaps still open. Read-only."""
+    return api.film_resolve_shots(project_id)
+
+
+@mcp.tool()
+def film_compile_shots(project_id: str, shot_ids: Optional[list[str]] = None,
+                       aspect: Optional[str] = None) -> dict[str, Any]:
+    """Compile the shot sheet into word-for-word Google Flow and Runway requests (keyframe, video, alternates,
+    warnings). Spends nothing; saves artifacts/compiled_shots.json. Quote a shot with film_quote_shot."""
+    return api.film_compile_shots(project_id, shot_ids=shot_ids, aspect=aspect)
+
+
+@mcp.tool()
+def film_quote_shot(project_id: str, shot_id: str, use_alternates: bool = False) -> dict[str, Any]:
+    """Quote every paid request one shot needs. Spends nothing. Show ask_human; only after a yes call
+    record_election, then the google-flow MCP / Runway MCP with the connector_call it returns."""
+    return api.film_quote_shot(project_id, shot_id, use_alternates=use_alternates)
+
+
+@mcp.tool()
+def film_continuity_check(project_id: str) -> dict[str, Any]:
+    """The script supervisor: 180-degree line, screen direction, wardrobe, light direction and colour,
+    jump cuts, unknown cast/props/locations and reference limits. Saves continuity_report."""
+    return api.film_continuity_check(project_id)
+
+
+@mcp.tool()
+def film_production_office(project_id: str, include_alternates: bool = False) -> dict[str, Any]:
+    """Budget in Flow and Runway credits, shoot days, call sheets and the elections still owed.
+    Spends nothing. Saves production_office."""
+    return api.film_production_office(project_id, include_alternates=include_alternates)
+
+
+@mcp.tool()
+def film_deliverables_plan(project_id: str, render: bool = False,
+                           master_path: Optional[str] = None) -> dict[str, Any]:
+    """Masters, 6/15/30/60 s cutdowns and platform versions with shots, trims, reframes, safe areas,
+    captions and ffmpeg lines; render=true cuts them from master_path. Saves deliverables_plan."""
+    return api.film_deliverables_plan(project_id, render=render, master_path=master_path)
+
+
+@mcp.tool()
+def film_qc(file: str, project_id: Optional[str] = None,
+            spec: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Broadcast-style technical QC of a render: spec, loudness, true peak, black, freeze, silence and
+    photosensitive flashes. Saves qc_report when project_id is given."""
+    return api.film_qc(file, project_id=project_id, spec=spec)
+
+
 def main() -> None:
     mcp.run("stdio")
 
