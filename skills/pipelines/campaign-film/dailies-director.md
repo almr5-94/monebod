@@ -10,10 +10,10 @@ before the edit, not after. Output: `continuity_report`.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `script_supervisor` — axis, screen direction, eyelines, wardrobe, prop state, hands.
+- `script-supervisor` — axis, screen direction, eyelines, wardrobe, prop state, hands.
 - `director` — performance and story read.
-- `cinematography` — light direction, Kelvin, lens feel against the scene baseline.
-- `qc` — `must_show` / `must_not_show` and the face gate on every take.
+- `cinematographer` — light direction, Kelvin, lens feel against the scene baseline.
+- `qc-engineer` — `must_show` / `must_not_show` and the face gate on every take.
 
 ## Inputs
 

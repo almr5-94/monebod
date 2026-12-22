@@ -120,7 +120,7 @@ departments:
     stages: [storyboard]
     owns: ["shot_specs.shots[].description", "asset_manifest.assets[].subtype"]
     reviews: [script, shot_specs]
-    tools: [search_free_images, pexels_image, prepare_flow_call, record_election, google_flow_image, run_face_gate, video_compose, music_library]
+    tools: [search_free_images, pexels_image, prepare_flow_call, record_election, google_flow_image, run_face_gate, video_compose, music_library, film_animatic]
     hands_off_to: [director, generation-operator, editor]
 
   # ---------------------------------------------------------------- production

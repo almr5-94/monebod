@@ -982,6 +982,14 @@ def film_qc_cmd(file: str, project_id: Optional[str] = typer.Option(None, "--pro
         raise typer.Exit(1)
 
 
+@film_app.command("animatic")
+def film_animatic_cmd(project_id: str,
+                      audio: Optional[str] = typer.Option(None, "--audio", help="scratch read or temp track"),
+                      aspect: Optional[str] = typer.Option(None, "--aspect", help="e.g. 16:9 or 9:16"),
+                      plan_only: bool = typer.Option(False, "--plan-only", help="timing plan, no render")) -> None:
+    """The storyboard played back at the cut's timing (free): renders/animatic.mp4."""
+    _out(_guard(api.film_animatic, project_id, audio_path=audio, aspect=aspect, plan_only=plan_only))
+
 def main() -> None:
     app()
 

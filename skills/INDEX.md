@@ -340,7 +340,7 @@ Stage director skills teach the agent HOW to execute each pipeline stage. Each s
 | Roster | `studio/roster.yaml` | 31 departments: division, stages, artifacts owned and reviewed, tools, hand-offs |
 | Role cards | `studio/departments/<id>.md` | The craft of each department, with an atomic checklist the agent fills per shot |
 | Stage directors | `pipelines/campaign-film/<stage>-director.md` | `brief`, `development`, `bible`, `script`, `storyboard`, `production-office`, `shoot`, `dailies`, `edit`, `sound`, `compose`, `deliverables`, `qc`, `publish` + `executive-producer` |
-| Engine tools | `film_shot_compiler`, `continuity_check`, `production_office`, `deliverables_planner`, `film_qc` | Free and deterministic; paid generation still goes through elections |
+| Engine tools | `film_shot_compiler`, `continuity_check`, `production_office`, `animatic`, `deliverables_planner`, `film_qc` | Free and deterministic; paid generation still goes through elections |
 
 ## Meta Skills
 

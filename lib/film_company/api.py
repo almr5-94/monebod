@@ -172,3 +172,28 @@ def film_qc(file: str, *, project_id: Optional[str] = None, spec: Optional[dict[
     if save and project_id:
         report["saved_to"] = api.save_artifact(project_id, "qc_report", report, stage="qc", actor="claude")["path"]
     return report
+
+
+def film_animatic(project_id: Optional[str] = None, *, audio_path: Optional[str] = None, aspect: Optional[str] = None,
+                  frames_dir: Optional[str] = None, output_path: Optional[str] = None, plan_only: bool = False,
+                  bible: Any = None, shot_specs: Any = None) -> dict[str, Any]:
+    """The storyboard played back at the cut's timing (free, FFmpeg): frames where drawn, slate cards where not."""
+    api = _api()
+    b, s = _inputs(project_id, bible, shot_specs)
+    tool = api._registry().get("animatic")
+    if tool is None:
+        raise api.StudioError("the animatic tool is not registered")
+    if project_id:
+        pdir = api.project_dir(project_id)
+        frames_dir = frames_dir or str(pdir / "assets" / "storyboard")
+        output_path = output_path or str(pdir / "renders" / "animatic.mp4")
+    if not output_path and not plan_only:
+        raise api.StudioError("give a project_id or an output_path for the animatic")
+    inputs: dict[str, Any] = {"bible": b, "shot_specs": s, "output_path": output_path or "", "plan_only": plan_only}
+    for k, v in (("audio_path", audio_path), ("aspect", aspect), ("frames_dir", frames_dir)):
+        if v:
+            inputs[k] = v
+    r = tool.execute(inputs)
+    if not r.success:
+        raise api.StudioError(r.error or "the animatic failed")
+    return r.data

@@ -10,13 +10,13 @@ Keyframe first, motion second — a generated clip always starts from an approve
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `generation_unit` — runs Google Flow and Runway MCP calls.
+- `generation-operator` — runs Google Flow and Runway MCP calls.
 - `director` — accepts or rejects each take on performance and story.
-- `cinematography` — checks camera, lens feel, light against the spec.
-- `script_supervisor` — logs takes, seeds and matches as they land.
-- `casting` — face gate and likeness check on every take with a person.
-- `production_design`, `wardrobe_makeup` — prop state and wardrobe per take.
-- `line_producer` — tracks spend against the elected lines.
+- `cinematographer` — checks camera, lens feel, light against the spec.
+- `script-supervisor` — logs takes, seeds and matches as they land.
+- `casting-director` — face gate and likeness check on every take with a person.
+- `production-designer`, `costume-designer` — prop state and wardrobe per take.
+- `producer` — tracks spend against the elected lines.
 
 ## Inputs
 

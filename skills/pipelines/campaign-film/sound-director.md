@@ -9,10 +9,10 @@ bible's loudness targets, delivered as stems plus a full mix. Output: `mix_repor
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `sound` — dialogue edit, foley, sfx, ambience, mix, loudness.
-- `music` — music source order, cue placement, hit points, licences.
-- `casting` — the voice for each cast member, from the bible.
-- `legal_clearance` — every music and sound licence.
+- `sound-designer` and `re-recording-mixer` — dialogue edit, foley, sfx, ambience, mix, loudness.
+- `composer` — music source order, cue placement, hit points, licences.
+- `casting-director` — the voice for each cast member, from the bible.
+- `legal-and-clearances` — every music and sound licence.
 
 ## Inputs
 

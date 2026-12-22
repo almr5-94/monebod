@@ -9,11 +9,11 @@ the picture-and-sound finish, not a generic export. Output: `render_report` and 
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `vfx` — cleanup and composites listed in `shot_specs` (`vfx.needs`, `cleanup`, `composite`).
-- `color` — grade against the bible look and color script.
-- `titles` — supers, captions, lower thirds, end card, typography, safe areas.
-- `post_supervisor` — master spec and render.
-- `qc` — the first technical probe.
+- `vfx-supervisor` — cleanup and composites listed in `shot_specs` (`vfx.needs`, `cleanup`, `composite`).
+- `colorist` — grade against the bible look and color script.
+- `motion-graphics-designer` — supers, captions, lower thirds, end card, typography, safe areas.
+- `deliverables-manager` — master spec and render.
+- `qc-engineer` — the first technical probe.
 
 ## Inputs
 

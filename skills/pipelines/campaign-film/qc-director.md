@@ -9,10 +9,10 @@ publishing plan until it passes. Output: `qc_report`.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `qc` — every check.
-- `sound` — loudness and true peak.
-- `titles` — captions and safe areas.
-- `casting` — face gate in the final files.
+- `qc-engineer` — every check.
+- `re-recording-mixer` — loudness and true peak.
+- `motion-graphics-designer` — captions and safe areas.
+- `casting-director` — face gate in the final files.
 
 ## Inputs
 

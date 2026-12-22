@@ -219,6 +219,7 @@ stages:
       - google_flow_image
       - google_flow_studio
       - frame_sampler
+      - animatic
     checkpoint_required: true
     human_approval_default: true
     review_focus:

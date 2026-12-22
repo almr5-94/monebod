@@ -1636,6 +1636,7 @@ def maison_export(project_id: str, issue: Optional[dict[str, Any] | str] = None,
 # ---------------------------------------------------------------- film company (campaign-film pipeline)
 # Implemented in lib/film_company/api.py; exposed here so the CLI, the MCP server and the Studio share one door.
 from lib.film_company.api import (  # noqa: E402  (kept at the end: lib.film_company.api imports this module lazily)
+    film_animatic,
     film_company_roster,
     film_compile_shots,
     film_continuity_check,

@@ -323,14 +323,16 @@ card the agent loads to do that job (`skills/studio/roster.yaml` → `skills/stu
   i2v / r2v / t2v and Runway requests per shot; `continuity_check` is the script supervisor (180-degree line, screen
   direction, wardrobe, light direction and Kelvin, jump cuts, unknown cast/props/locations, reference limits);
   `production_office` prices the film in Flow and Runway credits against the bible's ceiling, groups shoot days by
-  location and wardrobe, writes call sheets and lists the elections still owed; `deliverables_planner` plans masters,
+  location and wardrobe, writes call sheets and lists the elections still owed; `animatic` plays the storyboard on
+  the scratch read at the cut's timing (frames moved the way the camera moves, slate cards where not drawn yet);
+  `deliverables_planner` plans masters,
   6/15/30/60 s cutdowns and every platform version with trims, reframes, safe areas, captions and ffmpeg lines;
   `film_qc` is broadcast-style technical QC (spec, loudness and true peak, black, freeze, silence, photosensitive
   flashes).
 - **Controls:** MCP `film_company_roster`, `film_templates`, `film_resolve_shots`, `film_compile_shots`,
   `film_quote_shot` (quotes only — the human still elects with `record_election`), `film_continuity_check`,
-  `film_production_office`, `film_deliverables_plan`, `film_qc`; CLI `monebod film roster|templates|resolve|compile|
-  quote|continuity|office|deliverables|qc`; Studio desk **Film Company** at `:4750`.
+  `film_production_office`, `film_animatic`, `film_deliverables_plan`, `film_qc`; CLI `monebod film roster|templates|
+  resolve|compile|quote|continuity|office|animatic|deliverables|qc`; Studio desk **Film Company** at `:4750`.
 
 ### Print Studio — images and magazines
 

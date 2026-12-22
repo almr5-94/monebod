@@ -11,10 +11,10 @@ draft or pending review, plus the export bundle.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `marketing` — calendar, captions, hashtags, ads plan.
-- `writers_room` — caption and ad copy in the brand voice.
-- `legal_clearance` — claims, licences, likeness, imitation check on every line.
-- `post_supervisor` — the export bundle.
+- `distribution-and-ads` — calendar, captions, hashtags, ads plan.
+- `screenwriter` — caption and ad copy in the brand voice.
+- `legal-and-clearances` — claims, licences, likeness, imitation check on every line.
+- `deliverables-manager` — the export bundle.
 
 ## Inputs
 

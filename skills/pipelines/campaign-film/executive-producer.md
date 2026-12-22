@@ -25,38 +25,44 @@ Stability is **beta** — say so out loud when the owner picks this pipeline.
 
 ## The Company
 
-Department ids below are the ones this pipeline expects. `skills/studio/roster.yaml` is the
-authority: load each department card from `skills/studio/departments/<id>.md` as the roster
-lists it. If an id here is missing from the roster, use the roster entry whose role matches and
-note the mapping in the stage's `decision_log` entry. A department never acts without its card
-loaded in the stage it acts in.
+The crew is the roster in `skills/studio/roster.yaml`: 31 departments in six divisions. Load
+each department's card from `skills/studio/departments/<id>.md` before it acts; a department
+never acts without its card loaded in the stage it acts in. `film_company_roster` (MCP) or
+`monebod film roster` lists them with the stages, fields, reviews and tools each one owns.
 
-| Department id | Owns |
-|---|---|
-| `executive_producer` | Order, gates, money, decision trail (you) |
-| `strategy` | Audience, message, research, competitive landscape |
-| `creative` | Concepts, campaign idea, taste profile |
-| `writers_room` | Script, dialogue, VO, on-screen copy |
-| `director` | Performance, coverage, the film's point of view |
-| `casting` | Invented cast design, likeness safety, reference sheets |
-| `cinematography` | Camera, lens, exposure, composition, light |
-| `production_design` | Locations, sets, props and their states, palette |
-| `wardrobe_makeup` | Wardrobe sets, hair, makeup, continuity of looks |
-| `storyboard` | Frames for every shot (Nano Banana 3, free) |
-| `script_supervisor` | Continuity: axis, screen direction, eyelines, prop state |
-| `line_producer` | Budget lines, credits, ceilings, elections |
-| `first_ad` | Schedule, call sheets, shot grouping |
-| `generation_unit` | The camera crew: Google Flow and Runway MCP calls |
-| `editorial` | Cut, pace, transitions, runtime |
-| `sound` | Dialogue, foley, sfx, ambience, mix, loudness |
-| `music` | Music source order, cues, hit points, licences |
-| `vfx` | Cleanup, composites, Aleph edits |
-| `color` | Grade, LUT, skin tones, color script |
-| `titles` | Supers, captions, lower thirds, typography, safe areas |
-| `post_supervisor` | Masters, cutdowns, platform versions, key art, packaging |
-| `qc` | Technical and face checks on every delivered file |
-| `marketing` | Publishing plan, captions, ads plan, schedule |
-| `legal_clearance` | Likeness, brand and film imitation, claims, licences |
+| Department id | Role | Division | Acts in stages |
+|---|---|---|---|
+| `executive-producer` | Executive Producer | Development | brief, production_office, qc, publish |
+| `creative-director` | Creative Director | Development | brief, development, bible, storyboard, edit, qc |
+| `researcher` | Researcher & Strategist | Development | brief, development |
+| `screenwriter` | Screenwriter & Writers' Room | Development | development, script |
+| `director` | Director | Pre-production | bible, script, storyboard, shoot, dailies, edit |
+| `producer` | Producer & Production Office | Pre-production | production_office, shoot, deliverables |
+| `casting-director` | Casting Director | Pre-production | bible, storyboard |
+| `production-designer` | Production Designer | Pre-production | bible, storyboard |
+| `costume-designer` | Costume, Hair & Makeup | Pre-production | bible, storyboard, shoot |
+| `cinematographer` | Director of Photography | Pre-production | bible, storyboard, shoot, dailies |
+| `storyboard-artist` | Storyboard & Previs | Pre-production | storyboard |
+| `assistant-director` | First Assistant Director | Production | production_office, shoot, dailies |
+| `generation-operator` | Camera & Generation Operator | Production | shoot, dailies |
+| `script-supervisor` | Script Supervisor | Production | script, storyboard, shoot, dailies, edit |
+| `editor` | Editor | Post-production | dailies, edit, compose |
+| `vfx-supervisor` | VFX Supervisor | Post-production | storyboard, shoot, edit, compose |
+| `colorist` | Colorist | Post-production | bible, dailies, compose |
+| `motion-graphics-designer` | Titles & Motion Graphics | Post-production | storyboard, edit, compose |
+| `sound-designer` | Sound Designer & Foley | Post-production | shoot, sound, compose |
+| `composer` | Composer & Music Supervisor | Post-production | development, sound, compose |
+| `re-recording-mixer` | Re-recording Mixer | Post-production | sound, compose, qc |
+| `localization-lead` | Localization, Captions & Dubbing | Post-production | script, sound, deliverables |
+| `deliverables-manager` | Deliverables Manager | Delivery & Marketing | deliverables, qc |
+| `qc-engineer` | QC Engineer | Delivery & Marketing | qc |
+| `trailer-editor` | Trailer & Promo Editor | Delivery & Marketing | edit, deliverables |
+| `key-art-designer` | Key Art, Posters & Thumbnails | Delivery & Marketing | deliverables, publish |
+| `distribution-and-ads` | Distribution & Paid Media | Delivery & Marketing | deliverables, publish |
+| `analytics-lead` | Audience Analytics | Delivery & Marketing | brief, publish |
+| `legal-and-clearances` | Legal & Clearances | Business & Rights | script, bible, deliverables, publish |
+| `brand-guardian` | Brand Guardian | Business & Rights | bible, edit, compose, qc |
+| `archivist` | Archivist & Asset Manager | Business & Rights | shoot, dailies, deliverables, publish |
 
 ## Owner Rules (binding in every stage)
 

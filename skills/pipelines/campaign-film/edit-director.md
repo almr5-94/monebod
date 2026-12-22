@@ -10,10 +10,10 @@ cut it clean and label every decision.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `editorial` — the cut.
+- `editor` — the cut.
 - `director` — performance selects and the shape of the reveal.
-- `music` — the temp or chosen track for cutting to.
-- `script_supervisor` — matches across cuts.
+- `composer` — the temp or chosen track for cutting to.
+- `script-supervisor` — matches across cuts.
 
 ## Inputs
 

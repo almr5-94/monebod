@@ -212,12 +212,50 @@ def test_api_plans_the_deliverables_inside_the_project(project):
     assert plan["rendered"] == []
 
 
+def test_animatic_holds_every_shot_for_its_duration(tmp_path, bible, sheet):
+    import shutil
+    import subprocess
+
+    from lib.film_company.animatic import canvas, plan_animatic
+    from tools.tool_registry import registry
+
+    frames = tmp_path / "storyboard"
+    frames.mkdir()
+    (frames / "s03_v1.png").write_bytes(b"not used")  # older version loses to v2
+    plan = plan_animatic(bible, sheet, frames_dir=str(frames))
+    assert [s["shot_id"] for s in plan["segments"]] == ["s01", "s02", "s03", "s04", "s05", "s06"]
+    assert plan["total_duration_s"] == 22.5 and (plan["width"], plan["height"]) == (1280, 720)
+    assert canvas("9:16") == (720, 1280)
+    s03 = next(s for s in plan["segments"] if s["shot_id"] == "s03")
+    assert s03["motion"]["type"] == "dolly_in" and s03["motion"]["zoom"][1] > s03["motion"]["zoom"][0]
+    assert all(not s["frame"] and s["card"] for s in plan["segments"] if s["shot_id"] != "s03")
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    png = frames / "s03_v2.png"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360",
+                    "-frames:v", "1", str(png)], check=True)
+    registry.discover()
+    tool = registry.get("animatic")
+    out = tmp_path / "renders" / "animatic.mp4"
+    args = {"bible": bible, "shot_specs": sheet, "frames_dir": str(frames), "output_path": str(out), "long_side": 320}
+    first = tool.execute(args)
+    assert first.success, first.error
+    assert next(s for s in first.data["segments"] if s["shot_id"] == "s03")["frame"] == str(png.resolve())
+    dur = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
+                         capture_output=True, text=True, check=True).stdout
+    assert abs(float(dur) - 22.5) < 0.1
+    again = tool.execute(args)
+    assert again.success and again.data["previous_kept_at"].endswith("components/animatic_v001.mp4")
+    assert Path(again.data["previous_kept_at"]).is_file() and out.is_file()
+
+
 def test_mcp_exposes_the_film_company():
     from mcp_server import monebod_mcp as m
 
     names = {t.name for t in asyncio.run(m.mcp.list_tools())}
     assert {"film_company_roster", "film_templates", "film_resolve_shots", "film_compile_shots", "film_quote_shot",
-            "film_continuity_check", "film_production_office", "film_deliverables_plan", "film_qc"} <= names
+            "film_continuity_check", "film_production_office", "film_deliverables_plan", "film_qc",
+            "film_animatic"} <= names
     tpl = m.film_templates()
     validate_artifact("production_bible", tpl["production_bible"])
     validate_artifact("shot_specs", tpl["shot_specs"])

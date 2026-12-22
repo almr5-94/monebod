@@ -48,9 +48,10 @@ what the cut needs.
    must answer the next shot. Fix crossings now.
 6. **Build the scratch track.** Temp music from `music_library` at the bible's BPM range,
    scratch VO at the cast's pace, key effects as placeholders.
-7. **Cut the animatic.** Hold each panel for the shot's `duration_s`; moves can use a simple
-   push or slide between start and end panels. Render it with `video_compose` at the master
-   aspect.
+7. **Cut the animatic.** Run `film_animatic` (tool `animatic`) with the scratch track as
+   `audio_path`: each panel holds for the shot's `duration_s` and moves the way the camera moves;
+   a shot not boarded yet shows a slate card. It writes `renders/animatic.mp4` at the master
+   aspect. Use `video_compose` only for a hand-built cut with start and end panels per move.
 8. **Watch it three ways.** Full size with sound; phone size muted; at double speed. The
    idea must read muted; the rhythm must survive double speed.
 9. **Revise with the Director.** Change order, cut shots, adjust durations. Record every
@@ -105,7 +106,8 @@ For the animatic:
 
 1. `search_free_images`, `pexels_image`: free photo-board frames. Free.
 2. `music_library`: free temp music for the scratch track. Free.
-3. `video_compose`: render the animatic. Free (local FFmpeg).
+3. `film_animatic` (tool `animatic`): render the animatic at the shot sheet's timing. Free (local FFmpeg).
+   `video_compose` for a hand-built cut. Free.
 4. `prepare_flow_call` → human yes → `record_election` → `google_flow_image` (`nano3`): only
    for boards no free source or sketch can cover.
 5. `run_face_gate`: on every board with a person. Free.

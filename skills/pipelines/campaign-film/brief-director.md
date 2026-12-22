@@ -10,9 +10,9 @@ spends nothing.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `strategy` — audience, message, competitive landscape, research.
-- `marketing` — platforms, formats, campaign timing.
-- `legal_clearance` — flags any request to imitate a real person, brand or existing film.
+- `researcher` — audience, message, competitive landscape, research.
+- `distribution-and-ads` — platforms, formats, campaign timing.
+- `legal-and-clearances` — flags any request to imitate a real person, brand or existing film.
 
 ## Inputs
 
@@ -40,7 +40,7 @@ Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skill
 6. **Deliverables shape.** Name each deliverable the owner wants: platform, aspect ratio,
    duration, language, captions. "Social versions" is not a deliverable; "Instagram Reel 9:16
    30 s Arabic with burned captions" is.
-7. **Clearance pass.** `legal_clearance` reads the request: any "make it like <real film / brand /
+7. **Clearance pass.** `legal-and-clearances` reads the request: any "make it like <real film / brand /
    person>" becomes "take the structure and mood, invent everything visible".
 
 ## Fields Filled

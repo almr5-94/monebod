@@ -10,10 +10,10 @@ hero so its strongest beats can stand alone.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `writers_room` — the words.
+- `screenwriter` — the words.
 - `director` — beats, performance intent, what stays unsaid.
-- `marketing` — the call to action and the lines each cutdown must keep.
-- `legal_clearance` — every claim is a genuine buyer fact or is cut.
+- `distribution-and-ads` — the call to action and the lines each cutdown must keep.
+- `legal-and-clearances` — every claim is a genuine buyer fact or is cut.
 
 ## Inputs
 

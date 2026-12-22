@@ -844,6 +844,15 @@ def film_qc(file: str, project_id: Optional[str] = None,
     return api.film_qc(file, project_id=project_id, spec=spec)
 
 
+@mcp.tool()
+def film_animatic(project_id: str, audio_path: Optional[str] = None, aspect: Optional[str] = None,
+                  plan_only: bool = False) -> dict[str, Any]:
+    """The storyboard played back at the cut's real timing (free, FFmpeg). Each shot holds for its own
+    duration, its frame from assets/storyboard/ moved the way the camera moves, or a slate card if not drawn
+    yet; a band names shot, size, lens, move, running time and the next cut. Writes renders/animatic.mp4
+    (an earlier one moves to components/). audio_path lays a scratch read or temp track under it."""
+    return api.film_animatic(project_id, audio_path=audio_path, aspect=aspect, plan_only=plan_only)
+
 def main() -> None:
     mcp.run("stdio")
 

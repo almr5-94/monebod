@@ -14,17 +14,17 @@ edit cuts.
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
 - `director` — coverage, performance, the point of view of every shot.
-- `cinematography` — camera, lens, exposure, composition, light.
-- `production_design` — set dressing, props and their state per shot.
-- `wardrobe_makeup` — wardrobe set per cast member per scene.
-- `script_supervisor` — axis, screen direction, eyelines, prop state, matches.
-- `sound` and `music` — dialogue, foley, sfx, ambience, music cues per shot.
-- `editorial` — transitions, cut points, pace per shot.
-- `color` — per-shot grade notes against the color script.
-- `titles` — supers, captions, lower thirds, legal lines per shot.
-- `vfx` — needs, cleanup, composites per shot.
-- `storyboard` — the frames.
-- `generation_unit` — the generation route and references per shot.
+- `cinematographer` — camera, lens, exposure, composition, light.
+- `production-designer` — set dressing, props and their state per shot.
+- `costume-designer` — wardrobe set per cast member per scene.
+- `script-supervisor` — axis, screen direction, eyelines, prop state, matches.
+- `sound-designer` and `composer` — dialogue, foley, sfx, ambience, music cues per shot.
+- `editor` — transitions, cut points, pace per shot.
+- `colorist` — per-shot grade notes against the color script.
+- `motion-graphics-designer` — supers, captions, lower thirds, legal lines per shot.
+- `vfx-supervisor` — needs, cleanup, composites per shot.
+- `storyboard-artist` — the frames.
+- `generation-operator` — the generation route and references per shot.
 
 ## Inputs
 
@@ -121,12 +121,12 @@ Shot level (`shots[]`) — every top-level field, in this order:
 
 1. **Scenes.** Group script sections into scenes by location and time. Fill scene `defaults`
    for everything every shot in the scene shares (pace, light setup, haze, lens family).
-2. **Coverage.** For each section, the `director` and `cinematography` decide coverage: which
+2. **Coverage.** For each section, the `director` and `cinematographer` decide coverage: which
    sizes, which angles, where the hero frame is. Prefer fewer, stronger shots.
 3. **Write every shot** with every field above, or leave it deliberately unset so it inherits.
    Free routes first: `stock_footage`, `archive`, `motion_graphics` and `supplied_footage`
    wherever they honestly serve; generated routes where only generation can.
-4. **Continuity pass.** `script_supervisor` sets `axis_side`, `screen_direction`, `follows` and
+4. **Continuity pass.** `script-supervisor` sets `axis_side`, `screen_direction`, `follows` and
    `matches` across every cut pair. Crossing the axis is allowed only with a motivated note.
 5. **Resolve.** Run `film_resolve_shots`; fix every gap it lists.
 6. **Check.** Run `continuity_check` on the resolved shot list; fix every blocker.
@@ -137,8 +137,12 @@ Shot level (`shots[]`) — every top-level field, in this order:
    and set `generation.keyframe`. Run `run_face_gate` on every frame with a person. Rejected
    frames move to `components/`. No video credit is spent in this stage.
 8. **Compile.** Run `film_compile_shots`; every generated shot must come back with a request.
-9. **Animatic (optional, free).** Lay the frames on the scratch read for timing, using
-   `frame_sampler` to pull any owner-footage stills.
+9. **Animatic (free).** Run `animatic` (`film_animatic` on MCP, `monebod film animatic <id>` on
+   the CLI) with the scratch read as `audio_path`. Every shot holds for its own duration; drawn
+   frames move the way the camera moves, undrawn shots show a slate card, and a band names the
+   shot, size, lens, move, running time and next cut. It writes `renders/animatic.mp4`; an earlier
+   one moves to `components/`. Show it to the owner with the shot sheet: pace is cheapest to fix
+   here, before any video credit. Use `frame_sampler` to pull stills from any owner footage.
 
 ## Tools, In Order
 
@@ -148,7 +152,8 @@ Shot level (`shots[]`) — every top-level field, in this order:
 4. `google_flow_image` (`nano3`, `i2i`, up to 14 references) — storyboard frames, 0 credits.
 5. `run_face_gate` — every frame with a person.
 6. `film_shot_compiler` via `film_compile_shots` — exact Flow / Runway requests.
-7. `frame_sampler` — stills from owner footage when used.
+7. `animatic` — the storyboard on the scratch read, at the cut's timing, 0 credits.
+8. `frame_sampler` — stills from owner footage when used.
 
 ## Self-Review Checklist
 

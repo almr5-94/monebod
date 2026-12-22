@@ -10,12 +10,12 @@ approval gate. Nothing is generated for money here.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `creative` — concepts and the campaign idea; writes the `taste_profile` with `skills/meta/taste-direction.md`.
+- `creative-director` — concepts and the campaign idea; writes the `taste_profile` with `skills/meta/taste-direction.md`.
 - `director` — the film's point of view for each concept.
-- `music` — the music plan.
-- `line_producer` — the first cost estimate.
-- `marketing` — how each concept lives across the deliverables.
-- `legal_clearance` — imitation and claims check on every concept.
+- `composer` — the music plan.
+- `producer` — the first cost estimate.
+- `distribution-and-ads` — how each concept lives across the deliverables.
+- `legal-and-clearances` — imitation and claims check on every concept.
 
 ## Inputs
 
@@ -51,7 +51,7 @@ Schema: `schemas/artifacts/proposal_packet.schema.json`, `schemas/artifacts/deci
 8. **Elections.** Ask one capability at a time (image, video, voice, music, runtime). Record every
    election in `decision_log`: `category`, `subject`, every option in `options_considered` with
    `rejected_because`, `selected`, `reason` in the owner's words, `user_approved: true`.
-9. **Clearance.** Every concept passes `legal_clearance`: no real likeness, no real brand identity,
+9. **Clearance.** Every concept passes `legal-and-clearances`: no real likeness, no real brand identity,
    no recreation of an existing film or ad, no numbered feature slogans in any line of copy.
 
 ## Fields Filled

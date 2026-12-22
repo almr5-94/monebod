@@ -10,10 +10,10 @@ approved. Nothing is generated here.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `line_producer` — budget lines, totals, ceilings, elections.
-- `first_ad` — schedule days, shot grouping, call sheets.
-- `generation_unit` — confirms each compiled request is runnable on the elected provider.
-- `executive_producer` — decides what to cut or re-route when the budget overruns.
+- `producer` — budget lines, totals, ceilings, elections.
+- `assistant-director` — schedule days, shot grouping, call sheets.
+- `generation-operator` — confirms each compiled request is runnable on the elected provider.
+- `executive-producer` — decides what to cut or re-route when the budget overruns.
 
 ## Inputs
 

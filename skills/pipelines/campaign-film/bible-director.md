@@ -12,16 +12,16 @@ sheets are made here, free, with Nano Banana 3.
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
 - `director` — story, theme, tone, performance rules.
-- `casting` — invented cast, appearance, voice, performance; likeness safety.
-- `wardrobe_makeup` — wardrobe sets, hair, makeup, condition.
-- `cinematography` — look: aspect, fps, camera package, lenses, defaults, grain, contrast.
-- `color` — palette and the beat-by-beat color script.
-- `production_design` — locations, light baselines, set dressing, props and their states.
-- `sound` and `music` — sound palette, ambience bed, music direction, loudness targets.
-- `titles` — typography (display, body, Arabic) and Latin-digit pinning.
-- `post_supervisor` — masters, cutdowns, platforms, caption and dub languages.
-- `line_producer` — Flow credit, Runway credit and USD ceilings.
-- `legal_clearance` — every cast member, logo and reference is cleared.
+- `casting-director` — invented cast, appearance, voice, performance; likeness safety.
+- `costume-designer` — wardrobe sets, hair, makeup, condition.
+- `cinematographer` — look: aspect, fps, camera package, lenses, defaults, grain, contrast.
+- `colorist` — palette and the beat-by-beat color script.
+- `production-designer` — locations, light baselines, set dressing, props and their states.
+- `sound-designer` and `composer` — sound palette, ambience bed, music direction, loudness targets.
+- `motion-graphics-designer` — typography (display, body, Arabic) and Latin-digit pinning.
+- `deliverables-manager` — masters, cutdowns, platforms, caption and dub languages.
+- `producer` — Flow credit, Runway credit and USD ceilings.
+- `legal-and-clearances` — every cast member, logo and reference is cleared.
 
 ## Inputs
 

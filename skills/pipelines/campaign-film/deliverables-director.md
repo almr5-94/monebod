@@ -10,11 +10,11 @@ the first N seconds. Output: `deliverables_plan` plus the files.
 
 Load each card from `skills/studio/departments/<id>.md` (ids as listed in `skills/studio/roster.yaml`):
 
-- `post_supervisor` — the deliverables matrix and every encode.
-- `editorial` — cutdown edits.
-- `titles` — safe areas, captions, end cards per platform.
-- `creative` and `titles` — key art.
-- `marketing` — platform specs and what each version must carry.
+- `deliverables-manager` — the deliverables matrix and every encode.
+- `trailer-editor` — cutdown edits.
+- `motion-graphics-designer` — safe areas, captions, end cards per platform.
+- `key-art-designer` — key art, with `creative-director` signing it off.
+- `distribution-and-ads` — platform specs and what each version must carry.
 
 ## Inputs
 
