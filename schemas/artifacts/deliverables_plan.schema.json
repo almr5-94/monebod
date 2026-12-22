@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "monebod/artifacts/deliverables_plan",
   "title": "Deliverables Plan",
-  "description": "Every master, cutdown and platform version, with shots, trims, reframes and safe areas (filled in by tools/publishers/deliverables_planner.py).",
+  "description": "Every master, cutdown, platform version and still of one campaign film: the exact shots and trims on the master timeline, the reframe crop per shot, safe areas, captions, filenames and the ffmpeg commands that cut them (filled in by tools/publishers/deliverables_planner.py).",
   "type": "object",
   "required": [
     "version",
@@ -13,19 +13,512 @@
       "type": "string",
       "const": "1.0"
     },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$",
+      "description": "Filename-safe project slug (ASCII, Latin digits)."
+    },
+    "title": {
+      "type": "string"
+    },
+    "source_master": {
+      "$ref": "#/$defs/source_master"
+    },
+    "platform_specs_used": {
+      "type": "object",
+      "description": "The platform spec table rows the plan used, keyed by platform name.",
+      "additionalProperties": {
+        "$ref": "#/$defs/platform_spec"
+      }
+    },
     "deliverables": {
       "type": "array",
       "items": {
+        "$ref": "#/$defs/deliverable"
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "description": "Deliverables the bible asked for that were not planned, with the reason (e.g. a cutdown longer than the film is skipped, never padded).",
+      "items": {
         "type": "object",
         "required": [
-          "id",
-          "platform",
-          "aspect_ratio"
-        ]
+          "reason"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/kind"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "type": "string"
+          },
+          "target_duration_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     },
     "metadata": {
       "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "fraction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "master",
+        "cutdown",
+        "platform_version",
+        "still"
+      ]
+    },
+    "aspect_ratio": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)?:[0-9]+(\\.[0-9]+)?$"
+    },
+    "resolution": {
+      "type": "string",
+      "pattern": "^[0-9]+x[0-9]+$"
+    },
+    "crop": {
+      "type": "object",
+      "description": "Reframe window as fractions of the source master frame (0-1). x/y is the top-left corner.",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/fraction"
+        },
+        "y": {
+          "$ref": "#/$defs/fraction"
+        },
+        "w": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "safe_area": {
+      "type": "object",
+      "description": "Margins (fractions of the output frame) that platform UI or title-safe rules keep free of text and key action.",
+      "required": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ],
+      "properties": {
+        "top": {
+          "$ref": "#/$defs/fraction"
+        },
+        "bottom": {
+          "$ref": "#/$defs/fraction"
+        },
+        "left": {
+          "$ref": "#/$defs/fraction"
+        },
+        "right": {
+          "$ref": "#/$defs/fraction"
+        }
+      },
+      "additionalProperties": false
+    },
+    "shot": {
+      "type": "object",
+      "description": "One shot as it plays in this deliverable, in play order. in_s/out_s are times on the source master timeline.",
+      "required": [
+        "shot_id",
+        "in_s",
+        "out_s",
+        "crop",
+        "reason"
+      ],
+      "properties": {
+        "shot_id": {
+          "type": "string"
+        },
+        "in_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "out_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "trim": {
+          "type": "string",
+          "enum": [
+            "full",
+            "head",
+            "tail",
+            "centre",
+            "frame"
+          ],
+          "description": "Which part of the shot was kept: full, head (start kept), tail (end kept), centre, or a single frame (stills)."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "hook",
+            "middle",
+            "product",
+            "end_card",
+            "story",
+            "poster_frame"
+          ]
+        },
+        "focus": {
+          "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/fraction"
+            },
+            "y": {
+              "$ref": "#/$defs/fraction"
+            }
+          },
+          "additionalProperties": false
+        },
+        "crop": {
+          "$ref": "#/$defs/crop"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "captions": {
+      "type": "object",
+      "required": [
+        "burn_in",
+        "languages"
+      ],
+      "properties": {
+        "burn_in": {
+          "type": "boolean"
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sidecar_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "srt_sources": {
+          "type": "array",
+          "description": "Per-language SRT conformed to this cut's timeline (burn-in input).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "burned_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "style": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "render": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "rendered",
+            "partial",
+            "failed"
+          ]
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "probe": {
+          "type": "object"
+        },
+        "archived": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "error": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "deliverable": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "platform",
+        "aspect_ratio",
+        "resolution",
+        "fps",
+        "codec",
+        "target_duration_s",
+        "actual_duration_s",
+        "shots",
+        "safe_area",
+        "captions",
+        "filename",
+        "ffmpeg",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "platform": {
+          "type": "string",
+          "description": "Platform key from the spec table, or 'generic' for masters, cutdown masters and stills."
+        },
+        "aspect_ratio": {
+          "$ref": "#/$defs/aspect_ratio"
+        },
+        "resolution": {
+          "$ref": "#/$defs/resolution"
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "codec": {
+          "type": "string"
+        },
+        "target_duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "actual_duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/shot"
+          }
+        },
+        "safe_area": {
+          "$ref": "#/$defs/safe_area"
+        },
+        "captions": {
+          "$ref": "#/$defs/captions"
+        },
+        "filename": {
+          "type": "string",
+          "description": "<project>_<kind>_<platform>_<aspect with x>_<seconds>s_v001.<ext>, ASCII with Latin digits only.",
+          "pattern": "^[a-z0-9_-]+_(master|cutdown|platform_version|still)_[a-z0-9_]+_[0-9p]+x[0-9p]+_[0-9p]+s_v[0-9]{3}\\.(mp4|mov|jpg)$"
+        },
+        "ffmpeg": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "render": {
+          "$ref": "#/$defs/render"
+        }
+      },
+      "additionalProperties": false
+    },
+    "source_master": {
+      "type": "object",
+      "required": [
+        "aspect_ratio",
+        "fps",
+        "duration_s",
+        "timeline_source"
+      ],
+      "properties": {
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "aspect_ratio": {
+          "$ref": "#/$defs/aspect_ratio"
+        },
+        "resolution": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "has_audio": {
+          "type": "boolean"
+        },
+        "timeline_source": {
+          "type": "string",
+          "enum": [
+            "edit_decisions",
+            "shot_specs"
+          ]
+        },
+        "probed": {
+          "type": "boolean"
+        },
+        "timeline": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "shot_id",
+              "in_s",
+              "out_s"
+            ],
+            "properties": {
+              "shot_id": {
+                "type": "string"
+              },
+              "in_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "out_s": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "platform_spec": {
+      "type": "object",
+      "required": [
+        "versions"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "social": {
+          "type": "boolean"
+        },
+        "max_duration_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "codec": {
+          "type": "string"
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "aspect_ratio",
+              "resolutions"
+            ],
+            "properties": {
+              "aspect_ratio": {
+                "$ref": "#/$defs/aspect_ratio"
+              },
+              "resolutions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/resolution"
+                }
+              },
+              "safe_area": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
