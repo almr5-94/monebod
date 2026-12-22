@@ -6,7 +6,7 @@ For architecture, key files, and conventions see [`PROJECT_CONTEXT.md`](PROJECT_
 
 ## Mandatory Owner Rules (Non-Negotiable)
 
-1. **Runway-MCP-only AI video generation**: All AI video generation routes exclusively through `prepare_runway_call` → user approval → `record_election` → Runway MCP (`runway_video`). Local video-diffusion tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video` diffusion graphs) are policy-blocked.
+1. **Dual-Provider AI Image & Video Generation (Google Flow + Runway MCP)**: All AI image and video productions **MUST use BOTH Google Flow (`google-flow` MCP / `google_flow_image` / `google_flow_video` / `google_flow_studio`) AND Runway MCP** alongside each other (`prepare_flow_call` / `prepare_runway_call` / `prepare_dual_generation_plan` → user approval → `record_election`). All Google Flow image generation **MUST use Nano Banana 3 (`nano3` / `BELUGA_THINKING_MED`)** and utilize the full Flow system inside-out (14-ref I2I, `image layers`, `image svg`, `@Character` entities, persistent Agent-Mode `instructions`, Omni 1.2 Flash 3–15s / Veo 3.1 Lite, `video extend`, `video edit`, `scene`, `movie`). Local video-diffusion tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video` diffusion graphs) remain policy-blocked.
 2. **Subscription-first `claude -p`**: Autonomous long-horizon orchestration uses subscription-first `claude -p` (never `ANTHROPIC_API_KEY` in runtime).
 3. **Never delete media (`components/`)**: Archive superseded, rejected, or prior media assets under `components/` beside the work — never delete them.
 4. **Latin digits `0-9` only (`ar-KW-u-nu-latn`)**: Even in Arabic/RTL outputs (videos, magazines, websites, mobile apps, Monebod Studio), never emit Arabic-Indic (`٠-٩`) or Extended Arabic-Indic (`۰-۹`) digits. Always pin `ar-KW-u-nu-latn`.
@@ -296,7 +296,8 @@ Monebod integrates all 7 Master Guide technical stacks via Layer-2 skills (`skil
 2. **Parallax Web, Scrollytelling, Relighting & Thumbnails** (`skills/creative/parallax-and-scrollytelling.md`, `skills/creative/dynamic-relighting.md`): 5-plane RGBA optical occlusion (`L0..L4`), deferred G-buffer Cook-Torrance PBR relighting, `@img1`+`@img2` thumbnails.
 3. **3D Engines & Blender MCP** (`skills/core/blender-mcp-and-3d-engines.md`): Three.js WebGPU/TSL (`three/addons/`), R3F v8/v9, `uvx mcp-for-blender` (`127.0.0.1:9876`, detached `--background --render-anim` deadlock guard), pure-`bpy` films, Babylon.js + Havok, `glb_optimizer`.
 4. **Renderers, Motion Engines & FFmpeg Mastering** (`skills/core/motion-canvas-and-ffmpeg-mastering.md`): Remotion v4, HyperFrames v0.7+ (`--workers 1` for WebGL/`<video>`), Motion Canvas (48 kHz 16-bit PCM `.wav` pre-sync), FFmpeg 2-pass linear EBU R128 (`-14 LUFS`, `sidechaincompress`), `5x4` QA contact sheet.
-5. **Local Open-Source Media & GPU Preflight** (`skills/creative/beat-synced-anime-mv.md`, `docs/apple-silicon-mps.md`): `gpu_preflight` and ComfyUI still-image/LoRA/upscale workflows only (local AI video diffusion blocked under Runway-MCP-only).
+5. **Local Open-Source Media & GPU Preflight** (`skills/creative/beat-synced-anime-mv.md`, `docs/apple-silicon-mps.md`): `gpu_preflight` and ComfyUI still-image/LoRA/upscale workflows only (local AI video diffusion blocked; AI video uses Google Flow + Runway MCP).
+9. **Google Flow Inside-Out + Dual-Provider Stack** (`skills/core/google-flow.md`): `google_flow_image` (pinned to Nano Banana 3 `nano3`), `google_flow_video` (`omni-1.2-flash`, `veo-lite`, `extend`, `edit`, `upscale`, `chain`, `assemble`, `transcribe`, `captions`), and `google_flow_studio` (`@Character`, Agent-Mode `instructions`, `movie.toml`, `scene`, `voice tts`, `credits`) paired with Runway MCP.
 6. **Autonomous Long-Horizon Video & Beat-Synced Anime MV** (`skills/creative/beat-synced-anime-mv.md`): subscription-first `claude -p` autonomous harness, `beat_shotlist_planner` (Whisper + `librosa` 8-beat bar quantization).
 7. **Procedural Worlds, DSP Audio, CV Biomechanics & H3 Maps** (`skills/creative/procedural-worlds-and-dsp-audio.md`, `skills/creative/cv-biomechanics-and-h3-maps.md`): zero-asset Three.js worlds, `procedural_dsp_synth`, `podcast_master`, 33-keypoint `biomechanics_grader`, `h3_strategy_map`.
 8. **Website & Mobile App Builders** (`skills/core/website-and-mobile-engineering.md`): `website-builder` (`web_scaffold`, `web_design_bridge`, `web_qa_gate`, `web_package_deploy`) and `mobile-app-builder` (`mobile_scaffold`, `mobile_asset_kit`, `mobile_qa_gate`, `mobile_package_export`, `export_bundle`), enforcing zero Vercel and `ar-KW-u-nu-latn` Latin digits `0-9`.
@@ -314,12 +315,11 @@ stage director, elect every paid tool out loud.
   pages in HTML and renders exact-size PNG/JPG stills or a print PDF with page previews. It is
   free and local (headless Chromium) and fails the render on cut-off text, missing images,
   wrong page count/size, unembedded fonts, or Arabic-Indic digits.
-- **Pictures — free first, then Runway only.** Free: CC0 museum art (`met_art`, `cleveland_art`,
+- **Pictures — free first, then BOTH Google Flow (Nano Banana 3) and Runway MCP.** Free: CC0 museum art (`met_art`, `cleveland_art`,
   `rijks_art`, `aic_art`, and the Met MCP server), stock (`pexels_image`, `pixabay_image`), the
   user's photos, seeded `generative_art`, local models. Generated or AI-edited images and video
-  come **only from the Runway MCP connector**: quote it with `prepare_runway_call`, ask the user,
-  record their yes with `record_election`, then make the call. Never offer any other paid image
-  service. **Words** are never baked into generated pictures — they are typeset in HTML.
+  use **BOTH Google Flow (strictly `nano3` for images; Omni 1.2 Flash / Veo Lite for video; plus `image layers` / `image svg` / `@Character`) AND Runway MCP**: quote with `prepare_flow_call` / `prepare_runway_call` / `prepare_dual_generation_plan`, ask the user,
+  record their yes with `record_election`, then make the call. **Words** are never baked into generated pictures — they are typeset in HTML.
 - **Starters:** `print-studio/css/print-base.css`, `print-studio/templates/magazine/issue.html`,
   `print-studio/templates/stills/social-post.html`.
 - These pipelines have no `video_compose` stage, so the Remotion/HyperFrames runtime rule does
@@ -328,7 +328,7 @@ stage director, elect every paid tool out loud.
 ### Editorial art stack and Maison
 
 - **Seven layers:** sourcing (CC0 museums, stock), forging (`image_crop`: smart crop, batch,
-  montage, masks), Runway generation (elected), `generative_art` (seeded SVG/p5 plates),
+  montage, masks), dual Google Flow (Nano Banana 3) + Runway generation (elected), `generative_art` (seeded SVG/p5 plates),
   `collage` (grid, joiner, cut-and-paste, moodboard, overlay, mosaic), `editorial_layout`
   (bleed, crop marks, 12-column and baseline grid, RTL books, paper proofs), and the gates.
   Skills: `.agents/skills/{art-sourcing,image-forge,generative-art,collage-composition,editorial-design,fashion-direction}`.

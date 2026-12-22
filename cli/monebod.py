@@ -315,25 +315,70 @@ def generate(
     project_id: str,
     prompt: str = typer.Option(...),
     stage_name: str = typer.Option("assets", "--stage"),
-    model: str = "gen4_image",
+    provider: str = typer.Option("runway", "--provider", help="Provider: 'runway' or 'flow'"),
+    operation: str = typer.Option("t2i", "--operation", help="Flow operation: t2i, i2i, layers, svg, t2v, i2v, r2v"),
+    model: str = typer.Option("", "--model", help="Model (defaults to gen4_image for runway, nano3 for flow images)"),
     count: int = 1,
     ratio: str = "1080:1350",
     resolution: str = "1080p",
+    aspect: str = "16:9",
+    duration: int = 0,
     yes: bool = typer.Option(False, "--yes", help="elect without the prompt (you are the human)"),
 ) -> None:
-    """Quote a Runway generation, ask, and record the election. The Runway MCP makes the call."""
+    """Quote a Runway or Google Flow generation, ask, and record the election."""
+    prov = provider.strip().lower()
+    if prov in ("flow", "google_flow"):
+        resolved_model = model or ("omni-1.2-flash" if operation in ("t2v", "i2v", "r2v", "video_edit", "extend") else "nano3")
+        q = _guard(
+            api.prepare_flow_call,
+            project_id,
+            stage=stage_name,
+            prompt=prompt,
+            operation=operation,
+            model=resolved_model,
+            count=count,
+            aspect=aspect,
+            duration=duration,
+            resolution=resolution if operation in ("t2v", "i2v", "r2v", "video_edit") else "720p",
+        )
+        typer.echo(
+            f"{q['ask_human']}\n  provider google_flow · model {q['quote']['model']} · op {q['quote']['operation']} "
+            f"· {count} item(s) · {q['quote']['credits']} credits · prices from {q['quote']['source']}"
+        )
+        if not (yes or typer.confirm("Elect this Google Flow call?", default=False)):
+            typer.echo("Not elected. Nothing was spent or recorded.")
+            raise typer.Exit(0)
+        d = _guard(
+            api.record_election,
+            project_id,
+            stage=stage_name,
+            subject=f"Google Flow {q['quote']['model']} ({q['quote']['operation']}) x{count}",
+            model=q["quote"]["model"],
+            count=count,
+            resolution=q["quote"].get("resolution", "720p"),
+            reason="elected by the human at the monebod prompt",
+            actor=ACTOR,
+            quote_id=q["quote_id"],
+            provider="google_flow",
+            operation=q["quote"]["operation"],
+        )
+        typer.echo(f"Elected: {d['election_id']}. Make the call with google-flow MCP / google_flow_*:")
+        _out(q["connector_call"])
+        return
+
+    resolved_model = model or "gen4_image"
     q = _guard(
         api.prepare_runway_call,
         project_id,
         stage=stage_name,
         prompt=prompt,
-        model=model,
+        model=resolved_model,
         count=count,
         ratio=ratio,
         resolution=resolution,
     )
     typer.echo(
-        f"{q['ask_human']}\n  model {model} · {count} image(s) · {q['quote']['credits']} credits "
+        f"{q['ask_human']}\n  model {resolved_model} · {count} image(s) · {q['quote']['credits']} credits "
         f"(~${q['quote']['usd']}) · prices from {q['quote']['source']}"
     )
     if not (yes or typer.confirm("Elect this paid call?", default=False)):
@@ -343,8 +388,8 @@ def generate(
         api.record_election,
         project_id,
         stage=stage_name,
-        subject=f"Runway {model} x{count}",
-        model=model,
+        subject=f"Runway {resolved_model} x{count}",
+        model=resolved_model,
         count=count,
         resolution=resolution,
         reason="elected by the human at the monebod prompt",

@@ -106,11 +106,11 @@ stages:
     skill: pipelines/editorial-magazine/matching-parts-director
     required_artifacts_in: [asset_manifest, studio_proposal]
     produces: [asset_manifest, decision_log]
-    tools_available: []
+    tools_available: [google_flow_image, google_flow_studio]
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Optional and paid - Runway MCP only (no pay-per-call image API), each call with a recorded election ID and credit cost
+      - Optional and paid - Dual-provider Google Flow (Nano Banana 3) + Runway MCP, each call with a recorded election ID and credit cost
       - A full art-direction micro-brief per generation; brand_lint clean; face gate on every result
     success_criteria:
       - Either skipped with the reason logged, or every generated part elected, gated and recorded as generated-in-session

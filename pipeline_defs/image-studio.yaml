@@ -119,6 +119,8 @@ stages:
       - qwen_image_edit_local
       - pexels_image
       - pixabay_image
+      - google_flow_image
+      - google_flow_studio
       - upscale
       - bg_remove
       - color_grade

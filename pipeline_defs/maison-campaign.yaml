@@ -85,10 +85,13 @@ stages:
   - generative_art
   - image_crop
   - collage
+  - google_flow_image
+  - google_flow_video
+  - google_flow_studio
   checkpoint_required: true
   human_approval_default: true
   review_focus:
-  - One commanding image per execution; free first, then elected Runway MCP with credits shown; face gate on every
+  - One commanding image per execution; free first, then elected Google Flow (Nano Banana 3) + Runway MCP with credits shown; face gate on every
     person
   success_criteria:
   - Schema-valid asset_manifest; provenance complete
@@ -152,6 +155,6 @@ stages:
   checkpoint_required: true
   human_approval_default: true
   review_focus:
-  - 'Optional 6-15 s motion version: HyperFrames and Remotion both offered; Runway MCP elected'
+  - 'Optional 6-15 s motion version: HyperFrames and Remotion both offered; Google Flow + Runway MCP elected'
   success_criteria:
   - Route elected or skipped with the reason logged

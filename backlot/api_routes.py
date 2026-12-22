@@ -108,6 +108,22 @@ class RunwayElectRequest(BaseModel):
     subject: Optional[str] = None
 
 
+class FlowQuoteRequest(BaseModel):
+    stage: str = "assets"
+    prompt: str
+    operation: str = "t2i"
+    model: str = "nano3"
+    count: int = Field(default=1, ge=1)
+    aspect: str = "16:9"
+    duration: int = 0
+    resolution: str = "720p"
+    reference_images: Optional[list[str]] = None
+    character_ids: Optional[list[str]] = None
+    flow_project: Optional[str] = None
+    thinking_level: Optional[str] = None
+    subject: Optional[str] = None
+
+
 class CopilotRequest(BaseModel):
     message: Optional[str] = None
     prompt: Optional[str] = None
@@ -851,6 +867,100 @@ def create_api_router(
             "connector_call": qrec.get("connector_call"),
         }
 
+    # ---- Google Flow Quote -> Elect (Rule Zero) ----------------------------
+
+    @router.post("/api/project/{project_id}/flow/quote")
+    async def flow_quote(project_id: str, body: FlowQuoteRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        try:
+            marker = api._marker(project_id)
+            api._stage_def(marker["pipeline_type"], body.stage)
+            prepared = api.prepare_flow_call(
+                project_id,
+                stage=body.stage,
+                prompt=body.prompt,
+                operation=body.operation,
+                model=body.model,
+                count=body.count,
+                aspect=body.aspect,
+                duration=body.duration,
+                resolution=body.resolution,
+                reference_images=body.reference_images,
+                character_ids=body.character_ids,
+                flow_project=body.flow_project,
+                thinking_level=body.thinking_level,
+            )
+        except Exception as exc:  # noqa: BLE001
+            _raise_http_for_error(exc)
+
+        qid = prepared["quote_id"]
+        subject = body.subject or f"Google Flow {prepared['quote']['model']} ({prepared['quote']['operation']}) x{body.count}"
+        record = {
+            "quote_id": qid,
+            "provider": "google_flow",
+            "project_id": project_id,
+            "stage": body.stage,
+            "operation": prepared["quote"]["operation"],
+            "model": prepared["quote"]["model"],
+            "count": body.count,
+            "resolution": body.resolution,
+            "subject": subject,
+            "quote": prepared["quote"],
+            "connector_call": prepared["connector_call"],
+            "created_at": _utc_iso(),
+            "elected": False,
+        }
+        with _QUOTES_LOCK:
+            quotes = _load_quotes(pd)
+            quotes[qid] = record
+            _save_quotes(pd, quotes)
+
+        return {
+            **prepared,
+            "project_id": project_id,
+            "stage": body.stage,
+        }
+
+    @router.post("/api/project/{project_id}/flow/elect")
+    async def flow_elect(project_id: str, body: RunwayElectRequest) -> dict[str, Any]:
+        pd = _require_project_dir(project_id)
+        qid = (body.quote_id or "").strip()
+        if not qid:
+            raise HTTPException(status_code=400, detail="quote_id is required")
+
+        with _QUOTES_LOCK:
+            quotes = _load_quotes(pd)
+            qrec = quotes.get(qid)
+            if not qrec or qrec.get("project_id") != project_id:
+                raise HTTPException(status_code=403, detail=f"invalid or unknown quote_id: {qid}")
+            if qrec.get("elected"):
+                raise HTTPException(status_code=400, detail=f"quote_id already elected: {qid}")
+
+            reason = (body.reason or "").strip() or "elected by human in Co-Studio"
+            try:
+                decision = election.record_election(
+                    pd,
+                    stage=qrec["stage"],
+                    subject=body.subject or qrec["subject"],
+                    quote=qrec["quote"],
+                    reason=reason,
+                    actor=body.actor,
+                )
+            except Exception as exc:  # noqa: BLE001
+                _raise_http_for_error(exc)
+
+            qrec["elected"] = True
+            qrec["election_id"] = decision["election_id"]
+            quotes[qid] = qrec
+            _save_quotes(pd, quotes)
+
+        _notify(project_id)
+        return {
+            **decision,
+            "quote_id": qid,
+            "connector_call": qrec.get("connector_call"),
+        }
+
     # ---- Copilot (subscription-first claude -p, never ANTHROPIC_API_KEY) ---
 
     @router.post("/api/project/{project_id}/copilot")
@@ -1088,13 +1198,14 @@ def create_api_router(
                 inputs["output_path"] = str(wb_out / f"{tool_name}_{ts_tag}{ext}")
 
         cost = float(tool.estimate_cost(inputs) or 0.0)
-        if tool_name == "runway_video" or cost > 0:
+        is_gated_connector_tool = tool_name in ("runway_video", "google_flow_image", "google_flow_video")
+        if is_gated_connector_tool or cost > 0:
             if pd is None:
                 raise HTTPException(
                     status_code=403,
                     detail="paid tools require project_id and an approved election_id",
                 )
-            if tool_name != "runway_video" and human_elected and not election_id:
+            if not is_gated_connector_tool and human_elected and not election_id:
                 model_name = str(inputs.get("model") or "gemini-nano-banana-3")
                 rec = election.record_election(
                     pd,

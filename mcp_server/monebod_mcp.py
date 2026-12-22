@@ -3,7 +3,9 @@
 Every tool delegates to ``lib/studio_api.py`` (and its underlying studio modules) so Claude
 Desktop, Claude Code, and the terminal produce identical files and decision-log entries.
 Paid actions require an ``election_id`` from ``record_election``; AI images and video are
-generated only through the Runway MCP connector (``prepare_runway_call`` quotes and lints).
+generated using BOTH Google Flow (Nano Banana 3 for images; Omni 1.2 Flash / Veo 3.1 Lite
+for video; full Flow stack) AND the Runway MCP connector (``prepare_flow_call`` /
+``prepare_runway_call`` / ``prepare_dual_generation_plan`` quote and lint).
 
 Run:  python -m mcp_server.monebod_mcp      (stdio)
 """
@@ -35,6 +37,9 @@ ACTOR = "claude"
 RO = ToolAnnotations(readOnlyHint=True)
 
 WORKBENCH_TOOLS: tuple[str, ...] = (
+    "GoogleFlowImage",
+    "GoogleFlowVideo",
+    "GoogleFlowStudio",
     "SpriteHop",
     "LiveSurfaceText",
     "ImageTo2DRpg",
@@ -58,6 +63,9 @@ WORKBENCH_TOOLS: tuple[str, ...] = (
 )
 
 _WORKBENCH_ALIASES: dict[str, tuple[str, ...]] = {
+    "GoogleFlowImage": ("google_flow_image", "flow_image"),
+    "GoogleFlowVideo": ("google_flow_video", "flow_video"),
+    "GoogleFlowStudio": ("google_flow_studio", "flow_studio"),
     "SpriteHop": ("sprite_hop",),
     "LiveSurfaceText": ("live_surface_text",),
     "ImageTo2DRpg": ("image_to_2d_rpg", "image_to_rpg"),
@@ -85,9 +93,12 @@ mcp = MCPServer(
     instructions=(
         "Monebod omnimedia, 3D, website & mobile studio: video pipelines, editorial magazines, "
         "Maison issues, drawing series, NanoBanana labs, 3D relighting, and app scaffolds. "
-        "Read AGENT_GUIDE.md first. Free sources first; AI images and video are generated ONLY "
-        "through the Runway MCP connector after human election (prepare_runway_call -> ask -> "
-        "record_election). Blocking gates: qa_anti_ai_tells, run_face_gate, maison_critique, brand_lint."
+        "Read AGENT_GUIDE.md first. Free sources first; AI images and video MUST use BOTH "
+        "Google Flow (image model pinned strictly to Nano Banana 3 `nano3` / `BELUGA_THINKING_MED`; "
+        "video via Omni 1.2 Flash / Veo 3.1 Lite; full Flow layers/SVG/characters/instructions/scenes) "
+        "AND the Runway MCP connector after human election (prepare_flow_call / prepare_runway_call / "
+        "prepare_dual_generation_plan -> ask -> record_election). Local video diffusion remains blocked. "
+        "Blocking gates: qa_anti_ai_tells, run_face_gate, maison_critique, brand_lint."
     ),
 )
 
@@ -455,6 +466,57 @@ def prepare_runway_call(
 
 
 @mcp.tool()
+def prepare_flow_call(
+    project_id: str,
+    stage: str,
+    prompt: str,
+    operation: str = "t2i",
+    model: str = "nano3",
+    count: int = 1,
+    aspect: str = "16:9",
+    duration: int = 0,
+    resolution: str = "720p",
+    reference_images: Optional[list[str]] = None,
+    character_ids: Optional[list[str]] = None,
+    flow_project: Optional[str] = None,
+    thinking_level: Optional[str] = None,
+) -> dict[str, Any]:
+    """Quote a Google Flow generation (Nano Banana 3 enforced for images) and lint the prompt. Spends nothing.
+    Show `ask_human` to the human; only after a yes call record_election, then google-flow MCP / google_flow_*."""
+    return api.prepare_flow_call(
+        project_id,
+        stage=stage,
+        prompt=prompt,
+        operation=operation,
+        model=model,
+        count=count,
+        aspect=aspect,
+        duration=duration,
+        resolution=resolution,
+        reference_images=reference_images,
+        character_ids=character_ids,
+        flow_project=flow_project,
+        thinking_level=thinking_level,
+    )
+
+
+@mcp.tool()
+def prepare_dual_generation_plan(
+    project_id: str,
+    stage: str,
+    assets: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Quote a dual-provider plan across BOTH Google Flow (Nano Banana 3 / Omni 1.2 Flash / Veo Lite) AND Runway MCP."""
+    return api.prepare_dual_generation_plan(project_id, stage=stage, assets=assets)
+
+
+@mcp.tool(annotations=RO)
+def check_dual_provider_coverage(project_id: str) -> dict[str, Any]:
+    """Check whether a project's paid elections cover BOTH Google Flow and Runway MCP (read-only)."""
+    return api.check_dual_provider_coverage(project_id)
+
+
+@mcp.tool()
 def record_election(
     project_id: str,
     stage: str,
@@ -463,6 +525,9 @@ def record_election(
     model: str = "gen4_image",
     count: int = 1,
     resolution: str = "1080p",
+    quote_id: Optional[str] = None,
+    provider: Optional[str] = None,
+    operation: str = "t2i",
 ) -> dict[str, Any]:
     """Record the HUMAN's explicit yes to a paid call; returns the election_id. Never call it on your own."""
     return api.record_election(
@@ -474,6 +539,9 @@ def record_election(
         resolution=resolution,
         reason=reason,
         actor="human",
+        quote_id=quote_id,
+        provider=provider,
+        operation=operation,
     )
 
 

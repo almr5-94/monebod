@@ -1,0 +1,53 @@
+# Google Flow credit reference for image/video/studio actions reached through gflow-cli / google-flow MCP.
+# Billing: the owner's Google AI / Flow plan credits (no separate USD API key charges).
+# Exact live balance is read credit-free via `gflow credits --json` / `gflow_get_credits`.
+# Exact pre-submit cost guard is enforced via `--max-credits` / `max_credits`.
+#
+# Policy (enforced across client, tools, election, Studio API, MCP, and skills):
+# - Dual-provider mandate: Monebod productions must use BOTH Google Flow and Runway MCP.
+# - Image model mandate: all Google Flow image generation MUST use Nano Banana 3 (`nano3` / `BELUGA_THINKING_MED`).
+# - Retired video models (`omni-flash`, `veo-fast`, `veo-quality`) are disallowed.
+credit_usd: 0.0
+billing: google_flow_credits
+
+policy:
+  enforced_image_model: nano3
+  enforced_image_model_wire: BELUGA_THINKING_MED
+  active_video_models:
+    - omni-1.2-flash
+    - veo-lite
+    - veo-lite-lp
+  retired_video_models:
+    - omni-flash
+    - veo-fast
+    - veo-quality
+  dual_provider_partner: runway_mcp
+
+image:
+  nano3:
+    t2i: 0
+    i2i: 0
+    layers: 0
+    svg: 0
+    upscale_2k: 0
+    upscale_4k: 0
+
+video:
+  omni-1.2-flash:
+    per_clip: 20
+    edit: 20
+    extend: 20
+    upscale_1080p: 0
+    upscale_4k: 20
+  veo-lite:
+    per_clip: 10
+    edit: 20
+    extend: 20
+    upscale_1080p: 0
+    upscale_4k: 20
+  veo-lite-lp:
+    per_clip: 10
+    edit: 20
+    extend: 20
+    upscale_1080p: 0
+    upscale_4k: 20

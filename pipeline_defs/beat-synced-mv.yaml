@@ -68,7 +68,7 @@ stages:
     review_focus:
       - Audio BPM, time signature, section markers (intro, verse, chorus, bridge), and fps locked
       - Both Remotion and HyperFrames runtimes presented and render_runtime_selection logged
-      - Any AI video generation restricted strictly to Runway MCP (runway_video)
+      - AI video generation routed via dual Google Flow (Omni 1.2 Flash / Veo Lite) + Runway MCP (local diffusion remains blocked)
     success_criteria:
       - Schema-valid brief and decision_log with runtime selection
 
@@ -122,12 +122,15 @@ stages:
       - multimodal_thumbgen
       - procedural_dsp_synth
       - music_library
+      - google_flow_image
+      - google_flow_video
+      - google_flow_studio
       - runway_video
     checkpoint_required: true
     human_approval_default: true
     review_focus:
       - Character identity consistent across cel/RGBA layers; alpha mattes audited
-      - Any generated video clips created exclusively via Runway MCP (runway_video)
+      - Generated image/video clips produced using BOTH Google Flow (Nano Banana 3 / Omni 1.2 Flash / Veo Lite) AND Runway MCP (local video diffusion remains blocked)
       - Rejected takes archived to components/, never deleted
     success_criteria:
       - Schema-valid asset_manifest with every beat slot covered

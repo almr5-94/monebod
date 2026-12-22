@@ -32,7 +32,7 @@ Layer 3: .agents/skills/                  "How the technology itself works"
 
 ### Platform Policies (Mandatory Across All Skills)
 
-- **AI Video Generation:** Runway MCP connector only (`prepare_runway_call` -> `record_election` -> `runway_video`). Local diffusion video tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video`) and ComfyUI video-diffusion graphs are blocked by policy.
+- **AI Image & Video Generation (Dual-Provider):** Must use **BOTH Google Flow** (`prepare_flow_call` -> `record_election` -> `google-flow` MCP / `google_flow_image` with Nano Banana 3 `nano3` only / `google_flow_video` with Omni 1.2 Flash or Veo 3.1 Lite) **AND Runway MCP** (`prepare_runway_call` -> `record_election` -> Runway MCP). See `skills/core/google-flow.md`. Local diffusion video tools (`wan_video`, `hunyuan_video`, `ltx_video_local`, `comfyui_video`) and ComfyUI video-diffusion graphs remain blocked by policy.
 - **Orchestration:** Subscription-first `claude -p` (never `ANTHROPIC_API_KEY`).
 - **Keep-Media Rule:** Never delete superseded media; archive previous assets under `components/`.
 - **Localization & Numerals:** Latin digits `0-9` only (pin `ar-KW-u-nu-latn` in Arabic/RTL UIs, HUDs, and print).
@@ -137,7 +137,8 @@ Key capability families to look for in the output:
 | 3D World Generation | `creative/3d-world-generation.md` | Semantic world planning, asset sourcing/generation, Blender assembly, and fidelity review | `3d-asset-generation`, `threejs-world-generation` |
 | **Parallax & Scrollytelling** | `creative/parallax-and-scrollytelling.md` | **5-plane `L0..L4` RGBA optical occlusion, Vite+GSAP+Lenis, `ImageBitmap` ring buffer + `bmp.close()`, `svg_layering`, `@img1`+`@img2` `<= 2MB` thumbgen** | — |
 | **Dynamic Relighting** | `creative/dynamic-relighting.md` | **4 pixel-registered G-buffers, Cook-Torrance PBR (`D_GGX`/`G_Smith`/`F_Schlick`), 32-step IGN raymarched `computeShadow()`, ACES** | — |
-| **Beat-Synced Anime MV** | `creative/beat-synced-anime-mv.md` | **Whisper + Librosa HPSS 8-beat `shots.json`, SVG rigs + RGBA plates, `visual_qa_gate` BT.709 check, `gpu_preflight`, Runway-MCP-only AI video** | `music-to-video` |
+| **Beat-Synced Anime MV** | `creative/beat-synced-anime-mv.md` | **Whisper + Librosa HPSS 8-beat `shots.json`, SVG rigs + RGBA plates, `visual_qa_gate` BT.709 check, `gpu_preflight`, dual Google Flow + Runway MCP AI video** | `music-to-video` |
+| **Google Flow Inside-Out** | `core/google-flow.md` | **Nano Banana 3 (`nano3`), 14-ref I2I, `image layers`/`svg`, `@Character`, Agent `instructions`, Omni 1.2 Flash / Veo Lite, `extend`, `edit`, `scene`, `movie` paired with Runway MCP** | `google-flow` |
 | **Procedural Worlds & DSP Audio** | `creative/procedural-worlds-and-dsp-audio.md` | **`turtle_black_hole` 96-step GLSL, `twisted_skyline` PMREM+GTAO, `stone_murmuration` 2,400 boids, `procedural_dsp_synth`, `podcast_master`** | `threejs-shaders`, `threejs-postprocessing` |
 | **CV Biomechanics & H3 Maps** | `creative/cv-biomechanics-and-h3-maps.md` | **MediaPipe PoseLandmarker + `HoughCircles` + `calcOpticalFlowPyrLK` 100-pt Push Press HUD; GDAL + `h3` v4 `[lon,lat]` 9-biome MapLibre 3D flyover** | — |
 | B-Roll Planning | `creative/broll-planning.md` | Stock vs. generated decision, query construction, footage evaluation | — |
@@ -171,7 +172,7 @@ Key capability families to look for in the output:
 | **Dynamic Relighting Pipeline** | `pipelines/dynamic-relighting/` | Interactive WebGL2 Cook-Torrance deferred PBR relighting & azimuth sweep MP4 from a single 2D photo |
 | **3D World & Film Pipeline** | `pipelines/3d-world-and-film/` | Three.js WebGPU/TSL, R3F `<ThreeCanvas>`, Blender 4.5/`bpy` procedural films, Babylon.js, zero-asset worlds + DSP audio |
 | **Motion Canvas Explainer Pipeline** | `pipelines/motion-canvas-explainer/` | Motion Canvas `yield*` coroutines (`48 kHz .wav` pre-sync), modular Remotion/R3F explainers, EBU R128 mastering |
-| **Beat-Synced MV Pipeline** | `pipelines/beat-synced-mv/` | Whisper + Librosa 8-beat `shots.json`, 24 fps SVG/RGBA anime MV, `visual_qa_gate`, Runway-MCP-only AI video |
+| **Beat-Synced MV Pipeline** | `pipelines/beat-synced-mv/` | Whisper + Librosa 8-beat `shots.json`, 24 fps SVG/RGBA anime MV, `visual_qa_gate`, dual Google Flow + Runway MCP AI video |
 | **CV Biomechanics HUD Pipeline** | `pipelines/cv-biomechanics-hud/` | MediaPipe PoseLandmarker + OpenCV barbell tracking, 8 telemetry channels, 100-pt Push Press rubric, 410px HUD MP4 |
 | **Geospatial Strategy Map Pipeline** | `pipelines/geospatial-strategy-map/` | USGS/NLCD/TIGER + GDAL + `h3` v4 `[lon,lat]` 9-biome MapLibre GL JS 4.7 3D map & 60fps flyover MP4 |
 | **Website Builder Pipeline** | `pipelines/website-builder/` | Vite/Next.js/Astro/PWA websites, design-token bridge, `ar-KW-u-nu-latn` Latin digits, zero Vercel, self-hosted `dist/` |

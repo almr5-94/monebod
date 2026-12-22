@@ -160,8 +160,15 @@ def list_capabilities(families_only: bool = False) -> dict[str, Any]:
             "print-qa",
             "app-simulator",
         ],
-        "image_generation": "Runway MCP connector only, after an election (see prepare_runway_call)",
-        "video_generation": "Runway MCP connector only, after an election (see prepare_runway_call)",
+        "image_generation": "Dual-provider (Google Flow Nano Banana 3 + Runway MCP), after election (prepare_flow_call / prepare_runway_call)",
+        "video_generation": "Dual-provider (Google Flow Omni 1.2 Flash / Veo 3.1 Lite + Runway MCP), after election (prepare_flow_call / prepare_runway_call)",
+        "dual_provider_policy": {
+            "required_providers": ["google_flow", "runway_mcp"],
+            "flow_enforced_image_model": "nano3",
+            "flow_enforced_image_model_wire": "BELUGA_THINKING_MED",
+            "flow_active_video_models": ["omni-1.2-flash", "veo-lite", "veo-lite-lp"],
+            "local_video_diffusion_blocked": True,
+        },
     }
 
 
@@ -448,7 +455,28 @@ def doctor_report() -> dict[str, Any]:
     )
     checks.append(cuda_entry)
 
-    # 12. ToolRegistry count
+    # 12. Google Flow (gflow-cli)
+    from tools._google_flow.client import find_gflow_binary, has_saved_profile
+
+    gflow_bin = find_gflow_binary()
+    if gflow_bin:
+        ok, line = _probe_cmd([gflow_bin, "--version"])
+        ver_m = re.search(r"([0-9]+\.[0-9]+\.[0-9]+)", line)
+        gflow_ver = ver_m.group(1) if ver_m else (line or "detected")
+        has_prof = has_saved_profile()
+        checks.append(_doctor_entry(
+            "google-flow",
+            "Google Flow (gflow)",
+            "AI Media / MCP",
+            ok and has_prof,
+            gflow_ver,
+            f"{gflow_bin} ({'authenticated profile ready' if has_prof else 'needs gflow auth login --browser chrome'})",
+            status="ready" if (ok and has_prof) else ("standby" if ok else "offline"),
+        ))
+    else:
+        checks.append(_doctor_entry("google-flow", "Google Flow (gflow)", "AI Media / MCP", False, "missing", "gflow not on PATH"))
+
+    # 13. ToolRegistry count
     reg_count = 0
     reg_ok = False
     reg_detail = ""
@@ -614,12 +642,13 @@ def _requires_election(tool_name: str, tool_obj: Any, inputs: dict[str, Any]) ->
     tier_val = getattr(getattr(tool_obj, "tier", None), "value", None)
     runtime_val = getattr(getattr(tool_obj, "runtime", None), "value", None)
     is_runway = "runway" in name_l or "runway" in provider_l
+    is_google_flow_gen = name_l in ("google_flow_image", "google_flow_video")
     is_paid_generate = tier_val == "generate" and runtime_val == "api"
     try:
         cost = float(tool_obj.estimate_cost(inputs) or 0.0)
     except Exception:
-        return (is_runway or is_paid_generate), 0.0
-    return (cost > 0 or is_runway or is_paid_generate), cost
+        return (is_runway or is_google_flow_gen or is_paid_generate), 0.0
+    return (cost > 0 or is_runway or is_google_flow_gen or is_paid_generate), cost
 
 
 def _require_election_or_403(pd: Optional[Path], election_id: Optional[str]) -> None:
@@ -1025,12 +1054,12 @@ def validate_election_request(
         qid = quote_id
 
     if not qid or not isinstance(qid, str) or not qid.strip():
-        raise StudioError("valid quote_id from prepare_runway_call is required before recording an election")
+        raise StudioError("valid quote_id from prepare_runway_call / prepare_flow_call is required before recording an election")
     qid = qid.strip()
 
     stored = _load_quotes(pd).get(qid) or _QUOTES_MEM.get((str(pd.resolve()), qid))
     if not stored:
-        raise StudioError(f"unknown or missing quote_id {qid!r} for project {project_id!r}; call prepare_runway_call first")
+        raise StudioError(f"unknown or missing quote_id {qid!r} for project {project_id!r}; call prepare_runway_call or prepare_flow_call first")
     if stage is not None and stored.get("stage") and stored["stage"] != stage:
         raise StudioError(f"quote {qid!r} was issued for stage {stored['stage']!r}, not {stage!r}")
     if model is not None and stored.get("model") and stored["model"] != model:
@@ -1044,9 +1073,11 @@ def validate_election_request(
 
 def record_election(project_id: str, *, stage: str, subject: str, model: str = "gen4_image", count: int = 1,
                     resolution: str = "1080p", seconds: float = 0, reason: str, actor: str = "human",
-                    quote_id: Optional[str] = None, require_quote: bool = False) -> dict[str, Any]:
+                    quote_id: Optional[str] = None, require_quote: bool = False,
+                    provider: Optional[str] = None, operation: str = "t2i") -> dict[str, Any]:
+    stored: Optional[dict[str, Any]] = None
     if quote_id is not None or require_quote:
-        validate_election_request(
+        stored = validate_election_request(
             project_id,
             quote_id=quote_id,
             stage=stage,
@@ -1054,7 +1085,23 @@ def record_election(project_id: str, *, stage: str, subject: str, model: str = "
             count=count,
             resolution=resolution,
         )
-    q = election.quote_runway(model, count, resolution, seconds)
+    resolved_provider = (
+        provider
+        or (stored.get("provider") if stored else None)
+        or "runway_mcp"
+    )
+    resolved_op = (stored.get("operation") if stored else None) or operation
+    if resolved_provider == "google_flow":
+        q = election.quote_flow(
+            model=model,
+            count=count,
+            operation=resolved_op,
+            aspect=(stored.get("aspect") if stored else None) or "16:9",
+            duration=int((stored.get("duration") if stored else 0) or seconds or 0),
+            resolution=resolution,
+        )
+    else:
+        q = election.quote_runway(model, count, resolution, seconds)
     return election.record_election(project_dir(project_id), stage=stage, subject=subject, quote=q, reason=reason,
                                     actor=actor)
 
@@ -1075,6 +1122,7 @@ def prepare_runway_call(project_id: str, *, stage: str, prompt: str, model: str 
     q["quote_id"] = quote_id
     _save_quote(pd, {
         "quote_id": quote_id,
+        "provider": "runway_mcp",
         "project_id": project_id,
         "stage": stage,
         "model": model,
@@ -1092,6 +1140,210 @@ def prepare_runway_call(project_id: str, *, stage: str, prompt: str, model: str 
                                  "run_face_gate on every image that shows a person"],
             "ask_human": f"Generate {count} image(s) with {model} on Runway for {q['credits']} credits "
                          f"(about ${q['usd']})?"}
+
+
+def prepare_flow_call(
+    project_id: str,
+    *,
+    stage: str,
+    prompt: str,
+    operation: str = "t2i",
+    model: str = "nano3",
+    count: int = 1,
+    aspect: str = "16:9",
+    duration: int = 0,
+    resolution: str = "720p",
+    reference_images: Optional[list[str]] = None,
+    character_ids: Optional[list[str]] = None,
+    flow_project: Optional[str] = None,
+    thinking_level: Optional[str] = None,
+) -> dict[str, Any]:
+    """Quote a Google Flow generation (Nano Banana 3 enforced for images) and lint its prompt."""
+    from maison.critique.brand_lint import scan_text
+
+    pd = project_dir(project_id)
+    hits = [h for h in scan_text(prompt, "prompt", set()) if h["severity"] == "block"]
+    if hits:
+        raise StudioError("the prompt names a protected brand or artist: " + ", ".join(h["term"] for h in hits))
+
+    q = election.quote_flow(
+        model=model,
+        count=count,
+        operation=operation,
+        aspect=aspect,
+        duration=duration,
+        resolution=resolution,
+    )
+    quote_id = "q-" + uuid.uuid4().hex[:10]
+    q["quote_id"] = quote_id
+    op = q["operation"]
+    resolved_model = q["model"]
+
+    mcp_tool_map = {
+        "image": "gflow_generate_image",
+        "t2i": "gflow_generate_image",
+        "i2i": "gflow_generate_image",
+        "layers": "gflow_decompose_image_layers",
+        "svg": "gflow_generate_svg_layers",
+        "image_upscale": "gflow_upscale_image",
+        "upscale_2k": "gflow_upscale_image",
+        "upscale_4k": "gflow_upscale_image",
+        "video": "gflow_generate_video",
+        "t2v": "gflow_generate_video",
+        "i2v": "gflow_generate_video",
+        "r2v": "gflow_generate_video",
+        "video_edit": "gflow_edit_video",
+        "extend": "gflow_extend_video",
+        "video_extend": "gflow_extend_video",
+        "video_upscale": "gflow_upscale_video",
+        "movie_run": "gflow_movie_run",
+    }
+    is_video = op in election._FLOW_VIDEO_OPS
+    monebod_tool = "google_flow_video" if is_video else "google_flow_image"
+
+    _save_quote(pd, {
+        "quote_id": quote_id,
+        "provider": "google_flow",
+        "project_id": project_id,
+        "stage": stage,
+        "operation": op,
+        "model": resolved_model,
+        "count": count,
+        "aspect": aspect,
+        "duration": duration,
+        "resolution": resolution,
+        "credits": q["credits"],
+        "usd": q["usd"],
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+    return {
+        "quote_id": quote_id,
+        "quote": q,
+        "status": "awaiting_election",
+        "connector_call": {
+            "server": "google-flow MCP",
+            "tool": mcp_tool_map.get(op, "gflow_generate_image"),
+            "monebod_tool": monebod_tool,
+            "operation": op,
+            "model": resolved_model,
+            "model_wire": q.get("model_wire"),
+            "prompt": prompt,
+            "aspect": aspect,
+            "count": count,
+            "duration": duration or None,
+            "resolution": resolution,
+            "reference_images": reference_images or [],
+            "character_ids": character_ids or [],
+            "flow_project": flow_project,
+            "thinking_level": thinking_level,
+        },
+        "after_generation": [
+            "save into assets/generated/ with provenance kind 'generated'",
+            "run_face_gate on every image that shows a person",
+        ],
+        "ask_human": (
+            f"Run Google Flow ({op}) with {resolved_model} x{count} "
+            f"(~{q['credits']} Flow credits from Google AI plan)?"
+        ),
+    }
+
+
+def prepare_dual_generation_plan(
+    project_id: str,
+    *,
+    stage: str,
+    assets: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Quote a dual-provider plan assigning assets across BOTH Google Flow and Runway MCP."""
+    if not assets:
+        raise StudioError("assets list must not be empty")
+
+    _RUNWAY_HINTS = {"aleph", "video_edit", "multishot", "expand", "localize_ad", "hdr", "frame_rate", "gen4_image", "gen4_image_turbo", "gen4_turbo", "gen4_aleph", "seedance-2"}
+    _FLOW_HINTS = {"nano3", "nano-3", "layers", "svg", "omni-1.2-flash", "veo-lite", "veo-lite-lp", "extend", "movie_run"}
+
+    assigned: list[str] = []
+    for item in assets:
+        explicit = str(item.get("provider") or "").strip().lower()
+        if explicit in ("google_flow", "flow"):
+            assigned.append("google_flow")
+            continue
+        if explicit in ("runway", "runway_mcp"):
+            assigned.append("runway_mcp")
+            continue
+        op = str(item.get("operation") or item.get("kind") or "t2i").strip().lower()
+        model_hint = str(item.get("model") or "").strip().lower()
+        if op in _RUNWAY_HINTS or model_hint in _RUNWAY_HINTS:
+            assigned.append("runway_mcp")
+        elif op in _FLOW_HINTS or model_hint in _FLOW_HINTS or item.get("character_ids") or len(item.get("reference_images") or []) > 1:
+            assigned.append("google_flow")
+        else:
+            assigned.append("google_flow" if len(assigned) % 2 == 0 else "runway_mcp")
+
+    # Enforce BOTH providers whenever >= 2 assets are planned.
+    if len(assets) >= 2:
+        if "runway_mcp" not in assigned:
+            assigned[-1] = "runway_mcp"
+        elif "google_flow" not in assigned:
+            assigned[0] = "google_flow"
+
+    legs: list[dict[str, Any]] = []
+    for item, prov in zip(assets, assigned):
+        prompt = str(item.get("prompt") or "").strip()
+        if not prompt:
+            raise StudioError("each asset in dual generation plan requires 'prompt'")
+        kind = str(item.get("kind") or "image").strip().lower()
+        if prov == "google_flow":
+            default_op = "t2v" if kind == "video" else "t2i"
+            op = str(item.get("operation") or default_op)
+            default_model = "omni-1.2-flash" if op in election._FLOW_VIDEO_OPS else "nano3"
+            leg = prepare_flow_call(
+                project_id,
+                stage=stage,
+                prompt=prompt,
+                operation=op,
+                model=str(item.get("model") or default_model),
+                count=int(item.get("count", 1)),
+                aspect=str(item.get("aspect") or "16:9"),
+                duration=int(item.get("duration") or (5 if op in election._FLOW_VIDEO_OPS else 0)),
+                resolution=str(item.get("resolution") or "720p"),
+                reference_images=item.get("reference_images"),
+                character_ids=item.get("character_ids"),
+                flow_project=item.get("flow_project"),
+                thinking_level=item.get("thinking_level"),
+            )
+            leg["provider"] = "google_flow"
+        else:
+            default_model = "gen4_turbo" if kind == "video" else "gen4_image"
+            model = str(item.get("model") or default_model)
+            seconds = float(item.get("seconds") or item.get("duration") or (5 if model in ("gen4_turbo", "gen4_aleph") else 0))
+            leg = prepare_runway_call(
+                project_id,
+                stage=stage,
+                prompt=prompt,
+                model=model,
+                count=int(item.get("count", 1)),
+                ratio=str(item.get("ratio") or "1080:1350"),
+                resolution=str(item.get("resolution") or "1080p"),
+                seconds=seconds,
+                reference_images=item.get("reference_images"),
+            )
+            leg["provider"] = "runway_mcp"
+        legs.append(leg)
+
+    providers_planned = sorted({leg["provider"] for leg in legs})
+    return {
+        "project_id": project_id,
+        "stage": stage,
+        "providers_planned": providers_planned,
+        "dual_provider_satisfied": set(providers_planned) >= {"google_flow", "runway_mcp"},
+        "legs": legs,
+        "quote_ids": [leg["quote_id"] for leg in legs],
+    }
+
+
+def check_dual_provider_coverage(project_id: str) -> dict[str, Any]:
+    """Return dual-provider election coverage for a project."""
+    return election.check_dual_provider_coverage(project_dir(project_id))
 
 
 def search_free_images(project_id: str, query: str, source: str = "pexels", count: int = 5,
