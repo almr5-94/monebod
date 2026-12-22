@@ -10,6 +10,7 @@ Run:  python -m mcp_server.monebod_mcp      (stdio)
 
 from __future__ import annotations
 
+import functools
 import inspect
 import json
 import os
@@ -24,6 +25,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from mcp.server.mcpserver import MCPServer  # noqa: E402
+from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 from mcp.types import ToolAnnotations  # noqa: E402
 
 from lib import decision_log, election  # noqa: E402
@@ -88,6 +90,30 @@ mcp = MCPServer(
         "record_election). Blocking gates: qa_anti_ai_tells, run_face_gate, maison_critique, brand_lint."
     ),
 )
+
+
+# The SDK hides the text of any exception that is not its own ToolError, so an agent saw only "Error executing tool
+# approve_stage" when Monebod had a plain reason ("no checkpoint for stage 'compose'", "this needs an election").
+# The studio's deliberate refusals are passed on with their reason; a real crash stays hidden as before.
+_REFUSALS = (ValueError, PermissionError, FileNotFoundError)
+_register_tool = mcp.tool
+
+
+def _tool_with_reasons(*args: Any, **kwargs: Any):
+    register = _register_tool(*args, **kwargs)
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def with_reason(*a: Any, **kw: Any):
+            try:
+                return fn(*a, **kw)
+            except _REFUSALS as exc:
+                raise ToolError(f"{type(exc).__name__}: {exc}") from exc
+        return register(with_reason)
+    return wrap
+
+
+mcp.tool = _tool_with_reasons  # type: ignore[method-assign]
 
 
 def _call_api_if_present(fn_name: str, **kwargs: Any) -> tuple[bool, Any]:
@@ -223,8 +249,8 @@ def doctor_report(include_unavailable: bool = True) -> dict[str, Any]:
 def list_pipelines() -> dict[str, Any]:
     """List every available Monebod production pipeline and its ordered stages (read-only)."""
     handled, res = _call_api_if_present("list_pipelines")
-    if handled:
-        return res
+    if handled:   # the studio answers with a plain list; this tool promises a dict
+        return {"count": len(res), "pipelines": res} if isinstance(res, list) else res
 
     from lib.pipeline_loader import list_pipelines as _list_pipelines
     from lib.pipeline_loader import load_pipeline_readonly
