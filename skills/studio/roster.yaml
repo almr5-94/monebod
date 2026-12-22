@@ -1,0 +1,328 @@
+# Monebod film company roster: the single source of truth for every department.
+# An agent loads this file first, finds its department by id, then reads the card it names.
+# Stage names are the campaign-film stages; `owns` names artifacts or artifact.field paths
+# the department writes; `reviews` names what it must read and pass before hand-off.
+version: "1.0"
+divisions:
+  - {id: development, name: Development}
+  - {id: preproduction, name: Pre-production}
+  - {id: production, name: Production}
+  - {id: post, name: Post-production}
+  - {id: delivery, name: Delivery & Marketing}
+  - {id: business, name: Business & Rights}
+departments:
+  # ---------------------------------------------------------------- development
+  - id: executive-producer
+    name: Executive Producer
+    division: development
+    card: skills/studio/departments/executive-producer.md
+    stages: [brief, production_office, qc, publish]
+    owns: [brief, production_bible.production.owner_approvals, final_review]
+    reviews: [production_office, decision_log, qc_report, deliverables_plan]
+    tools: [film_company_roster, film_production_office, prepare_dual_generation_plan, record_election, film_qc]
+    hands_off_to: [creative-director, producer]
+
+  - id: creative-director
+    name: Creative Director
+    division: development
+    card: skills/studio/departments/creative-director.md
+    stages: [brief, development, bible, storyboard, edit, qc]
+    owns: [production_bible.story.logline, production_bible.story.theme, production_bible.story.message, production_bible.story.cta, production_bible.story.tone, production_bible.look.palette, production_bible.look.color_script, production_bible.look.texture_keywords, production_bible.look.never, production_bible.rules]
+    reviews: [research_brief, script, shot_specs, edit_decisions, final_review]
+    tools: [film_company_roster, search_free_images, brand_lint, prepare_flow_call, record_election]
+    hands_off_to: [screenwriter, director, brand-guardian]
+
+  - id: researcher
+    name: Researcher & Strategist
+    division: development
+    card: skills/studio/departments/researcher.md
+    stages: [brief, development]
+    owns: [research_brief, production_bible.story.audience, production_bible.story.method_references]
+    reviews: [brief]
+    tools: [search_free_images, pexels_image, pexels_video, transcript_fetcher, video_analyzer, video_understand, clip_search]
+    hands_off_to: [creative-director, screenwriter]
+
+  - id: screenwriter
+    name: Screenwriter & Writers' Room
+    division: development
+    card: skills/studio/departments/screenwriter.md
+    stages: [development, script]
+    owns: [script, "shot_specs.shots[].sound.vo_line", "shot_specs.shots[].blocking.characters[].dialogue", "shot_specs.shots[].text.supertitle", "shot_specs.shots[].text.caption"]
+    reviews: [research_brief, production_bible.story]
+    tools: [brand_lint, transcriber]
+    hands_off_to: [director, localization-lead, legal-and-clearances]
+
+  # ---------------------------------------------------------------- pre-production
+  - id: director
+    name: Director
+    division: preproduction
+    card: skills/studio/departments/director.md
+    stages: [bible, script, storyboard, shoot, dailies, edit]
+    owns: [shot_specs.scenes, "shot_specs.shots[].order", "shot_specs.shots[].beat", "shot_specs.shots[].priority", "shot_specs.shots[].story_purpose", "shot_specs.shots[].duration_s", "shot_specs.shots[].blocking", "shot_specs.shots[].qc.must_show", "production_bible.cast[].performance", production_bible.sound.voice_direction]
+    reviews: [script, shot_specs, continuity_report, edit_decisions]
+    tools: [film_resolve_shots, film_compile_shots, film_shot_compiler, film_continuity_check]
+    hands_off_to: [cinematographer, assistant-director, editor]
+
+  - id: producer
+    name: Producer & Production Office
+    division: preproduction
+    card: skills/studio/departments/producer.md
+    stages: [production_office, shoot, deliverables]
+    owns: [production_office.budget, production_office.elections_needed, production_bible.production.budget_flow_credits, production_bible.production.budget_runway_credits, production_bible.production.budget_usd, production_bible.production.deadline, "shot_specs.shots[].generation.route", decision_log]
+    reviews: [shot_specs, deliverables_plan]
+    tools: [film_production_office, production_office, prepare_dual_generation_plan, prepare_flow_call, prepare_runway_call, record_election]
+    hands_off_to: [assistant-director, executive-producer]
+
+  - id: casting-director
+    name: Casting Director
+    division: preproduction
+    card: skills/studio/departments/casting-director.md
+    stages: [bible, storyboard]
+    owns: ["production_bible.cast[].id", "production_bible.cast[].name", "production_bible.cast[].role", "production_bible.cast[].age_range", "production_bible.cast[].origin", "production_bible.cast[].appearance", "production_bible.cast[].voice", "production_bible.cast[].reference_images", "production_bible.cast[].flow_character_id", "production_bible.cast[].runway_reference_ids"]
+    reviews: [script, production_bible.story]
+    tools: [prepare_flow_call, prepare_runway_call, record_election, google_flow_image, google_flow_studio, run_face_gate, face_gate_project, piper_tts, tts_selector]
+    hands_off_to: [costume-designer, director, legal-and-clearances]
+
+  - id: production-designer
+    name: Production Designer
+    division: preproduction
+    card: skills/studio/departments/production-designer.md
+    stages: [bible, storyboard]
+    owns: [production_bible.locations, production_bible.props, "shot_specs.shots[].production_design"]
+    reviews: [script, production_bible.look]
+    tools: [search_free_images, pexels_image, pixabay_image, prepare_flow_call, record_election, google_flow_image, brand_lint]
+    hands_off_to: [cinematographer, storyboard-artist, vfx-supervisor]
+
+  - id: costume-designer
+    name: Costume, Hair & Makeup
+    division: preproduction
+    card: skills/studio/departments/costume-designer.md
+    stages: [bible, storyboard, shoot]
+    owns: ["production_bible.cast[].wardrobe_sets", "production_bible.cast[].appearance.hair", "production_bible.cast[].appearance.makeup", "shot_specs.scenes[].wardrobe", "shot_specs.shots[].blocking.characters[].wardrobe_set"]
+    reviews: [production_bible.cast, production_bible.look.palette, production_bible.locations]
+    tools: [prepare_flow_call, record_election, google_flow_image, run_face_gate]
+    hands_off_to: [script-supervisor, cinematographer]
+
+  - id: cinematographer
+    name: Director of Photography
+    division: preproduction
+    card: skills/studio/departments/cinematographer.md
+    stages: [bible, storyboard, shoot, dailies]
+    owns: [production_bible.look.aspect_ratio, production_bible.look.fps, production_bible.look.resolution, production_bible.look.camera_package, production_bible.look.film_emulation, production_bible.look.grain, production_bible.look.halation, production_bible.look.default_lens_mm, production_bible.look.default_aperture_f, production_bible.look.default_shutter_angle, "production_bible.locations[].light_baseline", "shot_specs.shots[].camera", "shot_specs.shots[].composition", "shot_specs.shots[].lighting", "shot_specs.shots[].atmosphere"]
+    reviews: [shot_specs, production_bible.locations]
+    tools: [film_compile_shots, prepare_flow_call, prepare_runway_call, record_election, google_flow_image, google_flow_video, frame_sampler, visual_qa]
+    hands_off_to: [generation-operator, colorist, storyboard-artist]
+
+  - id: storyboard-artist
+    name: Storyboard & Previs
+    division: preproduction
+    card: skills/studio/departments/storyboard-artist.md
+    stages: [storyboard]
+    owns: ["shot_specs.shots[].description", "asset_manifest.assets[].subtype"]
+    reviews: [script, shot_specs]
+    tools: [search_free_images, pexels_image, prepare_flow_call, record_election, google_flow_image, run_face_gate, video_compose, music_library]
+    hands_off_to: [director, generation-operator, editor]
+
+  # ---------------------------------------------------------------- production
+  - id: assistant-director
+    name: First Assistant Director
+    division: production
+    card: skills/studio/departments/assistant-director.md
+    stages: [production_office, shoot, dailies]
+    owns: [production_office.schedule, production_office.call_sheets]
+    reviews: [shot_specs, production_office.budget]
+    tools: [film_production_office, production_office, film_resolve_shots]
+    hands_off_to: [generation-operator, script-supervisor]
+
+  - id: generation-operator
+    name: Camera & Generation Operator
+    division: production
+    card: skills/studio/departments/generation-operator.md
+    stages: [shoot, dailies]
+    owns: ["shot_specs.shots[].generation.model", "shot_specs.shots[].generation.keyframe", "shot_specs.shots[].generation.end_frame", "shot_specs.shots[].generation.references", "shot_specs.shots[].generation.seed", "shot_specs.shots[].generation.negative", "shot_specs.shots[].generation.election_id", "shot_specs.shots[].generation.stock_query"]
+    reviews: [production_office.call_sheets, shot_specs]
+    tools: [film_compile_shots, pexels_video, pixabay_video, prepare_flow_call, prepare_runway_call, prepare_dual_generation_plan, record_election, google_flow_image, google_flow_video, google_flow_studio, run_face_gate, face_gate_project]
+    hands_off_to: [script-supervisor, editor, vfx-supervisor]
+
+  - id: script-supervisor
+    name: Script Supervisor
+    division: production
+    card: skills/studio/departments/script-supervisor.md
+    stages: [script, storyboard, shoot, dailies, edit]
+    owns: [continuity_report, "shot_specs.shots[].continuity"]
+    reviews: [shot_specs, production_bible.cast, production_bible.props]
+    tools: [continuity_check, film_continuity_check, frame_sampler, visual_qa, scene_detect]
+    hands_off_to: [editor, director, assistant-director]
+
+  # ---------------------------------------------------------------- post-production
+  - id: editor
+    name: Editor
+    division: post
+    card: skills/studio/departments/editor.md
+    stages: [dailies, edit, compose]
+    owns: [edit_decisions, "shot_specs.shots[].edit"]
+    reviews: [continuity_report, shot_specs, script]
+    tools: [scene_detect, video_trimmer, video_stitch, video_compose, hyperframes_compose, transcriber, audio_energy]
+    hands_off_to: [sound-designer, composer, colorist, vfx-supervisor, trailer-editor]
+
+  - id: vfx-supervisor
+    name: VFX Supervisor
+    division: post
+    card: skills/studio/departments/vfx-supervisor.md
+    stages: [storyboard, shoot, edit, compose]
+    owns: ["shot_specs.shots[].vfx"]
+    reviews: [shot_specs, edit_decisions]
+    tools: [prepare_flow_call, prepare_runway_call, record_election, google_flow_video, bg_remove, green_screen_composite, upscale, frame_sampler, run_face_gate, visual_qa]
+    hands_off_to: [colorist, editor]
+
+  - id: colorist
+    name: Colorist
+    division: post
+    card: skills/studio/departments/colorist.md
+    stages: [bible, dailies, compose]
+    owns: ["shot_specs.shots[].grade", production_bible.look.lut, production_bible.look.contrast]
+    reviews: [production_bible.look, edit_decisions]
+    tools: [color_grade, frame_sampler, visual_qa, video_compose]
+    hands_off_to: [motion-graphics-designer, deliverables-manager, qc-engineer]
+
+  - id: motion-graphics-designer
+    name: Titles & Motion Graphics
+    division: post
+    card: skills/studio/departments/motion-graphics-designer.md
+    stages: [storyboard, edit, compose]
+    owns: ["shot_specs.shots[].text.lower_third", edit_decisions.overlays, edit_decisions.subtitles]
+    reviews: [production_bible.brand, "shot_specs.shots[].text"]
+    tools: [hyperframes_compose, video_compose, remotion_caption_burn, page_render, brand_lint]
+    hands_off_to: [localization-lead, brand-guardian, deliverables-manager]
+
+  - id: sound-designer
+    name: Sound Designer & Foley
+    division: post
+    card: skills/studio/departments/sound-designer.md
+    stages: [shoot, sound, compose]
+    owns: [production_bible.sound.palette, production_bible.sound.ambience_bed, "production_bible.locations[].ambience", "shot_specs.shots[].sound.ambience", "shot_specs.shots[].sound.foley", "shot_specs.shots[].sound.sfx"]
+    reviews: [edit_decisions, shot_specs]
+    tools: [freesound_music, procedural_dsp_synth, audio_enhance, audio_probe, audio_mixer]
+    hands_off_to: [re-recording-mixer]
+
+  - id: composer
+    name: Composer & Music Supervisor
+    division: post
+    card: skills/studio/departments/composer.md
+    stages: [development, sound, compose]
+    owns: [production_bible.sound.music_direction, "shot_specs.shots[].sound.music_cue", mix_report.music_cues]
+    reviews: [edit_decisions, production_bible.story]
+    tools: [music_library, pixabay_music, freesound_music, audio_energy, music_gen, google_music, suno_music, fal_elevenlabs_music]
+    hands_off_to: [re-recording-mixer, editor, legal-and-clearances]
+
+  - id: re-recording-mixer
+    name: Re-recording Mixer
+    division: post
+    card: skills/studio/departments/re-recording-mixer.md
+    stages: [sound, compose, qc]
+    owns: [mix_report, production_bible.sound.loudness_target_lufs, production_bible.sound.true_peak_max_db]
+    reviews: [edit_decisions.audio, mix_report.music_cues]
+    tools: [audio_mixer, audio_probe, audio_enhance, ffmpeg_mastering]
+    hands_off_to: [deliverables-manager, qc-engineer, localization-lead]
+
+  - id: localization-lead
+    name: Localization, Captions & Dubbing
+    division: post
+    card: skills/studio/departments/localization-lead.md
+    stages: [script, sound, deliverables]
+    owns: [production_bible.story.languages, production_bible.deliverables.caption_languages, production_bible.deliverables.dub_languages, edit_decisions.subtitles.source]
+    reviews: [script, "shot_specs.shots[].text", mix_report.stems]
+    tools: [transcriber, subtitle_gen, remotion_caption_burn, google_flow_studio, piper_tts, elevenlabs_tts, prepare_runway_call, record_election]
+    hands_off_to: [re-recording-mixer, deliverables-manager, qc-engineer]
+
+  # ---------------------------------------------------------------- delivery & marketing
+  - id: deliverables-manager
+    name: Deliverables Manager
+    division: delivery
+    card: skills/studio/departments/deliverables-manager.md
+    stages: [deliverables, qc]
+    owns: [deliverables_plan, production_bible.deliverables.masters, production_bible.deliverables.cutdowns_seconds]
+    reviews: [production_bible.deliverables, mix_report, edit_decisions]
+    tools: [deliverables_planner, film_deliverables_plan, auto_reframe, video_trimmer, ffmpeg_mastering, export_bundle]
+    hands_off_to: [qc-engineer, distribution-and-ads, archivist]
+
+  - id: qc-engineer
+    name: QC Engineer
+    division: delivery
+    card: skills/studio/departments/qc-engineer.md
+    stages: [qc]
+    owns: [qc_report, "shot_specs.shots[].qc.face_gate"]
+    reviews: [deliverables_plan, mix_report, production_bible.look]
+    tools: [film_qc, audio_probe, frame_sampler, face_gate_project, run_face_gate, visual_qa_gate]
+    hands_off_to: [executive-producer, deliverables-manager, distribution-and-ads]
+
+  - id: trailer-editor
+    name: Trailer & Promo Editor
+    division: delivery
+    card: skills/studio/departments/trailer-editor.md
+    stages: [edit, deliverables]
+    owns: ["deliverables_plan.deliverables[].shots", "deliverables_plan.deliverables[].trims"]
+    reviews: [edit_decisions, mix_report.music_cues]
+    tools: [film_deliverables_plan, video_trimmer, video_stitch, video_compose, audio_energy, scene_detect]
+    hands_off_to: [deliverables-manager, distribution-and-ads]
+
+  - id: key-art-designer
+    name: Key Art, Posters & Thumbnails
+    division: delivery
+    card: skills/studio/departments/key-art-designer.md
+    stages: [deliverables, publish]
+    owns: ["asset_manifest.assets[].path"]
+    reviews: [production_bible.brand, qc_report]
+    tools: [frame_sampler, image_crop, page_render, prepare_flow_call, record_election, google_flow_image, run_face_gate, brand_lint]
+    hands_off_to: [distribution-and-ads, brand-guardian]
+
+  - id: distribution-and-ads
+    name: Distribution & Paid Media
+    division: delivery
+    card: skills/studio/departments/distribution-and-ads.md
+    stages: [deliverables, publish]
+    owns: [production_bible.deliverables.platforms, publish_log]
+    reviews: [qc_report, deliverables_plan, brief]
+    tools: [film_deliverables_plan, deliverables_planner, brand_lint, export_bundle]
+    hands_off_to: [analytics-lead, executive-producer]
+
+  - id: analytics-lead
+    name: Audience Analytics
+    division: delivery
+    card: skills/studio/departments/analytics-lead.md
+    stages: [brief, publish]
+    owns: [brief.metadata.kpis, publish_log.metadata.performance]
+    reviews: [publish_log, brief]
+    tools: [audio_energy, scene_detect, frame_sampler]
+    hands_off_to: [executive-producer, creative-director, editor]
+
+  # ---------------------------------------------------------------- business & rights
+  - id: legal-and-clearances
+    name: Legal & Clearances
+    division: business
+    card: skills/studio/departments/legal-and-clearances.md
+    stages: [script, bible, deliverables, publish]
+    owns: ["shot_specs.shots[].text.legal", "shot_specs.shots[].qc.must_not_show", "mix_report.music_cues[].licence"]
+    reviews: [script, production_bible.cast, asset_manifest, mix_report, publish_log]
+    tools: [brand_lint, frame_sampler, visual_qa]
+    hands_off_to: [executive-producer, distribution-and-ads]
+
+  - id: brand-guardian
+    name: Brand Guardian
+    division: business
+    card: skills/studio/departments/brand-guardian.md
+    stages: [bible, edit, compose, qc]
+    owns: [production_bible.brand]
+    reviews: ["shot_specs.shots[].text", edit_decisions.overlays, qc_report]
+    tools: [brand_lint, frame_sampler, visual_qa]
+    hands_off_to: [creative-director, key-art-designer, qc-engineer]
+
+  - id: archivist
+    name: Archivist & Asset Manager
+    division: business
+    card: skills/studio/departments/archivist.md
+    stages: [shoot, dailies, deliverables, publish]
+    owns: [asset_manifest, PROVENANCE.json]
+    reviews: [decision_log, deliverables_plan]
+    tools: [export_bundle, face_gate_project, frame_sampler]
+    hands_off_to: [executive-producer]
