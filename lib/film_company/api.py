@@ -141,15 +141,18 @@ def film_deliverables_plan(project_id: Optional[str] = None, *, render: bool = F
         edit = api.project_dir(project_id) / "artifacts" / "edit_decisions.json"
         if edit.exists():
             inputs["edit_decisions"] = json.loads(edit.read_text(encoding="utf-8"))
+        # Rendered versions stay inside the project workspace, never in the cwd.
+        inputs["output_dir"] = str(api.project_dir(project_id) / "deliverables")
     if master_path:
         inputs["master_path"] = master_path
     r = tool.execute(inputs)
     if not r.success:
         raise api.StudioError(r.error or "deliverables planning failed")
-    plan = r.data
+    plan = r.data["plan"]
+    out = {**plan, "counts": r.data.get("counts", {}), "rendered": r.data.get("rendered", [])}
     if save and project_id:
-        plan["saved_to"] = api.save_artifact(project_id, "deliverables_plan", plan, stage="deliverables", actor="claude")["path"]
-    return plan
+        out["saved_to"] = api.save_artifact(project_id, "deliverables_plan", plan, stage="deliverables", actor="claude")["path"]
+    return out
 
 
 def film_qc(file: str, *, project_id: Optional[str] = None, spec: Optional[dict[str, Any]] = None,

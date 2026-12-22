@@ -200,6 +200,18 @@ def test_api_reads_the_project_and_quotes_one_shot(project):
     assert api.film_compile_shots("first-light")["saved_to"].endswith("compiled_shots.json")
 
 
+def test_api_plans_the_deliverables_inside_the_project(project):
+    api = project
+    plan = api.film_deliverables_plan("first-light")
+    saved = Path(plan["saved_to"])
+    assert saved.name == "deliverables_plan.json"
+    stored = json.loads(saved.read_text(encoding="utf-8"))
+    validate_artifact("deliverables_plan", stored.get("data", stored))
+    assert plan["counts"]["master"] >= 1 and plan["counts"]["cutdown"] >= 1
+    assert [x["target_duration_s"] for x in plan["skipped"]] == [30.0]
+    assert plan["rendered"] == []
+
+
 def test_mcp_exposes_the_film_company():
     from mcp_server import monebod_mcp as m
 

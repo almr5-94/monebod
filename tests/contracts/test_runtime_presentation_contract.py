@@ -47,10 +47,17 @@ _CONVERSATION_TOKENS = [
 
 
 def _planning_stages(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return every 'proposal' or 'idea' stage (a pipeline may have one or both)."""
+    """Return every planning stage (a pipeline may have more than one).
+
+    A planning stage is one named 'proposal' or 'idea', or one that produces
+    the proposal_packet under another name (campaign-film calls it
+    'development'). The contract is about what the stage does, not its name.
+    """
     out: list[dict[str, Any]] = []
     for stage in manifest.get("stages", []):
-        if stage.get("name") in {"proposal", "idea"}:
+        if stage.get("name") in {"proposal", "idea"} or "proposal_packet" in (
+            stage.get("produces") or []
+        ):
             out.append(stage)
     return out
 
