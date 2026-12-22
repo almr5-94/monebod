@@ -4,7 +4,7 @@ This is the single source of truth for project architecture and conventions. All
 
 ## Identity
 
-**Monebod** is an agent-orchestrated omnimedia, 3D, interactive web, print, and mobile application production platform spanning **30 declarative pipelines**, **7 Master Guide technical stacks**, **136+ registry tools**, the **`monebod` CLI**, the **`monebod` MCP server**, and **`Monebod Studio` (`http://127.0.0.1:4750`)**.
+**Monebod** is an agent-orchestrated omnimedia, 3D, interactive web, print, and mobile application production platform spanning **31 declarative pipelines**, **7 Master Guide technical stacks**, **136+ registry tools**, the **`monebod` CLI**, the **`monebod` MCP server**, and **`Monebod Studio` (`http://127.0.0.1:4750`)**.
 
 > **Legacy compatibility note:** `om` (`bin/om`, `cli/om.py`) and `openmontage-mcp` (`mcp_server/openmontage_mcp.py`) are preserved as thin backwards-compatibility shims forwarding to the `monebod` CLI and `mcp_server/monebod_mcp.py`.
 
@@ -112,11 +112,14 @@ Configured in `skills/core/website-and-mobile-engineering.md`, `pipeline_defs/we
 | `tools/graphics/blender_world.py` / `blender_mcp_bridge.py` / `blender_procedural_film.py` | Blender 4.5 LTS assembly, `mcp-for-blender` (`:9876`), and pure-`bpy` procedural films |
 | `tools/character/character_animation.py` | Local character specs, SVG rig plans, pose libraries, action timelines, QA |
 | `tools/publishers/export_bundle.py` | SHA-256 omnimedia bundle packager |
+| `lib/film_company/` | Film company engine: shot inheritance (`shots.py`), shot compiler (`compiler.py`), script supervisor (`continuity.py`), production office (`office.py`), roster loader, API (`api.py`) |
+| `tools/film/` | `film_shot_compiler`, `continuity_check`, `production_office` (plus `tools/publishers/deliverables_planner.py`, `tools/analysis/film_qc.py`) |
+| `skills/studio/` | The company: `roster.yaml` (31 departments, 6 divisions) and one role card per department |
 | `skills/core/` | Core Layer-2 Master Guide skills (`nanobanana-3.md`, `blender-mcp-and-3d-engines.md`, `motion-canvas-and-ffmpeg-mastering.md`, `website-and-mobile-engineering.md`, `hyperframes.md`, `remotion.md`, `ffmpeg.md`, etc.) |
 | `remotion-composer/src/components/` | Remotion components & charts |
 | `tests/qa/` | Quality validation test scripts |
 
-## Available Pipelines (All 30)
+## Available Pipelines (All 31)
 
 | # | Pipeline | Manifest | Category / Focus |
 |---|---|---|---|
@@ -150,6 +153,7 @@ Configured in `skills/core/website-and-mobile-engineering.md`, `pipeline_defs/we
 | 28 | `talking-head` | `pipeline_defs/talking-head.yaml` | Speaker footage edit & captions |
 | 29 | `3d-world-and-film` | `pipeline_defs/3d-world-and-film.yaml` | Blender MCP / `bpy` / Three.js / Babylon |
 | 30 | `website-builder` | `pipeline_defs/website-builder.yaml` | Vite / Next.js / Astro / PWA builder |
+| 31 | `campaign-film` | `pipeline_defs/campaign-film.yaml` | Full film company: bible -> atomic shots -> office -> shoot -> post -> deliverables -> QC |
 
 ## When Building New Pipelines
 
