@@ -302,22 +302,55 @@ def test_film_overview_is_the_simple_first_view(studio_server, monkeypatch):
             page.wait_for_selector("[data-film-overview]", timeout=20000)
             assert page.locator('button[data-film-tab="overview"]').get_attribute("aria-selected") == "true"
             page.wait_for_selector("text=Within budget", timeout=20000)
-            page.wait_for_selector("text=full-length masters", timeout=30000)
             view = page.locator("[data-film-overview]")
             text = view.inner_text()
             assert "Lantern Tea - First Light" in text
-            assert "22.5 seconds" in text and "6 shots" in text
-            assert "Continuity is clean" in text
+            assert "22.5 seconds" in text and "6 shots" in text and "wide screen" in text
+            assert "Yes, all consistent" in text
+            assert "Start here" in text  # no animatic yet, so the next step is making it
             assert "Waiting on you" in text.title() or "WAITING ON YOU" in text
+            assert "Choose who draws the pictures" in text
             assert "Wide · still camera" in text
             assert view.locator("ol > li").count() == 6
             assert not ARABIC_INDIC_DIGIT_RE.search(text)
+
+            tip = page.locator("[data-film-hint]")
+            page.locator("[data-film-make-animatic]").hover()
+            tip.wait_for(state="visible", timeout=3000)
+            assert "no credits are used" in tip.inner_text()
+            page.locator('button[data-film-tab="office"]').hover()
+            page.wait_for_function(
+                "() => (document.querySelector('[data-film-hint]')?.textContent || '').includes('Budget line by line')",
+                timeout=3000,
+            )
+            page.mouse.move(5, 5)
+            tip.wait_for(state="detached", timeout=3000)
+
+            page.locator('[data-film-shot="s03"]').focus()  # keyboard focus shows the same help
+            tip.wait_for(state="visible", timeout=3000)
+            assert "Shot 3" in tip.inner_text() and "Click to see every detail" in tip.inner_text()
+            page.keyboard.press("Escape")
+            tip.wait_for(state="detached", timeout=3000)
+
+            # The deliverables planner's first call loads the tool registry: about 7 s on a quiet machine, far longer under load.
+            page.wait_for_selector("text=full-length masters", timeout=90000)
+
+            page.locator('[data-film-shot="s03"]').click()
+            page.wait_for_selector('button[data-film-tab="shots"][aria-selected="true"]', timeout=5000)
+            page.wait_for_selector('[data-shot-id="s03"]', timeout=20000)
+            page.locator('button[data-film-tab="overview"]').click()
+            page.wait_for_selector("[data-film-overview]", timeout=20000)
 
             page.locator('button[title*="Arabic"]').click()
             page.wait_for_timeout(400)
             ar_text = page.locator("[data-film-overview]").inner_text()
             assert "ثانية" in ar_text
             assert not ARABIC_INDIC_DIGIT_RE.search(ar_text), "Arabic-Indic digits in the Arabic overview"
+            page.locator('[data-film-shot="s02"]').hover()
+            tip.wait_for(state="visible", timeout=3000)
+            ar_tip = tip.inner_text()
+            assert "اللقطة" in ar_tip
+            assert not ARABIC_INDIC_DIGIT_RE.search(ar_tip), "Arabic-Indic digits in the Arabic hover help"
 
             assert not external_requests, f"External requests detected: {external_requests}"
             assert not console_errors, f"Console errors detected: {console_errors}"

@@ -6,7 +6,8 @@
  * human's election through the existing election flow (Co-Production / record_election).
  * Every number goes through utils/formatters (Latin digits, ar-KW-u-nu-latn).
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   ArrowRight,
@@ -28,6 +29,7 @@ import {
   Package,
   Printer,
   RefreshCw,
+  Sparkles,
   Users,
   X,
   XCircle,
@@ -557,18 +559,128 @@ function CopyButton({ text, isAr, label }: { text: string; isAr: boolean; label?
   );
 }
 
+/**
+ * A friendly help bubble. It opens when the pointer rests on its child for a moment and at once
+ * when the child gets keyboard focus; Escape, scrolling or leaving closes it. It is drawn on the
+ * page itself, so a panel that clips its contents never cuts it off.
+ */
+function Hint({
+  text,
+  children,
+  block = false,
+  className = "",
+}: {
+  text: React.ReactNode;
+  children: React.ReactElement;
+  block?: boolean;
+  className?: string;
+}) {
+  const wrap = useRef<HTMLSpanElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const id = useId();
+  const [at, setAt] = useState<{ x: number; y: number; below: boolean } | null>(null);
+
+  const clear = () => {
+    if (timer.current !== undefined) window.clearTimeout(timer.current);
+    timer.current = undefined;
+  };
+  /** Places the bubble above the item (below it near the top of the window); closes it once the item scrolls away. */
+  const place = () => {
+    const r = wrap.current?.getBoundingClientRect();
+    if (!r || r.bottom < 0 || r.top > window.innerHeight) {
+      setAt(null);
+      return;
+    }
+    const below = r.top < 96;
+    const x = Math.min(Math.max(r.left + r.width / 2, 160), window.innerWidth - 160);
+    setAt({ x, y: below ? r.bottom + 10 : r.top - 10, below });
+  };
+  const show = (delay: number) => {
+    clear();
+    timer.current = window.setTimeout(place, delay);
+  };
+  const hide = () => {
+    clear();
+    setAt(null);
+  };
+
+  const open = at !== null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") hide();
+    };
+    // Tabbing onto an item scrolls the page; the bubble follows the item instead of vanishing.
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open]);
+  useEffect(() => () => clear(), []);
+
+  const dir = typeof document !== "undefined" ? document.documentElement.dir || "ltr" : "ltr";
+  return (
+    <span
+      ref={wrap}
+      className={`${block ? "block" : "inline-flex"} ${className}`}
+      onMouseEnter={() => show(250)}
+      onMouseLeave={hide}
+      onFocus={() => show(0)}
+      onBlur={hide}
+    >
+      {React.cloneElement(children as React.ReactElement<Record<string, unknown>>, { "aria-describedby": at ? id : undefined })}
+      {at &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            id={id}
+            role="tooltip"
+            data-film-hint
+            dir={dir}
+            className="pointer-events-none fixed z-[1000] block max-w-[300px] rounded-lg border border-amber-studio bg-surface-3 px-3 py-2 text-start text-[12.5px] leading-snug text-ink shadow-console"
+            style={{ left: at.x, top: at.y, transform: at.below ? "translate(-50%, 0)" : "translate(-50%, -100%)" }}
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+}
+
+function HelpDot({ text }: { text: React.ReactNode }) {
+  const rtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+  return (
+    <Hint text={text}>
+      <button
+        type="button"
+        aria-label={rtl ? "ما هذا؟" : "What is this?"}
+        className="rounded-full text-ink-3 transition-colors hover:text-amber-studio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio"
+      >
+        <Info className="h-3.5 w-3.5" />
+      </button>
+    </Hint>
+  );
+}
+
 function Panel({
   title,
   icon,
   right,
   children,
   className = "",
+  hint,
 }: {
   title: string;
   icon?: React.ReactNode;
   right?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  hint?: React.ReactNode;
 }) {
   return (
     <section className={`rounded-xl border border-border bg-surface p-4 ${className}`}>
@@ -576,6 +688,7 @@ function Panel({
         <h3 className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-2">
           {icon}
           {title}
+          {hint && <HelpDot text={hint} />}
         </h3>
         {right}
       </div>
@@ -1863,7 +1976,7 @@ function AnimaticPanel({ projectId, locale }: { projectId: string; locale: Studi
   );
 }
 
-function ShotBoardTab({ projectId, locale }: { projectId: string; locale: StudioLocale }) {
+function ShotBoardTab({ projectId, locale, focusShot }: { projectId: string; locale: StudioLocale; focusShot?: string | null }) {
   const isAr = locale === "ar";
   const base = `/api/film/${enc(projectId)}`;
   const resolved = useFilmResource<ResolveResponse>(`${base}/resolve`);
@@ -1875,6 +1988,18 @@ function ShotBoardTab({ projectId, locale }: { projectId: string; locale: Studio
     for (const c of compiled.data?.shots ?? []) m.set(c.shot_id, c);
     return m;
   }, [compiled.data]);
+
+  // Opened from a shot on the Overview: bring that shot into view and mark it for a moment.
+  const ready = Boolean(resolved.data);
+  useEffect(() => {
+    if (!ready || !focusShot) return;
+    const el = document.querySelector<HTMLElement>(`[data-shot-id="${CSS.escape(focusShot)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.add("ring-2", "ring-amber-studio");
+    const t = window.setTimeout(() => el.classList.remove("ring-2", "ring-amber-studio"), 2400);
+    return () => window.clearTimeout(t);
+  }, [ready, focusShot]);
 
   if (resolved.loading && !resolved.data) return <Loading isAr={isAr} />;
   if (resolved.error) return <NeedsFilmArtifacts error={resolved.error} isAr={isAr} />;
@@ -2556,11 +2681,85 @@ const PLAIN_MOVE: Record<string, { en: string; ar: string }> = {
   gimbal: { en: "glides", ar: "تنساب" },
 };
 
-const PLAIN_DELIVERABLE: Record<string, { en: string; ar: string }> = {
-  master: { en: "full-length masters", ar: "نسخ كاملة" },
-  cutdown: { en: "short versions", ar: "نسخ مختصرة" },
-  platform_version: { en: "versions sized for each platform", ar: "نسخ بمقاس كل منصة" },
-  still: { en: "stills", ar: "صور ثابتة" },
+const PLAIN_DELIVERABLE: Record<string, { en: string; ar: string; hintEn: string; hintAr: string }> = {
+  master: {
+    en: "full-length masters",
+    ar: "نسخ كاملة",
+    hintEn: "The complete film, finished at full quality.",
+    hintAr: "الفيلم كاملاً بأعلى جودة.",
+  },
+  cutdown: {
+    en: "short versions",
+    ar: "نسخ مختصرة",
+    hintEn: "Shorter edits of the same film, for quick ads.",
+    hintAr: "نسخ أقصر من الفيلم نفسه للإعلانات السريعة.",
+  },
+  platform_version: {
+    en: "versions sized for each platform",
+    ar: "نسخ بمقاس كل منصة",
+    hintEn: "The film framed to fit each social platform's screen shape.",
+    hintAr: "الفيلم مؤطَّراً ليناسب شكل شاشة كل منصة.",
+  },
+  still: {
+    en: "stills",
+    ar: "صور ثابتة",
+    hintEn: "Single pictures from the film, for posts and thumbnails.",
+    hintAr: "صور مفردة من الفيلم للمنشورات والصور المصغّرة.",
+  },
+};
+
+/** Plain words for each choice the office says is waiting on the owner (matched on the start of its name). */
+const FRIENDLY_CHOICE: Array<{ match: string; en: string; ar: string; whyEn: string; whyAr: string }> = [
+  {
+    match: "image generation",
+    en: "Choose who draws the pictures",
+    ar: "اختر من يرسم الصور",
+    whyEn: "You pick the image tool before the first picture is drawn.",
+    whyAr: "تختار أداة الصور قبل رسم أول صورة.",
+  },
+  {
+    match: "video generation",
+    en: "Choose who films the shots",
+    ar: "اختر من يصوّر اللقطات",
+    whyEn: "Each paid shot waits for your yes, and you see its price first.",
+    whyAr: "كل لقطة مدفوعة تنتظر موافقتك، وترى سعرها أولاً.",
+  },
+  {
+    match: "voice",
+    en: "Choose the voice",
+    ar: "اختر الصوت",
+    whyEn: "The voice is part of casting, so the choice is yours.",
+    whyAr: "الصوت جزء من اختيار الممثلين، فالقرار لك.",
+  },
+  {
+    match: "music",
+    en: "Choose the music",
+    ar: "اختر الموسيقى",
+    whyEn: "Free music is tried first. Paid music only if you want it.",
+    whyAr: "تُجرَّب الموسيقى المجانية أولاً، والمدفوعة فقط إن أردتها.",
+  },
+  {
+    match: "dual provider",
+    en: "Share the shots between Flow and Runway",
+    ar: "وزّع اللقطات بين Flow وRunway",
+    whyEn: "Your AI films use Google Flow and Runway together.",
+    whyAr: "أفلامك بالذكاء الاصطناعي تستخدم Google Flow وRunway معاً.",
+  },
+  {
+    match: "face gate",
+    en: "Choose how faces are checked",
+    ar: "اختر طريقة فحص الوجوه",
+    whyEn: "Every picture with a person is checked so faces look natural. The check on this computer is free.",
+    whyAr: "كل صورة فيها شخص تُفحص ليبدو الوجه طبيعياً. الفحص على هذا الجهاز مجاني.",
+  },
+];
+
+const ASPECT_WORDS: Record<string, { en: string; ar: string }> = {
+  "16:9": { en: "wide screen", ar: "شاشة عريضة" },
+  "21:9": { en: "cinema wide", ar: "سينمائي عريض" },
+  "9:16": { en: "tall, for phones", ar: "طولي للجوال" },
+  "1:1": { en: "square", ar: "مربع" },
+  "4:5": { en: "portrait", ar: "عمودي" },
 };
 
 function plainShot(shot: ResolvedShot, isAr: boolean): string {
@@ -2577,21 +2776,54 @@ function StatusCard({
   value,
   sub,
   tone,
+  hint,
+  onClick,
 }: {
   label: string;
   value: string;
   sub?: React.ReactNode;
   tone?: "good" | "bad" | "plain";
+  hint?: React.ReactNode;
+  onClick?: () => void;
 }) {
   const color = tone === "good" ? "var(--green)" : tone === "bad" ? "var(--red)" : undefined;
-  return (
-    <div className="rounded-xl border border-border bg-surface p-4" data-overview-card={label}>
-      <div className="font-mono text-[10px] uppercase tracking-wider text-ink-3">{label}</div>
+  const body = (
+    <>
+      <div className="flex w-full items-center justify-between gap-2 text-xs font-medium text-ink-3">
+        <span className="flex items-center gap-1.5">
+          {label}
+          {hint && <Info className="h-3.5 w-3.5 text-ink-3 transition-colors group-hover:text-amber-studio" />}
+        </span>
+        {onClick && (
+          <ArrowRight className="h-3.5 w-3.5 text-amber-studio opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:rotate-180" />
+        )}
+      </div>
       <div className="mt-1.5 text-lg font-semibold leading-snug text-ink" style={color ? { color } : undefined}>
         {value}
       </div>
       {sub && <div className="mt-1 text-xs text-ink-2">{sub}</div>}
+    </>
+  );
+  const card = onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      data-overview-card={label}
+      className="group flex h-full w-full flex-col rounded-xl border border-border bg-surface p-4 text-start transition duration-150 hover:-translate-y-0.5 hover:border-amber-studio hover:bg-surface-2 hover:shadow-console focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio"
+    >
+      {body}
+    </button>
+  ) : (
+    <div className="group h-full rounded-xl border border-border bg-surface p-4" data-overview-card={label}>
+      {body}
     </div>
+  );
+  return hint ? (
+    <Hint block className="h-full" text={hint}>
+      {card}
+    </Hint>
+  ) : (
+    card
   );
 }
 
@@ -2602,7 +2834,7 @@ function OverviewTab({
 }: {
   projectId: string;
   locale: StudioLocale;
-  onOpen: (tab: DeskTab) => void;
+  onOpen: (tab: DeskTab, shotId?: string) => void;
 }) {
   const isAr = locale === "ar";
   const base = `/api/film/${enc(projectId)}`;
@@ -2615,6 +2847,14 @@ function OverviewTab({
   const [rendering, setRendering] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [video, setVideo] = useState<AnimaticResponse["video"]>(null);
+  const waitingRef = useRef<HTMLDivElement>(null);
+  const [flashWaiting, setFlashWaiting] = useState(false);
+
+  useEffect(() => {
+    if (!flashWaiting) return;
+    const t = window.setTimeout(() => setFlashWaiting(false), 2400);
+    return () => window.clearTimeout(t);
+  }, [flashWaiting]);
 
   if (resolved.loading && !resolved.data) return <Loading isAr={isAr} />;
   if (resolved.error) return <NeedsFilmArtifacts error={resolved.error} isAr={isAr} />;
@@ -2627,6 +2867,8 @@ function OverviewTab({
   const summary = resolved.data.summary;
   const frames = { ...(resolved.data.keyframes ?? {}), ...(resolved.data.storyboard ?? {}) };
   const drawn = shots.filter((s) => frames[s.id]).length;
+  const aspect = look.aspect_ratio ? String(look.aspect_ratio) : "";
+  const aspectWords = ASPECT_WORDS[aspect];
 
   const totals = office.data?.budget.totals;
   const ceiling = office.data?.budget.ceiling ?? {};
@@ -2669,32 +2911,97 @@ function OverviewTab({
     }
   };
 
+  const animaticHint = shownVideo
+    ? isAr
+      ? "يصنع أنيماتيك جديداً من أحدث الرسومات. القديم يبقى محفوظاً."
+      : "Makes a fresh animatic from the latest drawings. The old one is kept."
+    : isAr
+      ? "يعرض قصتك المصوّرة بتوقيت كل لقطة الحقيقي لتشعر بالإيقاع. مجاني، لا يُستخدم أي رصيد."
+      : "Plays your storyboard with each shot's real timing, so you can feel the pace. Free: no credits are used.";
+
+  const next = !shownVideo
+    ? {
+        title: isAr ? "ابدأ من هنا: شاهد إيقاع فيلمك" : "Start here: watch your film's pace",
+        body: isAr
+          ? "اصنع الأنيماتيك، وهو لقطاتك معروضة بتوقيتها الحقيقي. مجاني ويستغرق لحظات."
+          : "Make the animatic: your shots played at their real timing. It's free and only takes a moment.",
+        action: isAr ? "اصنع الأنيماتيك" : "Make the animatic",
+        hint: animaticHint,
+        run: () => void makeAnimatic(),
+      }
+    : waiting.length > 0
+      ? {
+          title: isAr ? "التالي: بعض الخيارات لك" : "Next: a few choices for you",
+          body: isAr
+            ? "انظر ما ينتظر قرارك في الأسفل. لا يُدفع شيء قبل موافقتك."
+            : "Have a look at what's waiting on you below. Nothing is paid for until you say yes.",
+          action: isAr ? "أرني" : "Show me",
+          hint: isAr ? "ينقلك إلى قائمة الخيارات التي تنتظر قرارك." : "Takes you to the list of choices waiting on you.",
+          run: () => {
+            waitingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            setFlashWaiting(true);
+          },
+        }
+      : {
+          title: isAr ? "كل شيء جاهز" : "You're all set",
+          body: isAr ? "شاهد كل نسخة ستحصل عليها." : "Have a look at every version you'll get.",
+          action: isAr ? "شاهد كل النسخ" : "See every version",
+          hint: isAr ? "يفتح قائمة كل الملفات التي ستستلمها." : "Opens the list of every file you'll receive.",
+          run: () => onOpen("deliverables"),
+        };
+
+  const buttonClass =
+    "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio disabled:cursor-wait disabled:opacity-60";
+  const primaryButton = `${buttonClass} bg-amber-studio text-black shadow-sm hover:-translate-y-0.5 hover:shadow-console hover:brightness-110`;
+  const quietButton = `${buttonClass} border border-border bg-surface-2 text-ink hover:border-amber-studio hover:bg-amber-dim`;
+
   return (
     <div className="space-y-5" data-film-overview>
       <section className="rounded-xl border border-border bg-surface p-5">
-        <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-studio">
-          {isAr ? "الفيلم" : "The film"}
+        <div className="flex items-center gap-1.5 text-sm text-amber-studio">
+          <Sparkles className="h-4 w-4" />
+          {isAr ? "هذا فيلمك" : "Here's your film"}
         </div>
-        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-          {String(b.title ?? projectId)}
-        </h2>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{String(b.title ?? projectId)}</h2>
         {typeof story.logline === "string" && <p className="mt-2 max-w-3xl text-base leading-relaxed text-ink-2">{story.logline}</p>}
         {typeof story.cta === "string" && (
           <p className="mt-2 text-sm text-ink-3">
-            {isAr ? "الدعوة في النهاية: " : "It ends on: "}
+            {isAr ? "ينتهي بالدعوة: " : "It ends by inviting people to: "}
             <span className="text-ink">{story.cta}</span>
           </p>
         )}
       </section>
 
+      <section
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-studio bg-amber-dim p-4"
+        data-film-next
+      >
+        <div className="min-w-0">
+          <div className="text-base font-semibold text-ink">{next.title}</div>
+          <p className="mt-0.5 text-sm text-ink-2">{next.body}</p>
+        </div>
+        <Hint text={next.hint}>
+          <button type="button" onClick={next.run} disabled={rendering} className={primaryButton} data-film-next-action>
+            {rendering ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 rtl:rotate-180" />}
+            {rendering ? (isAr ? "جارٍ الإعداد..." : "Making it...") : next.action}
+          </button>
+        </Hint>
+      </section>
+
       <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <StatusCard
-          label={isAr ? "المدة" : "Length"}
+          label={isAr ? "مدة الفيلم" : "How long it runs"}
           value={`${fmtNum(summary.total_duration_s, locale, 1)} ${isAr ? "ثانية" : "seconds"}`}
-          sub={`${formatNumber(summary.shots, locale)} ${isAr ? "لقطات" : "shots"}${look.aspect_ratio ? ` · ${String(look.aspect_ratio)}` : ""}`}
+          sub={`${formatNumber(summary.shots, locale)} ${isAr ? "لقطات" : "shots"}${aspect ? ` · ${aspect}${aspectWords ? ` (${isAr ? aspectWords.ar : aspectWords.en})` : ""}` : ""}`}
+          hint={
+            isAr
+              ? "المدة الكاملة للفيلم، مجموع كل اللقطات. اضغط لرؤية كل لقطة."
+              : "The full running time, added up from every shot. Click to see each shot."
+          }
+          onClick={() => onOpen("shots")}
         />
         <StatusCard
-          label={isAr ? "التكلفة المخططة" : "Planned cost"}
+          label={isAr ? "التكلفة المتوقعة" : "What it will cost"}
           value={money}
           tone={within === undefined ? "plain" : within ? "good" : "bad"}
           sub={
@@ -2704,71 +3011,124 @@ function OverviewTab({
                 : "Working it out..."
               : `${within ? (isAr ? "ضمن الميزانية" : "Within budget") : isAr ? "فوق الميزانية" : "Over budget"}${limits ? ` (${isAr ? "الحد" : "limit"}: ${limits})` : ""}. ${isAr ? "لا يُصرف شيء قبل موافقتك." : "Nothing is spent before you say yes."}`
           }
+          hint={
+            isAr
+              ? "ما ستستهلكه اللقطات إن وافقت عليها كلها. هذه خطة، ولم يُصرف شيء. اضغط لرؤية الميزانية بنداً بنداً."
+              : "What the shots would use if you approve them all. It's a plan: nothing has been spent. Click for the budget line by line."
+          }
+          onClick={() => onOpen("office")}
         />
         <StatusCard
-          label={isAr ? "الفحوص" : "Checks"}
+          label={isAr ? "هل اللقطات متناسقة؟" : "Do the shots match?"}
           value={
             !report
               ? "—"
               : report.passed
                 ? isAr
-                  ? "الاستمرارية سليمة"
-                  : "Continuity is clean"
+                  ? "نعم، كلها متناسقة"
+                  : "Yes, all consistent"
                 : isAr
-                  ? "يحتاج إصلاحاً"
-                  : "Needs a fix"
+                  ? "شيء يحتاج إصلاحاً"
+                  : "Something needs fixing"
           }
           tone={!report ? "plain" : report.passed ? "good" : "bad"}
           sub={
             report
               ? toLook
-                ? `${formatNumber(toLook, locale)} ${isAr ? "أمور تستحق النظر" : "things worth a look"}`
+                ? `${formatNumber(toLook, locale)} ${isAr ? "ملاحظات صغيرة تستحق النظر" : toLook === 1 ? "small note worth a look" : "small notes worth a look"}`
                 : isAr
-                  ? "لا شيء يستحق النظر"
-                  : "Nothing to look at"
+                  ? "لا ملاحظات"
+                  : "No notes at all"
               : undefined
           }
+          hint={
+            isAr
+              ? "يتأكد Monebod من أن الأشخاص والملابس والأدوات والإضاءة تبقى نفسها من لقطة لأخرى. اضغط لقراءة الملاحظات."
+              : "Monebod checks that people, clothes, props and light stay the same from shot to shot. Click to read the notes."
+          }
+          onClick={() => onOpen("shots")}
         />
       </section>
 
       <Panel
-        title={isAr ? "الفيلم لقطة لقطة" : "The film, shot by shot"}
+        title={isAr ? "فيلمك لقطة لقطة" : "Your film, shot by shot"}
         icon={<Clapperboard className="h-3.5 w-3.5" />}
+        hint={
+          isAr
+            ? "كل بطاقة لقطة واحدة، بترتيب عرضها. مرّر المؤشر لملخص سريع، واضغط لرؤية كل التفاصيل."
+            : "Each card is one shot, in the order they play. Hover for a quick summary, click to see every detail."
+        }
         right={
-          <span className="text-xs text-ink-3">
-            {formatNumber(drawn, locale)} / {formatNumber(shots.length, locale)} {isAr ? "مرسومة" : "drawn"}
-          </span>
+          <Hint text={isAr ? "عدد اللقطات التي رُسمت لها صورة حتى الآن." : "How many shots have a storyboard drawing so far."}>
+            <span tabIndex={0} className="cursor-help rounded text-xs text-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio">
+              {isAr
+                ? `${formatNumber(drawn, locale)} من ${formatNumber(shots.length, locale)} مرسومة`
+                : `${formatNumber(drawn, locale)} of ${formatNumber(shots.length, locale)} drawn`}
+            </span>
+          </Hint>
         }
       >
         <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shots.map((shot, i) => {
             const url = frames[shot.id];
+            const n = formatNumber(i + 1, locale);
+            const secs = `${fmtNum(shot.duration_s ?? 0, locale, 1)} ${isAr ? "ث" : "s"}`;
             return (
               <li key={shot.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen("shots")}
-                  className="group block w-full overflow-hidden rounded-lg border border-border bg-surface-2 text-start transition-colors hover:border-amber-studio"
-                  title={isAr ? "افتح كل التفاصيل" : "Open every detail"}
+                <Hint
+                  block
+                  className="h-full"
+                  text={
+                    <>
+                      <span className="block font-semibold">
+                        {isAr ? `اللقطة ${n}` : `Shot ${n}`} · {secs}
+                      </span>
+                      <span className="block">{plainShot(shot, isAr)}</span>
+                      {!url && (
+                        <span className="mt-1 block text-ink-2">
+                          {isAr ? "لم تُرسم بعد؛ ستظهر صورتها هنا بعد رسمها." : "Not drawn yet: its picture shows here once it's drawn."}
+                        </span>
+                      )}
+                      <span className="mt-1 block text-amber-studio">
+                        {isAr ? "اضغط لرؤية كل تفاصيل هذه اللقطة." : "Click to see every detail of this shot."}
+                      </span>
+                    </>
+                  }
                 >
-                  <div className="relative aspect-video w-full bg-black/40">
-                    {url ? (
-                      <img src={url} alt={shot.description ?? shot.id} className="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-3">
-                        <span className="text-3xl font-semibold text-ink-2">{formatNumber(i + 1, locale)}</span>
-                        <span className="text-[11px]">{isAr ? "لم تُرسم بعد" : "not drawn yet"}</span>
-                      </div>
-                    )}
-                    <span className="absolute start-2 top-2 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white">
-                      {formatNumber(i + 1, locale)} · {fmtNum(shot.duration_s ?? 0, locale, 1)} s
-                    </span>
-                  </div>
-                  <div className="space-y-1 p-3">
-                    <div className="text-[11px] text-amber-studio">{plainShot(shot, isAr)}</div>
-                    <p className="line-clamp-2 text-sm leading-snug text-ink">{shot.description}</p>
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpen("shots", shot.id)}
+                    data-film-shot={shot.id}
+                    className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-border bg-surface-2 text-start transition duration-150 hover:-translate-y-0.5 hover:border-amber-studio hover:shadow-console focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio"
+                  >
+                    <div className="relative aspect-video w-full bg-black/40">
+                      {url ? (
+                        <img
+                          src={url}
+                          alt={shot.description ?? shot.id}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-3">
+                          <span className="text-3xl font-semibold text-ink-2 transition-colors group-hover:text-amber-studio">{n}</span>
+                          <span className="text-[11px]">{isAr ? "لم تُرسم بعد" : "not drawn yet"}</span>
+                        </div>
+                      )}
+                      <span className="absolute start-2 top-2 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                        {n} · {secs}
+                      </span>
+                      <span className="pointer-events-none absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-full bg-amber-studio px-2.5 py-1 text-[11px] font-medium text-black opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                        {isAr ? "شاهد التفاصيل" : "See details"}
+                        <ArrowRight className="h-3 w-3 rtl:rotate-180" />
+                      </span>
+                    </div>
+                    <div className="space-y-1 p-3">
+                      <div className="text-[11px] text-amber-studio">{plainShot(shot, isAr)}</div>
+                      <p className="line-clamp-2 text-sm leading-snug text-ink">{shot.description}</p>
+                    </div>
+                  </button>
+                </Hint>
               </li>
             );
           })}
@@ -2776,34 +3136,42 @@ function OverviewTab({
       </Panel>
 
       <Panel
-        title={isAr ? "الأنيماتيك" : "Animatic"}
+        title={isAr ? "الأنيماتيك: معاينة سريعة" : "Animatic: a quick preview"}
         icon={<Clapperboard className="h-3.5 w-3.5" />}
+        hint={
+          isAr
+            ? "نسخة أولية مصنوعة من رسومات القصة المصوّرة. تُظهر التوقيت، لا الشكل النهائي."
+            : "A rough cut made from the storyboard drawings. It shows the timing, not the final look."
+        }
         right={
-          <button
-            type="button"
-            onClick={() => void makeAnimatic()}
-            disabled={rendering}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs text-ink hover:border-amber-studio disabled:opacity-50"
-          >
-            {rendering ? <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-studio" /> : <RefreshCw className="h-3.5 w-3.5 text-amber-studio" />}
-            {rendering
-              ? isAr
-                ? "جارٍ الإعداد..."
-                : "Making it..."
-              : shownVideo
+          <Hint text={animaticHint}>
+            <button
+              type="button"
+              onClick={() => void makeAnimatic()}
+              disabled={rendering}
+              data-film-make-animatic
+              className={shownVideo ? quietButton : primaryButton}
+            >
+              {rendering ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              {rendering
                 ? isAr
-                  ? "أعد صنعه"
-                  : "Make it again"
-                : isAr
-                  ? "اصنع الأنيماتيك (مجاناً)"
-                  : "Make the animatic (free)"}
-          </button>
+                  ? "جارٍ الإعداد..."
+                  : "Making it..."
+                : shownVideo
+                  ? isAr
+                    ? "أعد صنعه"
+                    : "Make it again"
+                  : isAr
+                    ? "اصنع الأنيماتيك (مجاناً)"
+                    : "Make the animatic (free)"}
+            </button>
+          </Hint>
         }
       >
-        <p className="mb-3 text-xs text-ink-2">
+        <p className="mb-3 text-sm text-ink-2">
           {isAr
-            ? "القصة المصورة تُعرض بتوقيت الفيلم الحقيقي، لتحكم على الإيقاع قبل صرف أي رصيد."
-            : "The storyboard played at the film's real timing, so you can judge the pace before any credit is spent."}
+            ? "معاينة سريعة لفيلمك من القصة المصوّرة بتوقيته الحقيقي، لتحكم على الإيقاع قبل صرف أي رصيد."
+            : "A quick preview of your film from the storyboard, at its real timing, so you can judge the pace before any credit is spent."}
         </p>
         {shownVideo ? (
           <video
@@ -2814,10 +3182,23 @@ function OverviewTab({
             className="aspect-video w-full max-w-3xl rounded-lg border border-border bg-black"
           />
         ) : (
-          <div className="flex aspect-video w-full max-w-3xl flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-surface-2 text-ink-3">
-            <Clapperboard className="h-5 w-5" />
-            <span className="text-xs">{isAr ? "لم يُصنع بعد" : "Not made yet"}</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => void makeAnimatic()}
+            disabled={rendering}
+            className="flex aspect-video w-full max-w-3xl flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-surface-2 text-ink-3 transition-colors hover:border-amber-studio hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio disabled:cursor-wait"
+          >
+            {rendering ? <Loader2 className="h-6 w-6 animate-spin text-amber-studio" /> : <Clapperboard className="h-6 w-6" />}
+            <span className="text-sm">
+              {rendering
+                ? isAr
+                  ? "جارٍ صنع الأنيماتيك..."
+                  : "Making your animatic..."
+                : isAr
+                  ? "لم يُصنع بعد. اضغط هنا لصنعه مجاناً."
+                  : "Not made yet. Click here to make it, for free."}
+            </span>
+          </button>
         )}
         {renderError && (
           <div className="mt-2">
@@ -2829,48 +3210,106 @@ function OverviewTab({
       </Panel>
 
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <Panel title={isAr ? "ينتظر قرارك" : "Waiting on you"} icon={<ListChecks className="h-3.5 w-3.5" />}>
-          {office.loading && !office.data ? (
-            <Loading isAr={isAr} />
-          ) : waiting.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-ink-2">
-              <CheckCircle2 className="h-4 w-4 text-signal-green" />
-              {isAr ? "لا شيء ينتظرك الآن." : "Nothing is waiting on you right now."}
-            </p>
-          ) : (
-            <ul className="space-y-2.5">
-              {waiting.map((w, i) => (
-                <li key={i} className="flex gap-2 text-sm">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-studio" />
-                  <span>
-                    <span className="font-medium text-ink">{w.capability.charAt(0).toUpperCase() + w.capability.slice(1)}</span>
-                    {w.shots.length > 0 && (
-                      <span className="text-ink-3">
-                        {" "}
-                        · {formatNumber(w.shots.length, locale)} {isAr ? "لقطات" : w.shots.length === 1 ? "shot" : "shots"}
-                      </span>
-                    )}
-                    <span className="block text-xs text-ink-2">{w.why}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+        <div ref={waitingRef} className={`rounded-xl transition-shadow duration-300 ${flashWaiting ? "ring-2 ring-amber-studio" : ""}`}>
+          <Panel
+            className="h-full"
+            title={isAr ? "ينتظر قرارك" : "Waiting on you"}
+            icon={<ListChecks className="h-3.5 w-3.5" />}
+            hint={
+              isAr
+                ? "خيارات لا يتخذها غيرك، مثل الأداة المدفوعة التي تُستخدم. لا يُدفع شيء قبل إجابتك."
+                : "Choices only you can make, like which paid tool to use. Nothing is paid for until you answer."
+            }
+          >
+            {office.loading && !office.data ? (
+              <Loading isAr={isAr} />
+            ) : waiting.length === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-ink-2">
+                <CheckCircle2 className="h-4 w-4 text-signal-green" />
+                {isAr ? "لا شيء ينتظرك الآن." : "Nothing is waiting on you right now."}
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {waiting.map((w, i) => {
+                  const friendly = FRIENDLY_CHOICE.find((f) => w.capability.toLowerCase().startsWith(f.match));
+                  const name = friendly
+                    ? isAr
+                      ? friendly.ar
+                      : friendly.en
+                    : w.capability.charAt(0).toUpperCase() + w.capability.slice(1);
+                  const why = friendly ? (isAr ? friendly.whyAr : friendly.whyEn) : w.why;
+                  const options = w.options ?? [];
+                  return (
+                    <li key={i}>
+                      <Hint
+                        block
+                        text={
+                          <>
+                            {!isAr && w.why && <span className="block">{w.why.charAt(0).toUpperCase() + w.why.slice(1)}.</span>}
+                            {!isAr && options.length > 0 && <span className="mt-1 block">Options: {options.join(" or ")}.</span>}
+                            <span className="mt-1 block text-amber-studio">
+                              {isAr
+                                ? "سيسألك Monebod عن هذا قبل أن يصنع أي شيء، وسترى الخيارات وأسعارها حينها."
+                                : "Monebod will ask you about this before it makes anything, and you'll see the options and their prices then."}
+                            </span>
+                          </>
+                        }
+                      >
+                        <div
+                          tabIndex={0}
+                          className="flex cursor-help gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio"
+                        >
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-studio" />
+                          <span>
+                            <span className="font-medium text-ink">{name}</span>
+                            {w.shots.length > 0 && (
+                              <span className="text-ink-3">
+                                {" "}
+                                · {formatNumber(w.shots.length, locale)} {isAr ? "لقطات" : w.shots.length === 1 ? "shot" : "shots"}
+                              </span>
+                            )}
+                            <span className="block text-xs text-ink-2">{why}</span>
+                          </span>
+                        </div>
+                      </Hint>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </div>
 
-        <Panel title={isAr ? "ما ستحصل عليه" : "What you'll get"} icon={<Package className="h-3.5 w-3.5" />}>
+        <Panel
+          title={isAr ? "ما ستحصل عليه" : "What you'll get"}
+          icon={<Package className="h-3.5 w-3.5" />}
+          hint={
+            isAr
+              ? "الملفات النهائية التي تسلّمها هذه الحملة بعد صنعها. اضغط أي سطر لرؤية كل النسخ."
+              : "The finished files this campaign delivers once it's made. Click any line to see every version."
+          }
+        >
           {deliverables.loading && !deliverables.data ? (
             <Loading isAr={isAr} />
           ) : Object.keys(counts).length === 0 ? (
             <p className="text-sm text-ink-3">{isAr ? "لا توجد خطة تسليمات بعد." : "No deliverables plan yet."}</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-1">
               {Object.entries(PLAIN_DELIVERABLE)
                 .filter(([k]) => (counts[k] ?? 0) > 0)
                 .map(([k, words]) => (
-                  <li key={k} className="flex items-baseline gap-2 text-sm">
-                    <span className="min-w-[2.5rem] text-end text-xl font-semibold tabular-nums text-ink">{formatNumber(counts[k], locale)}</span>
-                    <span className="text-ink-2">{isAr ? words.ar : words.en}</span>
+                  <li key={k}>
+                    <Hint block text={isAr ? words.hintAr : words.hintEn}>
+                      <button
+                        type="button"
+                        onClick={() => onOpen("deliverables")}
+                        className="group flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-start text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio"
+                      >
+                        <span className="min-w-[2.5rem] text-end text-xl font-semibold tabular-nums text-ink">{formatNumber(counts[k], locale)}</span>
+                        <span className="text-ink-2 group-hover:text-ink">{isAr ? words.ar : words.en}</span>
+                        <ArrowRight className="ms-auto h-3.5 w-3.5 self-center text-amber-studio opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:rotate-180" />
+                      </button>
+                    </Hint>
                   </li>
                 ))}
             </ul>
@@ -2881,21 +3320,34 @@ function OverviewTab({
       <section className="flex flex-wrap gap-2">
         {(
           [
-            ["shots", isAr ? "كل تفاصيل اللقطات" : "Every shot detail"],
-            ["office", isAr ? "الميزانية وأيام التصوير" : "Budget and shoot days"],
-            ["deliverables", isAr ? "كل النسخ" : "Every version"],
-            ["company", isAr ? "فريق العمل" : "The crew"],
-          ] as Array<[DeskTab, string]>
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onOpen(id)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-ink-2 hover:border-amber-studio hover:text-ink"
-          >
-            {label}
-            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
-          </button>
+            [
+              "shots",
+              isAr ? "كل تفاصيل اللقطات" : "Every shot detail",
+              isAr ? "يفتح لوحة اللقطات: الكاميرا والإضاءة والصوت لكل لقطة." : "Opens the Shot Board: camera, light and sound for every shot.",
+            ],
+            [
+              "office",
+              isAr ? "الميزانية وأيام التصوير" : "Budget and shoot days",
+              isAr ? "يفتح مكتب الإنتاج: الميزانية بنداً بنداً وخطة أيام التصوير." : "Opens the Office: the budget line by line and the shoot-day plan.",
+            ],
+            [
+              "deliverables",
+              isAr ? "كل النسخ" : "Every version",
+              isAr ? "يفتح التسليمات: كل ملف ستستلمه، حسب المنصة والمقاس." : "Opens Deliverables: every file you'll receive, by platform and size.",
+            ],
+            [
+              "company",
+              isAr ? "فريق العمل" : "The crew",
+              isAr ? "يفتح الشركة: الأقسام التي تصنع فيلمك." : "Opens the Company: the departments that make your film.",
+            ],
+          ] as Array<[DeskTab, string, string]>
+        ).map(([id, label, hint]) => (
+          <Hint key={id} text={hint}>
+            <button type="button" onClick={() => onOpen(id)} data-film-open={id} className={`group ${quietButton}`}>
+              {label}
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+            </button>
+          </Hint>
         ))}
       </section>
     </div>
@@ -2906,14 +3358,29 @@ function OverviewTab({
 // Desk shell
 // ---------------------------------------------------------------------------
 
-const TABS: ReadonlyArray<{ id: DeskTab; en: string; ar: string; icon: React.ReactNode; needsProject: boolean }> = [
-  { id: "overview", en: "Overview", ar: "نظرة عامة", icon: <Eye className="h-3.5 w-3.5" />, needsProject: true },
-  { id: "company", en: "Company", ar: "الشركة", icon: <Building2 className="h-3.5 w-3.5" />, needsProject: false },
-  { id: "bible", en: "Bible", ar: "الدليل", icon: <BookOpen className="h-3.5 w-3.5" />, needsProject: true },
-  { id: "shots", en: "Shot Board", ar: "لوحة اللقطات", icon: <Clapperboard className="h-3.5 w-3.5" />, needsProject: true },
-  { id: "office", en: "Office", ar: "مكتب الإنتاج", icon: <Coins className="h-3.5 w-3.5" />, needsProject: true },
-  { id: "deliverables", en: "Deliverables", ar: "التسليمات", icon: <Package className="h-3.5 w-3.5" />, needsProject: true },
-  { id: "qc", en: "QC", ar: "الجودة", icon: <FileCheck2 className="h-3.5 w-3.5" />, needsProject: true },
+const TABS: ReadonlyArray<{
+  id: DeskTab;
+  en: string;
+  ar: string;
+  icon: React.ReactNode;
+  needsProject: boolean;
+  hintEn: string;
+  hintAr: string;
+}> = [
+  { id: "overview", en: "Overview", ar: "نظرة عامة", icon: <Eye className="h-3.5 w-3.5" />, needsProject: true,
+    hintEn: "Your whole film at a glance, in plain words.", hintAr: "فيلمك كله في نظرة واحدة، بكلمات بسيطة." },
+  { id: "company", en: "Company", ar: "الشركة", icon: <Building2 className="h-3.5 w-3.5" />, needsProject: false,
+    hintEn: "The crew: every department and what each one does for your film.", hintAr: "فريق العمل: كل قسم وما يقدّمه لفيلمك." },
+  { id: "bible", en: "Bible", ar: "الدليل", icon: <BookOpen className="h-3.5 w-3.5" />, needsProject: true,
+    hintEn: "The film's guide book: story, look, cast, places and sound.", hintAr: "مرجع الفيلم: القصة والشكل والممثلون والأماكن والصوت." },
+  { id: "shots", en: "Shot Board", ar: "لوحة اللقطات", icon: <Clapperboard className="h-3.5 w-3.5" />, needsProject: true,
+    hintEn: "Every detail of every shot, and the checks that the shots match.", hintAr: "كل تفاصيل كل لقطة، وفحص تناسق اللقطات." },
+  { id: "office", en: "Office", ar: "مكتب الإنتاج", icon: <Coins className="h-3.5 w-3.5" />, needsProject: true,
+    hintEn: "Budget line by line, shoot days and call sheets.", hintAr: "الميزانية بنداً بنداً، وأيام التصوير وجداول الحضور." },
+  { id: "deliverables", en: "Deliverables", ar: "التسليمات", icon: <Package className="h-3.5 w-3.5" />, needsProject: true,
+    hintEn: "Every version you'll get, sized for each platform.", hintAr: "كل نسخة ستحصل عليها، بمقاس كل منصة." },
+  { id: "qc", en: "QC", ar: "الجودة", icon: <FileCheck2 className="h-3.5 w-3.5" />, needsProject: true,
+    hintEn: "Final quality checks on the finished videos.", hintAr: "فحوص الجودة النهائية على الفيديوهات الجاهزة." },
 ];
 
 function readInitialTab(): DeskTab {
@@ -2926,7 +3393,12 @@ export function FilmCompanyDesk() {
   const { locale, projects, activeProjectId } = useStudioStore();
   const isAr = locale === "ar";
   const [tab, setTab] = useState<DeskTab>(readInitialTab);
+  const [focusShot, setFocusShot] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const openTab = (next: DeskTab, shotId?: string) => {
+    setFocusShot(shotId ?? null);
+    setTab(next);
+  };
   const projectId = activeProjectId;
   const current = TABS.find((x) => x.id === tab) ?? TABS[0];
   const knownProject = projects.find((p) => p.project_id === projectId);
@@ -2944,11 +3416,12 @@ export function FilmCompanyDesk() {
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-ink-2">
             {isAr
-              ? "الأقسام وبطاقات أدوارها، دليل الإنتاج، كل قرار في كل لقطة ومن أين جاء، الطلبات الحرفية لـ Flow وRunway، الاستمرارية، الميزانية وأيام التصوير، التسليمات والجودة. التسعير لا يصرف شيئاً."
-              : "Departments and their role cards, the production bible, every decision on every shot and where it came from, the exact Flow and Runway prompts, continuity, budget and shoot days, deliverables and QC. Quoting spends nothing."}
+              ? "فيلم حملتك، مُخطَّط كما تفعل شركة إنتاج حقيقية: شاهد كل لقطة وتكلفتها وما ينتظر قرارك. لا يُدفع شيء قبل موافقتك."
+              : "Your campaign film, planned the way a real production company would: see every shot, what it costs and what's waiting on you. Nothing is paid for until you say yes."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Hint text={isAr ? "اختر الفيلم الذي تريد رؤيته." : "Pick which film to look at."}>
           <select
             aria-label={isAr ? "المشروع" : "Project"}
             value={projectId ?? ""}
@@ -2963,15 +3436,17 @@ export function FilmCompanyDesk() {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            onClick={() => setRefreshKey((k) => k + 1)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-[11px] text-ink-2 hover:border-amber-studio hover:text-ink"
-            title={isAr ? "إعادة القراءة" : "Read again"}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            {isAr ? "تحديث" : "Refresh"}
-          </button>
+          </Hint>
+          <Hint text={isAr ? "أعد قراءة أحدث نسخة من خطة الفيلم." : "Load the latest version of the film's plan."}>
+            <button
+              type="button"
+              onClick={() => setRefreshKey((k) => k + 1)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-[11px] text-ink-2 transition-colors hover:border-amber-studio hover:bg-amber-dim hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {isAr ? "تحديث" : "Refresh"}
+            </button>
+          </Hint>
         </div>
       </section>
 
@@ -2982,20 +3457,21 @@ export function FilmCompanyDesk() {
         {TABS.map((t) => {
           const active = t.id === tab;
           return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-film-tab={t.id}
-              onClick={() => setTab(t.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-[11px] transition-colors ${
-                active ? "bg-amber-dim font-medium text-amber-studio" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
-              }`}
-            >
-              {t.icon}
-              {isAr ? t.ar : t.en}
-            </button>
+            <Hint key={t.id} className="shrink-0" text={isAr ? t.hintAr : t.hintEn}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-film-tab={t.id}
+                onClick={() => openTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-studio ${
+                  active ? "bg-amber-dim font-medium text-amber-studio" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+                }`}
+              >
+                {t.icon}
+                {isAr ? t.ar : t.en}
+              </button>
+            </Hint>
           );
         })}
       </nav>
@@ -3004,13 +3480,13 @@ export function FilmCompanyDesk() {
         {current.needsProject && !projectId ? (
           <ChooseProject isAr={isAr} />
         ) : tab === "overview" ? (
-          <OverviewTab projectId={projectId as string} locale={locale} onOpen={setTab} />
+          <OverviewTab projectId={projectId as string} locale={locale} onOpen={openTab} />
         ) : tab === "company" ? (
           <CompanyTab locale={locale} />
         ) : tab === "bible" ? (
           <BibleTab projectId={projectId as string} locale={locale} />
         ) : tab === "shots" ? (
-          <ShotBoardTab projectId={projectId as string} locale={locale} />
+          <ShotBoardTab projectId={projectId as string} locale={locale} focusShot={focusShot} />
         ) : tab === "office" ? (
           <OfficeTab projectId={projectId as string} locale={locale} />
         ) : tab === "deliverables" ? (
