@@ -166,6 +166,7 @@ Key capability families to look for in the output:
 | Cinematic | `creative/cinematic.md` | Letterbox, film pacing, layered audio, color grading |
 | Print Production (shared) | `meta/print-production.md` | Rules for both print pipelines: `page_render`, project layout, proof checks, Arabic/RTL, Latin digits |
 | Image Studio Pipeline | `pipelines/image-studio/` | Still images at exact sizes: brief, concept, layout, assets, render, review, publish |
+| Family Tree Pipeline | `pipelines/family-tree/` | Painted family tree wall prints from the family's own list: brief, records (names confirmed), concept (drafts), assets, render, review, publish |
 | Magazine Pipeline | `pipelines/magazine/` | Multi-page publications: brief, concept, editorial, layout (flatplan), assets, render (PDF), review, publish |
 | **Sprite & 2D Game Pipeline** | `pipelines/sprite-and-2d-game/` | Nano Banana 3 `1024x256` RGBA sprite sheets, `{0,255}` live surface text, WebGL2 halftone shader, Phaser 3 2D RPG |
 | **Parallax & Scrollytelling Pipeline** | `pipelines/parallax-scrollytelling/` | 5-plane `L0..L4` RGBA parallax sites, 6-stage `ImageBitmap` ring-buffer scrollytelling, `@img1`+`@img2` thumbnails |

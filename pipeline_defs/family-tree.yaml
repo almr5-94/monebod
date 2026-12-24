@@ -1,0 +1,153 @@
+name: family-tree
+version: "1.0"
+description: >
+  Painted family tree for the wall, made from the family's own list (Excel, CSV, GEDCOM or a typed
+  list) in Arabic or English. A natural tree with the founder in the middle, a name plate for every
+  person, an illuminated border and a title panel. Separate prints for the men, the women of the
+  family, and everyone. Every name is checked against the list before the print file is handed over.
+category: print
+stability: beta
+
+default_checkpoint_policy: guided
+
+extensions:
+  custom_scripts: false
+  custom_playbooks: false
+  custom_skills: true
+  custom_tools: false
+
+required_skills:
+  - pipelines/family-tree/executive-producer
+  - pipelines/family-tree/brief-director
+  - pipelines/family-tree/records-director
+  - pipelines/family-tree/concept-director
+  - pipelines/family-tree/asset-director
+  - pipelines/family-tree/render-director
+  - pipelines/family-tree/review-director
+  - pipelines/family-tree/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+
+orchestration:
+  mode: executive-producer
+  skill: pipelines/family-tree/executive-producer
+  budget_default_usd: 0
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+  max_wall_time_minutes: 60
+
+stages:
+  - name: brief
+    skill: pipelines/family-tree/brief-director
+    produces:
+      - print_brief
+    tools_available: [family_tree_print]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - The family's list was read before anything was asked
+      - Who is on the tree, the size of each print and the title are the user's own choices
+    success_criteria:
+      - Schema-valid print_brief with one format per sheet
+      - User confirmed the brief
+
+  - name: records
+    skill: pipelines/family-tree/records-director
+    required_artifacts_in:
+      - print_brief
+    produces:
+      - family_records
+    tools_available: [family_tree_print]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every doubt in the list was shown to the family in plain words and has a recorded answer
+      - The family's original file is untouched; corrections live in a copy
+      - One founder, or the reason there are several
+    success_criteria:
+      - Schema-valid family_records with no open doubt
+      - User confirmed the names
+
+  - name: concept
+    skill: pipelines/family-tree/concept-director
+    required_artifacts_in:
+      - print_brief
+      - family_records
+    produces:
+      - studio_proposal
+      - decision_log
+    tools_available: [family_tree_print]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - The user saw drafts of their own family, not descriptions
+      - Any paid picture tool was elected by the user from a menu; the bundled painting is free and leads
+    success_criteria:
+      - Schema-valid studio_proposal with approval.status approved or approved_with_changes
+      - decision_log records the look that was chosen and what was offered
+
+  - name: assets
+    skill: pipelines/family-tree/asset-director
+    required_artifacts_in:
+      - studio_proposal
+    produces:
+      - asset_manifest
+    tools_available: [family_tree_print, google_flow_image, upscale]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - Painted pieces hold no lettering
+      - Replaced pieces kept in assets/images/components/, never deleted
+    success_criteria:
+      - Schema-valid asset_manifest naming the painted pieces in use
+
+  - name: render
+    skill: pipelines/family-tree/render-director
+    required_artifacts_in:
+      - family_records
+      - studio_proposal
+      - asset_manifest
+    produces:
+      - print_render
+    tools_available: [family_tree_print]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus:
+      - data.checks.pass is true for every sheet
+      - Letters are tall enough to read at the chosen size
+    success_criteria:
+      - Schema-valid print_render with checks_pass true on every output
+
+  - name: review
+    skill: pipelines/family-tree/review-director
+    required_artifacts_in:
+      - print_brief
+      - family_records
+      - print_render
+    produces:
+      - print_review
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every preview was opened and looked at, up close as well as whole
+      - Names, spelling and title are as the family confirmed them
+    success_criteria:
+      - Schema-valid print_review with status pass
+      - User approved the prints
+
+  - name: publish
+    skill: pipelines/family-tree/publish-director
+    required_artifacts_in:
+      - print_render
+      - print_review
+    produces:
+      - publish_log
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Files sent to the user, with what the print shop needs to know
+      - Nothing with the family's names was posted anywhere
+    success_criteria:
+      - publish_log has one exported entry per print

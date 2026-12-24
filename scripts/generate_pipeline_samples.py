@@ -121,6 +121,12 @@ SAMPLE_META: dict[str, dict[str, str]] = {
         "caption": "Actual rendered social campaign suite from projects/print-demo-images.",
         "captionAr": "حزمة تصاميم حقيقية لمنصات التواصل بمقاسات متعددة.",
     },
+    "family-tree": {
+        "mediaKind": "WALL PRINT",
+        "outputSpec": "Print PDF + SVG · up to 300 × 200 cm · every name checked",
+        "caption": "A painted tree for the men, the women of the family, and everyone, from the family's own list. The names shown are made up.",
+        "captionAr": "شجرة مرسومة للرجال ولبنات العائلة وللجميع من كشف العائلة نفسه، والأسماء الظاهرة للتوضيح.",
+    },
     "maison-issue": {
         "mediaKind": "MAISON ISSUE",
         "outputSpec": "Collectible Monograph · Face Gate + Critique Sheet + Anti-AI QA",
@@ -212,6 +218,22 @@ def _save_webp(img: Image.Image, dst: Path, size: tuple[int, int]) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     resized = ImageOps.fit(img.convert("RGB"), size, method=Image.Resampling.LANCZOS)
     resized.save(dst, "WEBP", quality=85, method=4)
+
+
+def _compose_wall_prints(report: Path, out_dir: Path) -> None:
+    """One large wall print with the other two beside it, from a made-up family's finished prints."""
+    if not report.is_file():
+        print(f"  [warn] No family tree prints at {report}, skipping...")
+        return
+    sheets = json.loads(report.read_text(encoding="utf-8"))["sheets"]
+    canvas = Image.new("RGB", (1280, 720), "#0E1014")
+    places = [(28, 88, 780, 546), (832, 40, 420, 312), (832, 368, 420, 312)]
+    for sheet, (x, y, w, h) in zip(sheets, places):
+        with Image.open(sheet["files"]["preview"]) as im:
+            art = ImageOps.contain(im.convert("RGB"), (w, h), method=Image.Resampling.LANCZOS)
+        canvas.paste(art, (x + (w - art.width) // 2, y + (h - art.height) // 2))
+    _save_webp(canvas, out_dir / "showcase.webp", (1280, 720))
+    _save_webp(canvas, out_dir / "poster.webp", (640, 360))
 
 
 def _compose_print_spread(
@@ -480,7 +502,7 @@ def _render_playwright_samples(pipeline_ids: list[str]) -> None:
 
 
 def _build_contact_sheet(manifest: dict[str, Any], out_path: Path) -> None:
-    """Create a 6x5 labeled visual contact sheet of all 30 pipeline posters."""
+    """Create a 6x5 labeled visual contact sheet of the pipeline posters."""
     cols, rows = 5, 6
     tw, th = 320, 180
     pad = 8
@@ -509,7 +531,7 @@ def main() -> None:
 
     SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("1/4 Generating 6 print/still spreads from real renders...")
+    print("1/4 Generating print/still spreads from real renders...")
     _compose_print_spread(
         [REPO / f"projects/editorial-smoke/qa/pages/page-{i}.png" for i in (1, 2, 3)],
         SAMPLES_DIR / "editorial-magazine",
@@ -529,6 +551,7 @@ def main() -> None:
         SAMPLES_DIR / "image-studio",
         "IMAGE STUDIO & CAROUSELS · SPEC-LOCKED PACK",
     )
+    _compose_wall_prints(REPO / "projects/family-tree-demo/renders/report.json", SAMPLES_DIR / "family-tree")
     _compose_print_spread(
         [REPO / f"projects/maison-water/qa/pages/page-0{i}.png" for i in (3, 4, 5)],
         SAMPLES_DIR / "maison-issue",
@@ -570,7 +593,7 @@ def main() -> None:
     pw_ids = [
         pid for pid in SAMPLE_META
         if pid not in {
-            "editorial-magazine", "magazine", "image-studio",
+            "editorial-magazine", "magazine", "image-studio", "family-tree",
             "maison-issue", "maison-campaign", "maison-drawing-series",
             "cinematic", "documentary-montage", "hybrid", "3d-world-and-film",
         }

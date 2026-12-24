@@ -17,7 +17,7 @@ from schemas.artifacts import ARTIFACT_NAMES, validate_artifact
 
 REPO = Path(__file__).resolve().parents[2]
 PRINT_PIPELINES = ["image-studio", "magazine", "editorial-magazine", "maison-issue",
-                   "maison-drawing-series", "maison-campaign"]
+                   "maison-drawing-series", "maison-campaign", "family-tree"]
 
 
 def _manifest(name: str) -> dict:
@@ -149,3 +149,24 @@ def test_magazine_checkpoints_walk_the_stages(tmp_path):
             tmp_path, "mag-test", stage, "completed", arts, pipeline_type="magazine",
             human_approval_required=True, human_approved=True,
         )
+
+
+def test_family_tree_checkpoints_walk_the_stages(tmp_path):
+    from lib.checkpoint import write_checkpoint
+
+    records = {"version": "1.0", "source_file": "in/f.csv", "family_file": "records/family.json", "people": 24,
+               "generations": 4, "sheets": {"men": 13}, "doubts": []}
+    decisions = {"version": "1.0", "project_id": "tree-test", "decisions": []}
+    produced = {
+        "brief": {"print_brief": dict(BRIEF, kind="poster")},
+        "records": {"family_records": records},
+        "concept": {"studio_proposal": PROPOSAL, "decision_log": decisions},
+        "assets": {"asset_manifest": {"version": "1.0", "assets": []}},
+        "render": {"print_render": RENDER},
+        "review": {"print_review": REVIEW},
+        "publish": {"publish_log": {"version": "1.0", "entries": [{"platform": "print", "status": "exported", "timestamp": "2026-12-24T10:00:00Z"}]}},
+    }
+    assert list(produced) == get_pipeline_stages("family-tree")
+    for stage, arts in produced.items():
+        write_checkpoint(tmp_path, "tree-test", stage, "completed", arts, pipeline_type="family-tree",
+                         human_approval_required=True, human_approved=True)

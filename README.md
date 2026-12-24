@@ -9,7 +9,7 @@
 
 # Monebod
 
-**Agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production system — 31 pipelines (including a full film company), 7 Master Guide stacks, Website & Mobile App builders, `monebod` CLI, `monebod` MCP server, and `Monebod Studio` (`:4750`).**
+**Agent-orchestrated omnimedia, 3D, interactive web, print, and mobile app production system — pipelines for every format (including a full film company), 7 Master Guide stacks, Website & Mobile App builders, `monebod` CLI, `monebod` MCP server, and `Monebod Studio` (`:4750`).**
 
 <p align="center">
   <a href="#start-from-a-video-you-already-love">Paste A Video</a> &nbsp;·&nbsp;
@@ -364,7 +364,7 @@ Want more? See the full **[Prompt Gallery](PROMPT_GALLERY.md)** for tested promp
 
 ---
 
-## Pipelines (All 31)
+## Pipelines
 
 Each pipeline is a complete production workflow in `pipeline_defs/*.yaml`, covering video, 3D worlds, interactive relighting, sprites/2D games, CV telemetry, geospatial maps, print/Maison, websites, and mobile apps:
 
@@ -400,7 +400,8 @@ Each pipeline is a complete production workflow in `pipeline_defs/*.yaml`, cover
 | 27 | **`maison-issue`** | Collectible house art magazine (Maison doctrine & critique gate) | Brand/house collectible issues |
 | 28 | **`maison-drawing-series`** | Numbered drawing plates in one fixed hand with style-lock sheet | Fine-art & editorial illustration series |
 | 29 | **`maison-campaign`** | One-idea luxury campaign: master composition + placement variants | High-art luxury campaigns |
-| 30 | **`framework-smoke`** | Minimal 2-stage Phase 0 contract smoke test | Framework contract verification |
+| 30 | **`family-tree`** | Painted family tree for the wall, from the family's own list: men, women of the family, everyone (print PDF, SVG) | Majlis and diwaniya walls, family gatherings, gifts |
+| 31 | **`framework-smoke`** | Minimal 2-stage Phase 0 contract smoke test | Framework contract verification |
 
 ## The 7 Master Guide Technical Stacks
 

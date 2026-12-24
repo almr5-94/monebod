@@ -280,6 +280,31 @@ def test_interactive_project_creation_persists_to_disk(studio_server):
             browser.close()
 
 
+def test_family_tree_can_be_requested_from_the_launcher(studio_server):
+    base_url, projects_dir = studio_server
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        try:
+            page.goto(base_url + "/", wait_until="domcontentloaded")
+            page.get_by_placeholder(re.compile("^Search pipelines")).fill("family tree")
+            card = page.locator("article, div").filter(has=page.get_by_text("Family Tree Wall Print", exact=True)).last
+            card.wait_for(state="visible", timeout=10000)
+            page.get_by_role("button", name=re.compile("^Launch$")).first.click()
+            dialog = page.get_by_role("dialog", name="Launch New Production")
+            dialog.get_by_placeholder("e.g. Autumn Maison Film").fill("Family tree for the majlis")
+            dialog.get_by_placeholder("autumn-maison-film").fill("family-tree-ui-test")
+            dialog.get_by_role("button", name="Create & Open Stage").click()
+            meta = projects_dir / "family-tree-ui-test" / "project.json"
+            for _ in range(50):
+                if meta.is_file():
+                    break
+                page.wait_for_timeout(200)
+            assert json.loads(meta.read_text(encoding="utf-8"))["pipeline_type"] == "family-tree"
+        finally:
+            browser.close()
+
+
 def test_film_overview_is_the_simple_first_view(studio_server, monkeypatch):
     """Opening the Film Company on a film shows the plain-words overview first."""
     base_url, projects_dir = studio_server

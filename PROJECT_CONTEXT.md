@@ -119,7 +119,7 @@ Configured in `skills/core/website-and-mobile-engineering.md`, `pipeline_defs/we
 | `remotion-composer/src/components/` | Remotion components & charts |
 | `tests/qa/` | Quality validation test scripts |
 
-## Available Pipelines (All 31)
+## Available Pipelines
 
 | # | Pipeline | Manifest | Category / Focus |
 |---|---|---|---|
@@ -154,6 +154,7 @@ Configured in `skills/core/website-and-mobile-engineering.md`, `pipeline_defs/we
 | 29 | `3d-world-and-film` | `pipeline_defs/3d-world-and-film.yaml` | Blender MCP / `bpy` / Three.js / Babylon |
 | 30 | `website-builder` | `pipeline_defs/website-builder.yaml` | Vite / Next.js / Astro / PWA builder |
 | 31 | `campaign-film` | `pipeline_defs/campaign-film.yaml` | Full film company: bible -> atomic shots -> office -> shoot -> post -> deliverables -> QC |
+| 32 | `family-tree` | `pipeline_defs/family-tree.yaml` | Painted family tree wall prints from a family's own list |
 
 ## When Building New Pipelines
 

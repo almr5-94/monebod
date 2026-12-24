@@ -127,6 +127,14 @@
     "captionAr": "حزمة تصاميم حقيقية لمنصات التواصل بمقاسات متعددة.",
     "showcase": "/samples/image-studio/showcase.webp"
   },
+  "family-tree": {
+    "poster": "/samples/family-tree/poster.webp",
+    "mediaKind": "WALL PRINT",
+    "outputSpec": "Print PDF + SVG · up to 300 × 200 cm · every name checked",
+    "caption": "A painted tree for the men, the women of the family, and everyone, from the family's own list. The names shown are made up.",
+    "captionAr": "شجرة مرسومة للرجال ولبنات العائلة وللجميع من كشف العائلة نفسه، والأسماء الظاهرة للتوضيح.",
+    "showcase": "/samples/family-tree/showcase.webp"
+  },
   "maison-issue": {
     "poster": "/samples/maison-issue/poster.webp",
     "mediaKind": "MAISON ISSUE",

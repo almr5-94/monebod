@@ -40,7 +40,7 @@ from lib.paths import REPO_ROOT, get_projects_dir
 HOUSES = REPO_ROOT / "maison" / "houses"
 IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")
 PRINT_PIPELINES = ("image-studio", "magazine", "editorial-magazine", "maison-issue", "maison-drawing-series",
-                   "maison-campaign")
+                   "maison-campaign", "family-tree")
 NEW_FAMILIES = ("image_crop", "generative_art", "collage", "editorial_layout")
 
 

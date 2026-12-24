@@ -815,7 +815,7 @@ export function CommandHub() {
       if (projectFilter === "awaiting" && !p.awaiting_human) return false;
       if (
         projectFilter === "print" &&
-        !["editorial-magazine", "magazine", "image-studio", "maison-issue", "maison-campaign", "maison-drawing-series"].includes(
+        !["editorial-magazine", "magazine", "image-studio", "maison-issue", "maison-campaign", "maison-drawing-series", "family-tree"].includes(
           p.pipeline_type
         )
       ) {
@@ -1106,13 +1106,13 @@ export function CommandHub() {
         )}
       </section>
 
-      {/* 4. Searchable 30-Pipeline Launcher Catalog */}
+      {/* 4. Searchable Pipeline Launcher Catalog */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Clapperboard className="h-4 w-4 text-[var(--amber)]" />
             <h2 className="text-base font-semibold text-[var(--text)]">
-              {locale === "ar" ? "مُطلق خطوط الإنتاج (30 مسار)" : "30-Pipeline Launcher"}
+              {locale === "ar" ? "مُطلق خطوط الإنتاج" : "Pipeline Launcher"}
             </h2>
             <span className="rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-2)] tnum">
               {formatNumber(filteredPipelines.length, locale)} / {formatNumber(pipelines.length, locale)}
@@ -1126,7 +1126,7 @@ export function CommandHub() {
               value={pipelineSearch}
               onChange={(e) => setPipelineSearch(e.target.value)}
               placeholder={
-                locale === "ar" ? "ابحث في 30 خط إنتاج..." : "Search 30 pipelines (e.g. maison, relight, runway)..."
+                locale === "ar" ? "ابحث في خطوط الإنتاج..." : "Search pipelines (e.g. family tree, maison, relight, runway)..."
               }
               className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] py-1.5 pe-3 ps-8 text-xs text-[var(--text)] placeholder:text-[var(--text-3)] focus:border-[var(--amber)] focus:outline-none"
             />

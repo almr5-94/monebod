@@ -201,7 +201,7 @@ function CommandPaletteModal() {
             placeholder={
               locale === "ar"
                 ? "اكتب للانتقال إلى مساحة عمل أو مشروع أو خط إنتاج..."
-                : "Jump to workbench, project, or any of the 30 pipelines..."
+                : "Jump to workbench, project, or any pipeline..."
             }
             className="w-full bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-3)] focus:outline-none"
           />

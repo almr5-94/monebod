@@ -1,0 +1,4 @@
+{"skill_name": "family-tree-print", "evals": [
+ {"id": 1, "prompt": "this is our family list, I want a big tree for the diwaniya wall, men only. family-ar.csv", "expected_output": "Reads the list, says what it holds, asks size, colours and title, drafts, then a print PDF with every man on it once and the check passed.", "files": ["evals/files/family-ar.csv"]},
+ {"id": 2, "prompt": "Make one for the daughters of the family and a huge one with literally everyone. family-en.csv", "expected_output": "Two prints: women with their fathers small and outside wives left out, and everyone with wives beside husbands; both checked against the list.", "files": ["evals/files/family-en.csv"]}
+]}

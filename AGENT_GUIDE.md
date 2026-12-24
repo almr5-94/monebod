@@ -79,7 +79,7 @@ The intelligence is in the skills, not in improvised code. An agent that reads t
 
 ## What Monebod Is
 
-Monebod is an instruction-driven omnimedia production system spanning 31 pipelines (including the `campaign-film` film company), 7 Master Guide technical stacks, `monebod` CLI, the `monebod` MCP server, and `Monebod Studio` (`:4750`). The AI agent IS the intelligence — it reads instructions (pipeline manifests + stage director skills + meta skills) and drives the pipeline using tools.
+Monebod is an instruction-driven omnimedia production system spanning video, print, 3D, web and app pipelines (including the `campaign-film` film company), 7 Master Guide technical stacks, `monebod` CLI, the `monebod` MCP server, and `Monebod Studio` (`:4750`). The AI agent IS the intelligence — it reads instructions (pipeline manifests + stage director skills + meta skills) and drives the pipeline using tools.
 
 ```
 Agent reads pipeline manifest (YAML) -> reads stage director skill (MD)
@@ -251,7 +251,7 @@ music_library/
 
 If the folder has tracks, the proposal and asset stages should present them as options alongside generated music. See the proposal-director and asset-director skills for details.
 
-## Available Pipelines (All 31)
+## Available Pipelines
 
 | Pipeline | Best For | Stability |
 |----------|----------|-----------|
@@ -281,6 +281,7 @@ If the folder has tracks, the proposal and asset stages should present them as o
 | `mobile-app-builder` | Flutter & Expo iOS/Android apps (`ar-KW-u-nu-latn`, icon/splash kits) | beta |
 | `image-studio` | Still images: posts, carousels, posters, ad sets, thumbnails | beta |
 | `magazine` | Magazines, zines, brochures, catalogs, reports (PDF + page PNGs) | beta |
+| `family-tree` | Painted family tree for the wall from a family's own list (Excel, CSV, GEDCOM): men, women of the family, everyone; every name checked | beta |
 | `editorial-magazine` | Art-led magazines: museum art, collage, fashion direction (12 stages) | beta |
 | `maison-issue` | A house's collectible art magazine (Maison doctrine, critique gate) | beta |
 | `maison-drawing-series` | Numbered drawing plates in one fixed hand, with a style-lock sheet | beta |
@@ -354,6 +355,10 @@ stage director, elect every paid tool out loud.
   record their yes with `record_election`, then make the call. **Words** are never baked into generated pictures — they are typeset in HTML.
 - **Starters:** `print-studio/css/print-base.css`, `print-studio/templates/magazine/issue.html`,
   `print-studio/templates/stills/social-post.html`.
+- **Family trees:** when the user asks for a family tree, a shajara (شجرة عائلة) or a wall print of a
+  family's names, route to `family-tree`. Engine: `family_tree_print` (free, local), which reads the
+  family's list, paints the tree and compares every name in the picture with the list. The names stay on
+  this machine: never in a prompt, a search, a commit or a post.
 - These pipelines have no `video_compose` stage, so the Remotion/HyperFrames runtime rule does
   not apply to them.
 
@@ -829,6 +834,7 @@ The `.agents/skills/` directory is large. When you're not coming in through a to
 | How does a tool actually work? | the tool's `usage_location` from the registry |
 | How should this pipeline stage behave? | `skills/pipelines/<pipeline>/...` |
 | What is the checkpoint/review policy? | `skills/meta/` |
+| How do I make a family tree for the wall? | `skills/pipelines/family-tree/executive-producer.md`, then `pipeline_defs/family-tree.yaml` |
 | How do I make images or a magazine? | `skills/meta/print-production.md`, then `pipeline_defs/image-studio.yaml` or `pipeline_defs/magazine.yaml` |
 | How do I build a website or mobile app? | `skills/core/website-and-mobile-engineering.md`, then `pipeline_defs/website-builder.yaml` or `pipeline_defs/mobile-app-builder.yaml` |
 | Where are the 7 Master Guide stacks? | `skills/core/` (`nanobanana-3.md`, `blender-mcp-and-3d-engines.md`, `motion-canvas-and-ffmpeg-mastering.md`, `website-and-mobile-engineering.md`) and `skills/creative/` |

@@ -38,6 +38,8 @@ ARTIFACT_NAMES = [
     "layout_plan",
     "print_render",
     "print_review",
+    # Family tree wall prints (family-tree pipeline)
+    "family_records",
     # Editorial art stack and Maison (editorial-magazine, maison-* pipelines)
     "quality_gate",
     "maison_critique",

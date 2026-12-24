@@ -265,10 +265,10 @@ export const DEFAULT_DOCTOR_TOOLS: DoctorToolStatus[] = [
 ];
 
 /**
- * Complete 30-pipeline catalog: all 20 canonical `pipeline_defs/*.yaml` manifests
- * plus 10 specialized omnimedia / 3D / relighting / app simulation workflows.
+ * Complete pipeline catalog: the canonical `pipeline_defs/*.yaml` manifests
+ * plus the specialized omnimedia / 3D / relighting / app simulation workflows.
  */
-export const CATALOG_30_PIPELINES: PipelineSpec[] = [
+export const PIPELINE_CATALOG: PipelineSpec[] = [
   {
     id: "cinematic",
     title: "Cinematic Film & 3D Flythrough",
@@ -459,6 +459,19 @@ export const CATALOG_30_PIPELINES: PipelineSpec[] = [
     description: "Finished single images, editorial carousels, posters, ad stills, and thumbnails.",
     stages: ["brief", "concept", "layout", "assets", "render", "review", "publish"],
     engineBadge: "Print Studio + Runway",
+    source: "manifest",
+  },
+  {
+    id: "family-tree",
+    title: "Family Tree Wall Print",
+    titleAr: "شجرة العائلة",
+    category: "print",
+    pillar: "print-maison",
+    workbench: "print-qa",
+    description:
+      "A painted family tree for the wall, made from the family's own list, with every name checked. Separate prints for the men, the women of the family, and everyone.",
+    stages: ["brief", "records", "concept", "assets", "render", "review", "publish"],
+    engineBadge: "Painted Tree + Name Check",
     source: "manifest",
   },
   {
@@ -811,7 +824,7 @@ let state: StudioState = {
   activeProject: null,
   activeProjectLoading: Boolean(initialRoute.projectId),
   activeProjectError: null,
-  pipelines: CATALOG_30_PIPELINES,
+  pipelines: PIPELINE_CATALOG,
   doctor: DEFAULT_DOCTOR_TOOLS,
   doctorLastChecked: null,
   doctorProbing: false,
@@ -1070,7 +1083,7 @@ export async function fetchPipelines(): Promise<void> {
     const raw = Array.isArray(json) ? json : json.pipelines || [];
     if (!Array.isArray(raw) || raw.length === 0) return;
 
-    const byId = new Map(CATALOG_30_PIPELINES.map((p) => [p.id, p]));
+    const byId = new Map(PIPELINE_CATALOG.map((p) => [p.id, p]));
     for (const item of raw) {
       const id = item.id || item.name;
       if (!id) continue;
@@ -1108,7 +1121,7 @@ export async function fetchPipelines(): Promise<void> {
     }
     setState({ pipelines: Array.from(byId.values()) });
   } catch {
-    // Catalog already holds all 30 omnimedia pipelines cleanly.
+    // The built-in catalog already holds every pipeline.
   }
 }
 

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/family_records",
+  "title": "Family Records",
+  "description": "The family's list as confirmed for printing: what it holds, which doubts were found and how the family settled each one. Produced by the records stage of family-tree.",
+  "type": "object",
+  "required": ["version", "source_file", "family_file", "people", "generations", "sheets", "doubts"],
+  "properties": {
+    "version": {"type": "string"},
+    "source_file": {"type": "string", "description": "The family's own file, untouched"},
+    "corrected_file": {"type": "string", "description": "The copy that carries the corrections, when there are any"},
+    "family_file": {"type": "string", "description": "records/family.json, read from the file above"},
+    "people": {"type": "integer", "minimum": 1},
+    "generations": {"type": "integer", "minimum": 1},
+    "founders": {"type": "array", "items": {"type": "string"}},
+    "sheets": {
+      "type": "object",
+      "description": "Names on each sheet",
+      "propertyNames": {"enum": ["men", "women", "everyone"]},
+      "additionalProperties": {"type": "integer", "minimum": 1},
+      "minProperties": 1
+    },
+    "spelling": {"type": "string", "enum": ["as_written", "unified"]},
+    "doubts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["what", "answer"],
+        "properties": {
+          "what": {"type": "string", "description": "The doubt in plain words"},
+          "people": {"type": "array", "items": {"type": "string"}},
+          "answer": {"type": "string", "minLength": 1, "description": "What the family decided"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

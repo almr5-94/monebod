@@ -87,6 +87,7 @@ _EXCLUDED_PIPELINES = {
     # (HTML -> PNG/PDF), so there is no Remotion/HyperFrames runtime to present.
     "image-studio": "print pipeline, renders stills with page_render, no video compose",
     "magazine": "print pipeline, renders PDFs with page_render, no video compose",
+    "family-tree": "print pipeline, family_tree_print paints the sheets and writes the PDFs, no video compose",
     "editorial-magazine": "print pipeline, editorial_layout renders PDFs; motion is an optional handoff",
     "maison-issue": "print pipeline, editorial_layout renders PDFs; motion is an optional handoff",
     "maison-drawing-series": "print pipeline, plates and a series PDF, no video compose",
