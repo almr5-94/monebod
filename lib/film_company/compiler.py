@@ -20,6 +20,27 @@ ALWAYS_AVOID = ["on-screen text or captions", "watermarks", "logos other than th
                 "distorted faces or hands", "extra fingers", "plastic-looking skin"]
 
 
+# What any drawn style still bans. "Natural eyes" and "plastic-looking skin" are photographic asks and stay out.
+DRAWN_AVOID = ["on-screen text or captions", "watermarks", "logos other than the product's own"]
+
+
+def _face_line(shot: dict[str, Any], bible: dict[str, Any], style_pack: Optional[dict[str, Any]]) -> str:
+    """The face wording: today's for films, the character's own face profile for a cartoon show."""
+    if not style_pack:
+        return FACE_CONSTRAINT
+    default = (style_pack.get("eyes") or {}).get("profile", "two_eyes")
+    cast = index(bible.get("cast"))
+    ids = [ch.get("cast_id") for ch in (shot.get("blocking") or {}).get("characters") or []]
+    profiles = {i: (cast.get(i) or {}).get("face_profile") or default for i in ids} or {"": default}
+    unknown = sorted({p for p in profiles.values() if p != "natural" and p not in vocab.FACE_PROFILE_WORDS})
+    if unknown:
+        raise ValueError(f"unknown face profile {', '.join(unknown)}; use natural, {', '.join(vocab.FACE_PROFILE_WORDS)}")
+    words = {i: FACE_CONSTRAINT if p == "natural" else vocab.FACE_PROFILE_WORDS[p] for i, p in profiles.items()}
+    if len(set(words.values())) == 1:
+        return next(iter(words.values()))
+    return _join([f"{(cast.get(i) or {}).get('name', i)}: {w}" for i, w in words.items()], "; ")
+
+
 def _join(parts: list[str], sep: str = ", ") -> str:
     return sep.join(p for p in (str(x).strip() for x in parts if x) if p)
 
@@ -145,8 +166,8 @@ def _look_block(bible: dict[str, Any], shot: dict[str, Any]) -> str:
                       grade.get("look_note"), *(look.get("texture_keywords") or [])])
 
 
-def _avoid(bible: dict[str, Any], shot: dict[str, Any]) -> list[str]:
-    avoid = list(ALWAYS_AVOID)
+def _avoid(bible: dict[str, Any], shot: dict[str, Any], style_pack: Optional[dict[str, Any]] = None) -> list[str]:
+    avoid = DRAWN_AVOID + list((style_pack.get("prompt") or {}).get("avoid") or []) if style_pack else list(ALWAYS_AVOID)
     avoid += (bible.get("look") or {}).get("never") or []
     avoid += (bible.get("brand") or {}).get("never") or []
     avoid += (bible.get("rules") or {}).get("never") or []
@@ -215,12 +236,12 @@ def _video_aspect(aspect: str) -> tuple[str, list[str]]:
 
 
 def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "shoot",
-                 aspect: Optional[str] = None) -> dict[str, Any]:
+                 aspect: Optional[str] = None, style_pack: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """One resolved shot -> prompts, Flow requests, Runway alternates, warnings."""
     aspect = aspect or (bible.get("look") or {}).get("aspect_ratio", "16:9")
     refs = shot.get("_refs") or {}
     people = refs.get("people_visible", False)
-    avoid = _avoid(bible, shot)
+    avoid = _avoid(bible, shot, style_pack)
     blocks = {
         "camera": _camera_block(shot),
         "subject": _subject_block(shot, bible) or _sentence([shot.get("description", "")]),
@@ -230,7 +251,7 @@ def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "s
         "atmosphere": _atmosphere_block(shot),
         "look": _look_block(bible, shot),
     }
-    constraints = _sentence(([FACE_CONSTRAINT] if people else []) + ["no on-screen text; titles are added in finishing"])
+    constraints = _sentence(([_face_line(shot, bible, style_pack)] if people else []) + ["no on-screen text; titles are added in finishing"])
     avoid_line = "Avoid: " + _join(avoid, "; ") + "."
     scene_line = _sentence([shot.get("description", "")])
     keyframe_prompt = " ".join(x for x in [scene_line, *blocks.values(), constraints, avoid_line] if x)
@@ -242,6 +263,8 @@ def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "s
 
     gen = shot.get("generation") or {}
     route = gen.get("route", "flow_keyframe_then_i2v")
+    if route not in vocab.ROUTES:
+        raise ValueError(f"shot {shot.get('id')}: unknown generation.route {route!r}; use one of {', '.join(vocab.ROUTES)}")
     duration = float(shot.get("duration_s") or 4)
     warnings: list[str] = []
     images = list(refs.get("images") or [])
@@ -272,13 +295,17 @@ def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "s
                         "keep the cast and hero prop, drop the rest")
         images = images[:vocab.FLOW_MAX_I2I_REFS]
 
-    if route in {"flow_keyframe_then_i2v", "flow_r2v", "flow_t2v"}:
+    if route in {"flow_keyframe_then_i2v", "flow_r2v", "flow_t2v", "generated_stepped"}:
         vasp, notes = _video_aspect(aspect)
         warnings += notes
         model = _flow_video_model(shot)
         take, notes = _fit_duration(duration, vocab.FLOW_VIDEO_DURATIONS[model])
         warnings += notes
-        if route == "flow_keyframe_then_i2v":
+        if route == "generated_stepped":
+            step = _get(shot, "animation.step.body")
+            warnings.append("step the finished clip to the style's drawing rate before it is judged"
+                            + (f": every drawing holds {step} frames" if step else "; the shot has no animation.step.body yet"))
+        if route in {"flow_keyframe_then_i2v", "generated_stepped"}:
             requests.append(flow("keyframe", key_op, keyframe_prompt, asp=vasp, ref_images=images))
             end = [gen["end_frame"]] if gen.get("end_frame") else []
             start = [gen["keyframe"]] if gen.get("keyframe") else ["<keyframe from the request above>"]
@@ -300,6 +327,14 @@ def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "s
                                  seconds=take, asp=vasp))
         rtake, _ = _fit_duration(duration, vocab.RUNWAY_VIDEO_DURATIONS["gen4_turbo"])
         alternates.append(runway("video", "gen4_turbo", video_prompt, seconds=rtake, ref_images=images[:3]))
+    elif route == "drawn_keys":
+        keys = int(_get(shot, "animation.key_drawings") or 0)
+        if not keys:
+            keys = 2
+            warnings.append("animation.key_drawings is not set: priced as 2 key drawings")
+        for n in range(1, keys + 1):
+            requests.append(flow(f"key drawing {n} of {keys}", key_op, keyframe_prompt, ref_images=images))
+            alternates.append(runway(f"key drawing {n} of {keys}", "gen4_image", keyframe_prompt, ref_images=images[:3]))
     elif route == "flow_image_only":
         requests.append(flow("still", key_op, keyframe_prompt, ref_images=images))
         alternates.append(runway("still", "gen4_image", keyframe_prompt, ref_images=images[:3]))
@@ -325,7 +360,7 @@ def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "s
         query = gen.get("stock_query") or _join([shot.get("description", ""), (shot.get("atmosphere") or {}).get("time_of_day", "")], " ")
         requests.append({"provider": "free", "purpose": "stock", "prepare": "search_free_images",
                          "args": {"query": query, "source": "pexels", "count": 5}, "free": True})
-    else:  # 3d_render, motion_graphics, supplied_footage: made in-house, no generator call
+    else:  # 3d_render, motion_graphics, supplied_footage, puppets, toon 3D, stop motion, rotoscope: made in-house, no generator call
         requests.append({"provider": "in_house", "purpose": route, "prepare": None, "free": True,
                          "args": {"brief": keyframe_prompt}})
 
@@ -353,11 +388,11 @@ def compile_shot(shot: dict[str, Any], bible: dict[str, Any], *, stage: str = "s
 
 
 def compile_sheet(bible: Any, shot_specs: Any, *, stage: str = "shoot", aspect: Optional[str] = None,
-                  shot_ids: Optional[list[str]] = None) -> dict[str, Any]:
+                  shot_ids: Optional[list[str]] = None, style_pack: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     bible = load_json(bible)
-    resolved = resolve_shots(bible, shot_specs)
+    resolved = resolve_shots(bible, shot_specs, style_pack)
     shots = [s for s in resolved["shots"] if not shot_ids or s.get("id") in shot_ids]
-    compiled = [compile_shot(s, bible, stage=stage, aspect=aspect) for s in shots]
+    compiled = [compile_shot(s, bible, stage=stage, aspect=aspect, style_pack=style_pack) for s in shots]
     return {"shots": compiled, "summary": resolved["summary"],
             "providers": sorted({r["provider"] for c in compiled for r in c["requests"]})}
 

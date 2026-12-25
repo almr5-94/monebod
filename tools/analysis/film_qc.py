@@ -404,7 +404,32 @@ def _edge_epsilon(fps: Optional[float]) -> float:
     return max(2.0 / fps, 0.05) if fps else 0.1
 
 
-def check_silence(intervals: list[tuple[float, float]], duration: Optional[float], fps: Optional[float]) -> dict[str, Any]:
+def resolve_limits(spec: dict[str, Any]) -> dict[str, Any]:
+    """The style-dependent limits, defaulting to the film constants. Raises ValueError in plain words."""
+    limits: dict[str, Any] = {"freeze_min_s": FREEZE_MIN_S, "freeze_noise": FREEZE_NOISE,
+                              "silence_min_s": SILENCE_MIN_S, "flash_max_per_s": FLASH_MAX_PER_WINDOW}
+    for key in limits:
+        value = spec.get(key)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{key} must be a number, got {value!r}")
+        limits[key] = value
+    for key in ("freeze_min_s", "silence_min_s"):
+        if not limits[key] > 0:
+            raise ValueError(f"{key} must be above 0 seconds, got {limits[key]}")
+    if not 0 < limits["freeze_noise"] < 1:
+        raise ValueError(f"freeze_noise must be between 0 and 1, got {limits['freeze_noise']}")
+    flash = limits["flash_max_per_s"]
+    if flash != int(flash) or not 0 <= flash <= FLASH_MAX_PER_WINDOW:
+        raise ValueError(f"flash_max_per_s can only be lowered from {FLASH_MAX_PER_WINDOW} to protect viewers with "
+                         f"photosensitive epilepsy; got {flash}")
+    limits["flash_max_per_s"] = int(flash)
+    return limits
+
+
+def check_silence(intervals: list[tuple[float, float]], duration: Optional[float], fps: Optional[float],
+                  min_s: float = SILENCE_MIN_S) -> dict[str, Any]:
     eps = _edge_epsilon(fps)
     rows, offending = [], []
     for start, end in intervals:
@@ -417,11 +442,11 @@ def check_silence(intervals: list[tuple[float, float]], duration: Optional[float
         })
         if position == "middle":
             offending.append(start)
-    expected = {"noise_db": SILENCE_NOISE_DB, "min_duration_s": SILENCE_MIN_S, "mid_programme_allowed": False}
+    expected = {"noise_db": SILENCE_NOISE_DB, "min_duration_s": min_s, "mid_programme_allowed": False}
     if offending:
         return _check(
             "silence", False, WARNING, {"intervals": rows}, expected,
-            f"{len(offending)} silence gap(s) of {SILENCE_MIN_S:g}s or more mid-programme.",
+            f"{len(offending)} silence gap(s) of {min_s:g}s or more mid-programme.",
             at_s=offending,
         )
     msg = "No silence mid-programme."
@@ -519,17 +544,18 @@ def check_black(
     )
 
 
-def check_freeze(intervals: list[tuple[float, float]]) -> dict[str, Any]:
+def check_freeze(intervals: list[tuple[float, float]], min_s: float = FREEZE_MIN_S,
+                 noise: float = FREEZE_NOISE) -> dict[str, Any]:
     rows = [
         {"start_s": round(s, 3), "end_s": round(e, 3), "duration_s": round(e - s, 3)}
         for s, e in intervals
     ]
-    expected = {"noise": FREEZE_NOISE, "min_duration_s": FREEZE_MIN_S}
+    expected = {"noise": noise, "min_duration_s": min_s}
     if not rows:
         return _check("freeze_frames", True, WARNING, {"intervals": []}, expected, "No frozen picture.")
     return _check(
         "freeze_frames", False, WARNING, {"intervals": rows}, expected,
-        f"{len(rows)} frozen stretch(es) of {FREEZE_MIN_S:g}s or more (check they are intended holds).",
+        f"{len(rows)} frozen stretch(es) of {min_s:g}s or more (check they are intended holds).",
         at_s=[s for s, _ in intervals],
     )
 
@@ -574,7 +600,8 @@ def zigzag_transitions(times: list[float], values: list[float], threshold: float
     return transitions
 
 
-def flash_windows(transitions: list[float], window_s: float = FLASH_WINDOW_S) -> tuple[int, list[float]]:
+def flash_windows(transitions: list[float], window_s: float = FLASH_WINDOW_S,
+                  limit: int = FLASH_MAX_PER_WINDOW) -> tuple[int, list[float]]:
     """Max flashes in any window, and start times of windows over the limit."""
     worst = 0
     over: list[float] = []
@@ -587,16 +614,17 @@ def flash_windows(transitions: list[float], window_s: float = FLASH_WINDOW_S) ->
             j += 1
         flashes = (j - i) // 2
         worst = max(worst, flashes)
-        if flashes > FLASH_MAX_PER_WINDOW and (not over or transitions[i] >= over[-1] + window_s):
+        if flashes > limit and (not over or transitions[i] >= over[-1] + window_s):
             over.append(transitions[i])
     return worst, over
 
 
-def check_flash(frames: list[dict[str, float]], pix_fmt: Optional[str]) -> list[dict[str, Any]]:
+def check_flash(frames: list[dict[str, float]], pix_fmt: Optional[str],
+                limit: int = FLASH_MAX_PER_WINDOW) -> list[dict[str, Any]]:
     max_code = float(2 ** _bit_depth(pix_fmt) - 1)
     threshold = FLASH_CHANGE_FRACTION * max_code
     expected = {
-        "max_flashes_per_s": FLASH_MAX_PER_WINDOW,
+        "max_flashes_per_s": limit,
         "min_luma_change": round(threshold, 2),
         "min_luma_change_fraction": FLASH_CHANGE_FRACTION,
         "window_s": FLASH_WINDOW_S,
@@ -607,7 +635,7 @@ def check_flash(frames: list[dict[str, float]], pix_fmt: Optional[str]) -> list[
 
     times = [t for t, _ in luma]
     transitions = zigzag_transitions(times, [v for _, v in luma], threshold)
-    worst, over = flash_windows(transitions)
+    worst, over = flash_windows(transitions, limit=limit)
     measured = {
         "max_flashes_per_s": worst,
         "flashes_total": len(transitions) // 2,
@@ -617,22 +645,22 @@ def check_flash(frames: list[dict[str, float]], pix_fmt: Optional[str]) -> list[
     if over:
         checks = [_check(
             "flash", False, BLOCKER, measured, expected,
-            f"Photosensitive risk: up to {worst} flashes in one second (limit {FLASH_MAX_PER_WINDOW}). {approx}",
+            f"Photosensitive risk: up to {worst} flashes in one second (limit {limit}). {approx}",
             at_s=over,
         )]
     else:
         checks = [_check(
             "flash", True, BLOCKER, measured, expected,
-            f"At most {worst} flash(es) in any second (limit {FLASH_MAX_PER_WINDOW}). {approx}",
+            f"At most {worst} flash(es) in any second (limit {limit}). {approx}",
         )]
 
     # Red flash: cheap because the same pass already carries mean Cr (VAVG).
     red = [(f["t"], max(0.0, f["VAVG"] - (max_code + 1) / 2)) for f in frames if "VAVG" in f]
     if red:
         red_transitions = zigzag_transitions([t for t, _ in red], [v for _, v in red], threshold)
-        red_worst, red_over = flash_windows(red_transitions)
+        red_worst, red_over = flash_windows(red_transitions, limit=limit)
         red_measured = {"max_red_flashes_per_s": red_worst, "red_flashes_total": len(red_transitions) // 2}
-        red_expected = {"max_red_flashes_per_s": FLASH_MAX_PER_WINDOW, "min_cr_change": round(threshold, 2)}
+        red_expected = {"max_red_flashes_per_s": limit, "min_cr_change": round(threshold, 2)}
         note = "Rough red-flash approximation from mean Cr; review the flagged seconds by eye."
         checks.append(_check(
             "red_flash", not red_over, WARNING, red_measured, red_expected,
@@ -750,6 +778,13 @@ class FilmQc(BaseTool):
                     "loudness_tolerance": {"type": "number", "default": 1.0},
                     "true_peak_max_db": {"type": "number", "default": -1.0},
                     "allow_black_head_tail_s": {"type": "number", "default": 0.5},
+                    "freeze_min_s": {"type": "number", "default": FREEZE_MIN_S,
+                                     "description": "A still picture this long is reported. A style with long held drawings raises it."},
+                    "freeze_noise": {"type": "number", "default": FREEZE_NOISE,
+                                     "description": "Freeze sensitivity; 0.0003 sees a small moving mouth on a held drawing."},
+                    "silence_min_s": {"type": "number", "default": SILENCE_MIN_S},
+                    "flash_max_per_s": {"type": "integer", "default": FLASH_MAX_PER_WINDOW,
+                                        "description": "A style may make the photosensitive limit stricter, never looser."},
                 },
             },
             "duration_tolerance_s": {
@@ -801,12 +836,12 @@ class FilmQc(BaseTool):
             raise ValueError("ffprobe found no streams")
         return data
 
-    def _video_pass(self, path: Path, probe: dict[str, Any], groups: set[str]) -> tuple[str, str]:
+    def _video_pass(self, path: Path, probe: dict[str, Any], groups: set[str], limits: dict[str, Any]) -> tuple[str, str]:
         filters = []
         if "black" in groups:
             filters.append(f"blackdetect=d={BLACK_MIN_S}:pix_th={BLACK_PIX_TH}")
         if "freeze" in groups:
-            filters.append(f"freezedetect=n={FREEZE_NOISE}:d={FREEZE_MIN_S:g}")
+            filters.append(f"freezedetect=n={limits['freeze_noise']:g}:d={limits['freeze_min_s']:g}")
         if groups & {"flash", "clipping"}:
             filters.append("signalstats,metadata=print:file=-")
         cmd = [
@@ -817,10 +852,10 @@ class FilmQc(BaseTool):
         proc = self.run_command(cmd, timeout=self._timeout(probe["duration_s"]))
         return proc.stdout or "", proc.stderr or ""
 
-    def _audio_pass(self, path: Path, probe: dict[str, Any], groups: set[str]) -> str:
+    def _audio_pass(self, path: Path, probe: dict[str, Any], groups: set[str], limits: dict[str, Any]) -> str:
         filters = []
         if "silence" in groups:
-            filters.append(f"silencedetect=n={SILENCE_NOISE_DB}dB:d={SILENCE_MIN_S:g}")
+            filters.append(f"silencedetect=n={SILENCE_NOISE_DB}dB:d={limits['silence_min_s']:g}")
         if "loudness" in groups:
             filters.append("loudnorm=print_format=json")
         cmd = [
@@ -859,6 +894,10 @@ class FilmQc(BaseTool):
             if inputs.get(key) is not None:
                 spec[key] = inputs[key]
         spec.update({k: v for k, v in spec_in.items() if v is not None})
+        try:
+            limits = resolve_limits(spec_in)
+        except ValueError as exc:
+            return ToolResult(success=False, error=str(exc))
 
         try:
             probe = summarise_probe(self._ffprobe(input_path))
@@ -889,11 +928,12 @@ class FilmQc(BaseTool):
                         ))
             else:
                 try:
-                    stderr = self._audio_pass(input_path, probe, audio_groups)
+                    stderr = self._audio_pass(input_path, probe, audio_groups, limits)
                     if "loudness" in audio_groups:
                         checks.extend(check_loudness(parse_loudnorm(stderr), spec))
                     if "silence" in audio_groups:
-                        checks.append(check_silence(parse_silence(stderr, duration), duration, fps))
+                        checks.append(check_silence(parse_silence(stderr, duration), duration, fps,
+                                                    limits["silence_min_s"]))
                 except (ToolCommandError, subprocess.TimeoutExpired) as exc:
                     why = f"ffmpeg audio pass failed: {str(exc)[:300]}"
                     if "loudness" in audio_groups:
@@ -906,16 +946,17 @@ class FilmQc(BaseTool):
         video_groups = groups & VIDEO_GROUPS
         if video_groups and probe["has_video"]:
             try:
-                stdout, stderr = self._video_pass(input_path, probe, video_groups)
+                stdout, stderr = self._video_pass(input_path, probe, video_groups, limits)
                 frames = parse_signalstats(stdout, fps) if video_groups & {"flash", "clipping"} else []
                 if "black" in video_groups:
                     checks.append(check_black(
                         parse_black(stderr), duration, fps, float(spec["allow_black_head_tail_s"]),
                     ))
                 if "freeze" in video_groups:
-                    checks.append(check_freeze(parse_freeze(stderr, duration)))
+                    checks.append(check_freeze(parse_freeze(stderr, duration), limits["freeze_min_s"],
+                                               limits["freeze_noise"]))
                 if "flash" in video_groups:
-                    checks.extend(check_flash(frames, probe["pix_fmt"]))
+                    checks.extend(check_flash(frames, probe["pix_fmt"], limits["flash_max_per_s"]))
                 if "clipping" in video_groups:
                     checks.append(check_clipping(frames, probe["pix_fmt"]))
             except (ToolCommandError, subprocess.TimeoutExpired) as exc:
@@ -955,11 +996,11 @@ class FilmQc(BaseTool):
                     "fps_tolerance": FPS_TOLERANCE,
                     "blackdetect": {"d": BLACK_MIN_S, "pix_th": BLACK_PIX_TH},
                     "mid_black_blocker_over_s": MID_BLACK_BLOCKER_S,
-                    "freezedetect": {"n": FREEZE_NOISE, "d": FREEZE_MIN_S},
-                    "silencedetect": {"n_db": SILENCE_NOISE_DB, "d": SILENCE_MIN_S},
+                    "freezedetect": {"n": limits["freeze_noise"], "d": limits["freeze_min_s"]},
+                    "silencedetect": {"n_db": SILENCE_NOISE_DB, "d": limits["silence_min_s"]},
                     "flash": {
                         "change_fraction": FLASH_CHANGE_FRACTION,
-                        "max_per_window": FLASH_MAX_PER_WINDOW,
+                        "max_per_window": limits["flash_max_per_s"],
                         "window_s": FLASH_WINDOW_S,
                     },
                     "clipped_frame_fraction": CLIP_FRAME_FRACTION,

@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from lib.film_company import vocab
-from lib.film_company.shots import _get, index, load_json, resolve_shots
+from lib.film_company.shots import _get, index, is_cartoon, load_json, resolve_shots
 
 OPPOSITE = {("left_to_right", "right_to_left"), ("right_to_left", "left_to_right")}
 FLIP_DIR = {("left", "right"), ("right", "left"), ("front_left", "front_right"), ("front_right", "front_left"),
@@ -105,7 +105,7 @@ def check_continuity(bible: Any, shot_specs: Any) -> dict[str, Any]:
                               "match the scene or explain the time jump in continuity.notes"))
         if refs.get("people_visible") and not _get(s, "qc.face_gate", True):
             f.append(_finding("warning", "face_gate", [sid], f"{sid} shows a face with the face gate off", "the face gate always runs on frames with people"))
-        if route in {"flow_keyframe_then_i2v", "flow_r2v"} and refs["cast"] and not refs["characters"] and not refs["images"]:
+        if route in {"flow_keyframe_then_i2v", "flow_r2v", "generated_stepped", "drawn_keys"} and refs["cast"] and not refs["characters"] and not refs["images"]:
             f.append(_finding("warning", "identity_reference", [sid], f"{sid} has cast but no @Character or reference image, so the face will drift between shots",
                               "create the cast's Flow @Character or reference sheet in the bible stage"))
 
@@ -162,9 +162,10 @@ def check_continuity(bible: Any, shot_specs: Any) -> dict[str, Any]:
                                       "change shot size or move the camera at least 30 degrees, or mark it a jump_cut"))
 
     if resolved:
-        if resolved[0].get("beat") not in ("hook", None):
+        campaign = not is_cartoon(specs)  # an episode opens on a cold open and closes on a tag
+        if campaign and resolved[0].get("beat") not in ("hook", None):
             f.append(_finding("note", "hook_first", [resolved[0]["id"]], "the film does not open on a hook beat", "open on the hook"))
-        if resolved[-1].get("priority") != "end_card" and resolved[-1].get("beat") not in ("cta", "brand_outro"):
+        if campaign and resolved[-1].get("priority") != "end_card" and resolved[-1].get("beat") not in ("cta", "brand_outro"):
             f.append(_finding("note", "end_card_last", [resolved[-1]["id"]], "the film does not close on an end card or call to action",
                               "end on the product alone with the title and one call to action"))
         total = sum(float(s.get("duration_s") or 0) for s in resolved)

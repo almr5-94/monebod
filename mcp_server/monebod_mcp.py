@@ -552,15 +552,23 @@ def search_free_images(project_id: str, query: str, source: str = "pexels", coun
 
 
 @mcp.tool()
-def run_face_gate(image: str, mode: str = "auto") -> dict[str, Any]:
-    """Check one image that may show a person (mode: auto, photo, cartoon). Local vision model."""
-    return api.run_face_gate(image, mode)
+def run_face_gate(image: str, mode: str = "auto", face_profile: Optional[str] = None,
+                  reference_image: Optional[str] = None, expected_eyes: Optional[int] = None,
+                  characters: int = 1) -> dict[str, Any]:
+    """Check one image that may show a person (mode: auto, photo, cartoon). Local vision model.
+
+    For a drawn cast pass face_profile (two_eyes, dot_eyes, one_eye, many_eyes, faceless, masked), and when you have
+    them the model sheet as reference_image and expected_eyes (the total the frame should show)."""
+    return api.run_face_gate(image, mode, face_profile, reference_image, expected_eyes, characters)
 
 
 @mcp.tool()
-def face_gate_project(project_id: str, images: Optional[list[str]] = None, mode: str = "auto") -> dict[str, Any]:
-    """Run the face gate across all project images (or a specified list)."""
-    return api.face_gate_project(project_id, images=images, mode=mode)
+def face_gate_project(project_id: str, images: Optional[list[str]] = None, mode: str = "auto",
+                      face_profile: Optional[str] = None, reference_image: Optional[str] = None,
+                      expected_eyes: Optional[int] = None, characters: int = 1) -> dict[str, Any]:
+    """Run the face gate across all project images (or a specified list). Drawn casts: see run_face_gate."""
+    return api.face_gate_project(project_id, images=images, mode=mode, face_profile=face_profile,
+                                 reference_image=reference_image, expected_eyes=expected_eyes, characters=characters)
 
 
 @mcp.tool()

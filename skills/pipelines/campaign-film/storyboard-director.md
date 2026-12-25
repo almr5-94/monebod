@@ -112,6 +112,10 @@ Shot level (`shots[]`) — every top-level field, in this order:
   `archive`, `3d_render`, `motion_graphics`, `supplied_footage`), `model`, `keyframe` (the
   storyboard frame path), `end_frame`, `references[]` (`@Character` names and bible image paths),
   `seed`, `negative[]`, `election_id` (filled at production_office), `stock_query`.
+- `animation` — only for a shot that is drawn or puppeteered inside the film: its lane and why, step (frames each
+  drawing holds), plates, characters with poses, props, holds and silences. It takes the place of lens, aperture,
+  shutter and Kelvin on that shot, and goes with the routes `puppet_rig`, `drawn_keys`, `generated_stepped`,
+  `toon_3d`, `stop_motion` and `rotoscope`. Leave it out of a photographed shot.
 - `continuity` — `follows` (the shot it cuts from), `matches[]` (what must match: wardrobe, prop
   state, hand, eyeline, light), `notes`.
 - `qc` — `face_gate` (true on every shot that may show a person), `must_show[]`,

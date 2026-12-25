@@ -37,10 +37,11 @@ def _price(req: dict[str, Any]) -> dict[str, Any]:
     return line
 
 
-def plan_office(bible: Any, shot_specs: Any, *, include_alternates: bool = False) -> dict[str, Any]:
+def plan_office(bible: Any, shot_specs: Any, *, include_alternates: bool = False,
+                style_pack: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     bible = load_json(bible)
     specs = load_json(shot_specs)
-    compiled = compile_sheet(bible, specs, stage="shoot")
+    compiled = compile_sheet(bible, specs, stage="shoot", style_pack=style_pack)
     scenes = index(specs.get("scenes"))
     locs = index(bible.get("locations"))
     shots_by_id = {s["id"]: s for s in specs.get("shots") or []}
@@ -121,7 +122,8 @@ def plan_office(bible: Any, shot_specs: Any, *, include_alternates: bool = False
     needs_people = any(c["face_gate"] for c in compiled["shots"])
     has_dialogue = any((s.get("sound") or {}).get("dialogue") or (s.get("sound") or {}).get("vo_line") for s in specs.get("shots") or [])
     paid_video = [c["shot_id"] for c in compiled["shots"] if any(r.get("purpose") in ("video", "edit") for r in c["requests"])]
-    stills = [c["shot_id"] for c in compiled["shots"] if any(r.get("purpose") in ("keyframe", "still") for r in c["requests"])]
+    stills = [c["shot_id"] for c in compiled["shots"] if any(r.get("purpose") in ("keyframe", "still")
+              or str(r.get("purpose")).startswith("key drawing") for r in c["requests"])]
     elections = []
     if stills:
         elections.append({"capability": "image generation (keyframes and stills)", "shots": stills,

@@ -120,7 +120,23 @@
               "cta",
               "brand_outro",
               "montage",
-              "breath"
+              "breath",
+              "establishing",
+              "cold_open",
+              "title",
+              "want",
+              "obstacle",
+              "escalation",
+              "complication",
+              "joke_setup",
+              "joke_payoff",
+              "reaction",
+              "runner",
+              "act_break",
+              "low_point",
+              "climax",
+              "resolution",
+              "tag"
             ]
           },
           "priority": {
@@ -802,7 +818,13 @@
                   "archive",
                   "3d_render",
                   "motion_graphics",
-                  "supplied_footage"
+                  "supplied_footage",
+                  "puppet_rig",
+                  "drawn_keys",
+                  "generated_stepped",
+                  "toon_3d",
+                  "stop_motion",
+                  "rotoscope"
                 ]
               },
               "model": {
@@ -875,6 +897,271 @@
                 }
               }
             }
+          },
+          "animation": {
+            "type": "object",
+            "required": [
+              "lane",
+              "plates",
+              "characters"
+            ],
+            "properties": {
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "PUPPET",
+                  "DRAWN",
+                  "GENERATED",
+                  "SOLID",
+                  "CRAFT",
+                  "FOOTAGE"
+                ]
+              },
+              "lane_reason": {
+                "type": "string"
+              },
+              "step": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "body": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "mouth": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "effects": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "camera": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  }
+                },
+                "additionalProperties": false
+              },
+              "plates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "plate_id",
+                    "layer"
+                  ],
+                  "properties": {
+                    "plate_id": {
+                      "type": "string"
+                    },
+                    "layer": {
+                      "type": "string",
+                      "enum": [
+                        "far",
+                        "middle",
+                        "near",
+                        "front"
+                      ]
+                    },
+                    "move": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "characters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "cast_id",
+                    "head_angle",
+                    "poses"
+                  ],
+                  "properties": {
+                    "cast_id": {
+                      "type": "string"
+                    },
+                    "rig": {
+                      "type": "string"
+                    },
+                    "head_angle": {
+                      "type": "string"
+                    },
+                    "costume": {
+                      "type": "string"
+                    },
+                    "poses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "at_f",
+                          "pose"
+                        ],
+                        "properties": {
+                          "at_f": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "pose": {
+                            "type": "string"
+                          },
+                          "ease": {
+                            "type": "string",
+                            "enum": [
+                              "hold",
+                              "snap",
+                              "smooth",
+                              "overshoot"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "hands": {
+                      "type": "object",
+                      "required": [],
+                      "properties": {
+                        "left": {
+                          "type": "string"
+                        },
+                        "right": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "mouth_line": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "props": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "prop_id",
+                    "state"
+                  ],
+                  "properties": {
+                    "prop_id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "held_by": {
+                      "type": "string"
+                    },
+                    "hand": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "effects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "effect_id",
+                    "at_f",
+                    "frames"
+                  ],
+                  "properties": {
+                    "effect_id": {
+                      "type": "string"
+                    },
+                    "at_f": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "frames": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "holds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "from_f",
+                    "to_f",
+                    "why"
+                  ],
+                  "properties": {
+                    "from_f": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "to_f": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "why": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "silence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "from_s",
+                    "to_s",
+                    "why"
+                  ],
+                  "properties": {
+                    "from_s": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "to_s": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "why": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "key_drawings": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 12
+              },
+              "accent_f": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false,
+            "description": "How a cartoon shot is drawn and moved. Optional: a shot without it is directed as film. Frames start at 1."
           }
         },
         "required": [

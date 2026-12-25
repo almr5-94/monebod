@@ -262,3 +262,22 @@ def color_name(hex_code: str) -> str:
     except ValueError:
         return hex_code
     return min(_NAMED, key=lambda n: sum((a - b) ** 2 for a, b in zip(_NAMED[n], rgb)))
+
+# ---- cartoon shows: routes, beats and the wording each face profile needs
+CAMERA_ROUTES = ("flow_keyframe_then_i2v", "flow_r2v", "flow_t2v", "flow_image_only", "runway_gen45", "runway_seedance",
+                 "runway_aleph_edit", "runway_multishot", "stock_footage", "archive", "3d_render", "motion_graphics",
+                 "supplied_footage")
+CARTOON_ROUTES = ("puppet_rig", "drawn_keys", "generated_stepped", "toon_3d", "stop_motion", "rotoscope")
+ROUTES = CAMERA_ROUTES + CARTOON_ROUTES
+
+CARTOON_BEATS = ("establishing", "cold_open", "title", "want", "obstacle", "escalation", "complication", "joke_setup",
+                 "joke_payoff", "reaction", "runner", "act_break", "low_point", "climax", "resolution", "tag")
+
+FACE_PROFILE_WORDS = {
+    "two_eyes": "every face has two drawn eyes, each with its pupil, exactly as on the character's model sheet",
+    "dot_eyes": "every face has two plain dot eyes, exactly as on the character's model sheet",
+    "one_eye": "the character has one single eye with its pupil, exactly as on the model sheet",
+    "many_eyes": "the character has exactly the eyes drawn on the model sheet, no more and no fewer",
+    "faceless": "the head stays blank with no eyes, nose or mouth, exactly as on the model sheet",
+    "masked": "the mask stays whole and unchanged, exactly as on the model sheet",
+}

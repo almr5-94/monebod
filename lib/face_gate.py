@@ -6,7 +6,11 @@ Two modes:
   * ``photo`` -- photographs, realistic paintings and generations: natural eyes looking one way,
     no warped or doubled features, hands with the right fingers, natural teeth (teeth are allowed),
     no missing or extra limbs.
-``auto`` asks the vision model which one the picture is. A failed image is never deleted: the
+``auto`` asks the vision model which one the picture is.
+
+Drawn casts that are not built like people use a ``face_profile`` (two_eyes, dot_eyes, one_eye, many_eyes,
+faceless, masked; ``natural`` is the two modes above). A profile never switches the gate off: it changes the
+question to "is this face built the way this character's model sheet builds it". A failed image is never deleted: the
 caller moves it to components/ and records why.
 """
 
@@ -129,10 +133,83 @@ def eye_count(image: Path, ask: Callable[[Path, str], str], grounded: list[list[
     return out
 
 
-def run_face_gate(image: str | Path, mode: str = "auto", ask: Callable[[Path, str], str] | None = None) -> dict[str, Any]:
-    """Return {"pass", "mode", "person", "checks": {name: {"answer", "ok"}}, "failed": [...]}."""
+# profile -> eyes one character shows (None: the caller must say, from the model sheet)
+PROFILE_EYES: dict[str, int | None] = {"two_eyes": 2, "dot_eyes": 2, "one_eye": 1, "many_eyes": None,
+                                       "faceless": 0, "masked": None}
+FACE_PROFILES: tuple[str, ...] = ("natural", *PROFILE_EYES)
+
+_COUNT_EYES = ("Count the eyes drawn on this cartoon character's face. A plain dot can be an eye. "
+               "Answer with one number only.")
+_COUNT_EYES_MANY = ("Count all the eyes drawn on the cartoon characters in this picture, adding every character "
+                    "together. A plain dot can be an eye, and a closed eyelid counts as an eye. Answer with one number only.")
+_SHEET_NOTE = ("The LEFT half is the character's model sheet; the RIGHT half is a new drawing of the same character. ")
+
+
+def _beside_sheet(sheet: Path, image: Path) -> Path:
+    """The model sheet and the frame side by side: the local vision model takes one picture at a time."""
+    from PIL import Image
+
+    side = 672
+    canvas = Image.new("RGB", (2 * side, side), (255, 255, 255))
+    for i, p in enumerate((sheet, image)):
+        with Image.open(p) as im:
+            im = im.convert("RGBA")
+            im.thumbnail((side - 16, side - 16))
+            canvas.paste(im, (i * side + (side - im.width) // 2, (side - im.height) // 2), im)
+    out = Path(tempfile.mkdtemp(prefix="facegate-")) / "pair.jpg"
+    canvas.save(out, quality=92)
+    return out
+
+
+def _profile_gate(image: Path, profile: str, ask: Callable[[Path, str], str], sheet: Path | None,
+                  expected_eyes: int | None, characters: int) -> dict[str, Any]:
+    per_character = PROFILE_EYES[profile]
+    expected = expected_eyes if expected_eyes is not None else (
+        None if per_character is None else per_character * characters)
+    if expected is None:
+        raise ValueError(f"face_profile {profile!r} needs expected_eyes, read from the character's model sheet")
+    checks: dict[str, Any] = {}
+    seen = _num(ask(image, _COUNT_EYES if characters == 1 else _COUNT_EYES_MANY))
+    checks["eye_count"] = {"answer": seen, "expected": expected, "ok": seen == expected}
+    if profile == "faceless":
+        a = ask(image, "Does the head of this drawn figure have any facial features such as eyes, a nose or a mouth? "
+                       "Answer yes or no.")
+        checks["unwanted_face"] = {"answer": a[:80], "ok": not lm.yes(a)}
+    elif profile != "masked" and characters == 1:
+        mouths = _num(ask(image, "Count the mouths drawn on this cartoon character's face. Answer with one number only."))
+        checks["mouth_count"] = {"answer": mouths, "expected": "0 or 1", "ok": mouths is not None and mouths <= 1}
+    if profile in {"two_eyes", "one_eye", "many_eyes"} and expected:
+        a = ask(image, "Is any open eye drawn on this character missing its dark pupil? Answer yes or no.")
+        checks["pupils"] = {"answer": a[:80], "ok": not lm.yes(a)}
+    a = ask(image, "Is any part of this drawn face smeared, doubled or half drawn? Answer yes or no.")
+    checks["whole"] = {"answer": a[:80], "ok": not lm.yes(a)}
+    if sheet:
+        pair = _beside_sheet(sheet, image)
+        a = ask(pair, _SHEET_NOTE + "Does the character on the right have a different number of eyes, or eyes drawn in "
+                      "a different way, from the character on the left? Ignore pose and expression. Answer yes or no.")
+        checks["matches_sheet"] = {"answer": a[:80], "ok": not lm.yes(a)}
+    failed = [k for k, c in checks.items() if not c["ok"]]
+    return {"pass": not failed, "mode": "profile", "face_profile": profile, "person": True, "checks": checks,
+            "failed": failed, "image": str(image)}
+
+
+def run_face_gate(image: str | Path, mode: str = "auto", ask: Callable[[Path, str], str] | None = None, *,
+                  face_profile: str | None = None, reference_image: str | Path | None = None,
+                  expected_eyes: int | None = None, characters: int = 1) -> dict[str, Any]:
+    """Return {"pass", "mode", "person", "checks": {name: {"answer", "ok"}}, "failed": [...]}.
+
+    ``face_profile`` (see FACE_PROFILES) judges a drawn cast by its own design; ``expected_eyes`` is the total the
+    frame should show (a character in side view may show fewer than its sheet), ``characters`` how many are in it.
+    """
     image = Path(image)
     ask = ask or _default_ask
+    if face_profile and face_profile not in FACE_PROFILES:
+        raise ValueError(f"unknown face_profile {face_profile!r}; use one of {', '.join(FACE_PROFILES)}")
+    if characters < 1 or (expected_eyes is not None and expected_eyes < 0):
+        raise ValueError("characters must be at least 1 and expected_eyes cannot be negative")
+    if face_profile and face_profile != "natural":
+        return _profile_gate(image, face_profile, ask, Path(reference_image) if reference_image else None,
+                             expected_eyes, characters)
     if not has_person(image, ask):
         return {"pass": True, "mode": mode, "person": False, "checks": {}, "failed": [], "image": str(image)}
     if mode == "auto":

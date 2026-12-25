@@ -269,3 +269,53 @@ def test_registry_discovers_film_qc():
     assert info["capability"] == "analysis"
     assert info["provider"] == "ffmpeg"
     assert tool.estimate_cost({"input_path": "x.mp4"}) == 0.0
+
+
+# ---- limits a style may set
+@pytest.fixture(scope="module")
+def talking(tmp_path_factory) -> Path:
+    """A held drawing on a full HD frame where only a 70 x 35 px mouth opens and shuts every 3 frames."""
+    return _encode(
+        tmp_path_factory.mktemp("talking") / "talking.mp4",
+        "-f", "lavfi", "-i", f"color=c=0xE8D9B5:s=1920x1080:r={FPS}:d=6",
+        "-f", "lavfi", "-i", f"sine=f=440:r={RATE}:d=6",
+        "-vf", "drawbox=x=925:y=600:w=70:h=35:color=0x2B2B33:t=fill:enable='lt(mod(n,6),3)'", "-shortest",
+    )
+
+
+def _one(path: Path, group: str, **spec) -> dict:
+    result = FilmQc().execute({"input_path": str(path), "checks": [group], "spec": spec})
+    assert result.success, result.error
+    return next(c for c in result.data["checks"] if c["name"].startswith(group))
+
+
+def test_a_talking_mouth_is_not_a_freeze_at_the_fine_setting(talking):
+    assert not _one(talking, "freeze")["passed"]
+    assert _one(talking, "freeze", freeze_noise=0.0003)["passed"]
+
+
+def test_flash_limit_only_goes_down(clips):
+    result = FilmQc().execute({"input_path": str(clips["flash"]), "spec": {"flash_max_per_s": 5}})
+    assert not result.success and "only be lowered from 3" in result.error
+    assert not _one(clips["flash"], "flash", flash_max_per_s=1)["passed"]
+
+
+def test_four_flashes_in_a_second_block_and_a_stricter_style_blocks_two(tmp_path):
+    def clip(count: int) -> Path:
+        return _encode(tmp_path / f"f{count}.mp4", "-f", "lavfi",
+                       "-i", f"color=c=black:s={SIZE}:r={FPS}:d=2,format=yuv420p,"
+                             f"geq=lum='if(lt(N\\,{count * 6})*gte(mod(N\\,6)\\,3)\\,235\\,16)':cb=128:cr=128",
+                       "-f", "lavfi", "-i", f"sine=f=440:r={RATE}:d=2", "-shortest")
+
+    four = _one(clip(4), "flash")
+    assert (four["passed"], four["severity"]) == (False, "blocker")
+    two = clip(2)
+    assert _one(two, "flash")["passed"]
+    assert not _one(two, "flash", flash_max_per_s=1)["passed"]
+
+
+def test_planned_quiet_can_be_allowed_by_style(tmp_path):
+    clip = _encode(tmp_path / "quiet.mp4", "-f", "lavfi", "-i", f"testsrc2=s={SIZE}:r={FPS}:d=6",
+                   "-f", "lavfi", "-i", f"sine=f=440:r={RATE}:d=6", "-af", "volume=0:enable='between(t,1.5,4.5)'", "-shortest")
+    assert not _one(clip, "silence")["passed"]
+    assert _one(clip, "silence", silence_min_s=4)["passed"]

@@ -422,6 +422,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "face_profile": {
+            "type": "string",
+            "enum": [
+              "natural",
+              "two_eyes",
+              "dot_eyes",
+              "one_eye",
+              "many_eyes",
+              "faceless",
+              "masked"
+            ],
+            "description": "How this character's face is built, for prompts and the face gate. Omit for people."
           }
         },
         "required": [

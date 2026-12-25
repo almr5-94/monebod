@@ -53,6 +53,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from lib.film_company.shots import is_cartoon
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -430,9 +431,20 @@ def select_cutdown(timeline: list[dict[str, Any]], target_s: float, fps: float) 
             "would need padding, so it is skipped"
         )
 
-    hook = next((s for s in timeline if s["shot"].get("beat") == "hook"), timeline[0])
-    ends = [s for s in timeline if _is_end_card(s["shot"]) and s is not hook]
-    end = ends[-1] if ends else (timeline[-1] if timeline[-1] is not hook else None)
+    def last(beat: str) -> Optional[dict[str, Any]]:
+        return next((s for s in reversed(timeline) if s["shot"].get("beat") == beat), None)
+
+    opening = next((s for s in timeline if s["shot"].get("beat") == "hook"), None)
+    ends = [s for s in timeline if _is_end_card(s["shot"]) and s is not opening]
+    closing = ends[-1] if ends else None
+    if is_cartoon({"shots": [s["shot"] for s in timeline]}):
+        opening = opening or next((s for s in timeline if s["shot"].get("beat") == "cold_open"), None)
+        closing = closing or last("tag") or last("title")
+        missing = [n for n, s in (("a cold_open or hook to open on", opening), ("a tag or title to close on", closing)) if s is None]
+        if missing:
+            raise _Skip("the episode has no shot marked as " + " and no shot marked as ".join(missing))
+    hook = opening or timeline[0]
+    end = closing or (timeline[-1] if timeline[-1] is not hook else None)
     products = [s for s in timeline if s["shot"].get("beat") == "product" and s is not hook and s is not end]
     product = products[-1] if products else None
 
@@ -1015,10 +1027,10 @@ class DeliverablesPlanner(BaseTool):
             native = crop == {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
             role = item["role"]
             why = {
-                "hook": "hook opens the cut",
+                "hook": "cold open opens the cut" if shot.get("beat") == "cold_open" else "hook opens the cut",
                 "middle": f"{shot.get('priority', 'shot')} {shot.get('beat', '')} fills the middle in story order".replace("  ", " "),
                 "product": "product shot sits right before the end card",
-                "end_card": "end card closes the cut",
+                "end_card": f"{shot['beat']} closes the cut" if shot.get("beat") in ("tag", "title") else "end card closes the cut",
                 "story": "plays as edited",
             }[role]
             length = f"{n / fps:.2f} of {seg['frames'] / fps:.2f} s, {item['trim']} kept" if item["trim"] != "full" else f"{n / fps:.2f} s, full"

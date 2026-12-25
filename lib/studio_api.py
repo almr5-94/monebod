@@ -1372,16 +1372,21 @@ def search_free_images(project_id: str, query: str, source: str = "pexels", coun
 
 
 # ---------------------------------------------------------------- gates
-def run_face_gate(image: str, mode: str = "auto") -> dict[str, Any]:
+def run_face_gate(image: str, mode: str = "auto", face_profile: Optional[str] = None,
+                  reference_image: Optional[str] = None, expected_eyes: Optional[int] = None,
+                  characters: int = 1) -> dict[str, Any]:
     from lib.face_gate import run_face_gate as _fg
 
-    return _fg(image, mode=mode)
+    return _fg(image, mode=mode, face_profile=face_profile, reference_image=reference_image,
+               expected_eyes=expected_eyes, characters=characters)
 
 
-def face_gate_project(project_id: str, images: Optional[list[str]] = None, mode: str = "auto") -> dict[str, Any]:
+def face_gate_project(project_id: str, images: Optional[list[str]] = None, mode: str = "auto",
+                      face_profile: Optional[str] = None, reference_image: Optional[str] = None,
+                      expected_eyes: Optional[int] = None, characters: int = 1) -> dict[str, Any]:
     pd = project_dir(project_id)
     paths = [pd / i for i in images] if images else [pd / a["path"] for a in list_assets(project_id)["assets"]]
-    res = [run_face_gate(str(p), mode) for p in paths]
+    res = [run_face_gate(str(p), mode, face_profile, reference_image, expected_eyes, characters) for p in paths]
     failed = [r["image"] for r in res if not r["pass"]]
     return {"pass": not failed, "checked": len(res), "people": sum(1 for r in res if r.get("person")),
             "failed": failed, "results": res}

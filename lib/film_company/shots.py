@@ -2,7 +2,8 @@
 
 A shot sheet only says what is special about a shot. Everything else comes from, in order of strength:
 
-    shot  >  scene (+ scene.defaults)  >  location (light, ambience)  >  bible (look, cast wardrobe)  >  studio default
+    shot  >  scene (+ scene.defaults)  >  location (light, ambience)  >  bible (look, cast wardrobe)
+          >  style pack (cartoon shows only)  >  studio default
 
 ``resolve_shots`` returns each shot with every atomic field filled, a ``provenance`` map that names which layer
 decided each field, the list of fields the studio had to default (so nothing is decided silently), and the
@@ -33,6 +34,11 @@ ATOMIC_FIELDS: tuple[str, ...] = (
     "generation.route",
     "qc.face_gate",
 )
+# A drawn shot has no glass, shutter or Kelvin to decide; it has drawings, steps and plates instead.
+PHOTOGRAPHIC_FIELDS: tuple[str, ...] = ("camera.lens_mm", "camera.aperture_f", "camera.depth_of_field",
+                                        "camera.shutter_angle", "lighting.key.color_temp_k")
+ANIMATION_FIELDS: tuple[str, ...] = ("animation.lane", "animation.lane_reason", "animation.step.body",
+                                     "animation.step.mouth", "animation.plates")
 CHARACTER_FIELDS: tuple[str, ...] = ("wardrobe_set", "action", "eyeline", "emotion", "intensity")
 
 # What the studio assumes when nobody decided. Every one of these is reported back as "defaulted".
@@ -115,6 +121,22 @@ def _bible_layer(bible: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in layer.items() if v}
 
 
+def is_cartoon(shot_specs: dict[str, Any]) -> bool:
+    """A sheet is a cartoon when any shot is animated by plan or uses a story beat only episodes have."""
+    return any(s.get("animation") or s.get("beat") in vocab.CARTOON_BEATS for s in shot_specs.get("shots") or [])
+
+
+def _style_layer(style_pack: Optional[dict[str, Any]], animated: bool) -> dict[str, Any]:
+    if not style_pack:
+        return {}
+    layer: dict[str, Any] = {}
+    if (style_pack.get("canvas") or {}).get("fps"):
+        layer["camera"] = {"fps": style_pack["canvas"]["fps"]}
+    if animated and style_pack.get("step"):
+        layer["animation"] = {"step": style_pack["step"]}
+    return layer
+
+
 def _location_layer(loc: Optional[dict[str, Any]]) -> dict[str, Any]:
     if not loc:
         return {}
@@ -148,7 +170,9 @@ def _scene_layer(scene: dict[str, Any]) -> dict[str, Any]:
     return layer
 
 
-def resolve_shot(shot: dict[str, Any], scene: dict[str, Any], bible: dict[str, Any]) -> dict[str, Any]:
+def resolve_shot(shot: dict[str, Any], scene: dict[str, Any], bible: dict[str, Any],
+                 style_pack: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    animated = bool(shot.get("animation"))
     cast = index(bible.get("cast"))
     locs = index(bible.get("locations"))
     props = index(bible.get("props"))
@@ -156,12 +180,14 @@ def resolve_shot(shot: dict[str, Any], scene: dict[str, Any], bible: dict[str, A
 
     shot_layer = {k: v for k, v in shot.items() if k not in {"id", "scene_id", "order", "description",
                                                               "story_purpose", "blocking"}}
-    layers = [("studio_default", STUDIO_DEFAULTS), ("bible", _bible_layer(bible)), ("location", _location_layer(loc)),
+    layers = [("studio_default", STUDIO_DEFAULTS), ("style_pack", _style_layer(style_pack, animated)), ("bible", _bible_layer(bible)), ("location", _location_layer(loc)),
               ("scene", _scene_layer(scene)), ("shot", shot_layer)]
     resolved: dict[str, Any] = {}
     provenance: dict[str, str] = {}
     for name, layer in layers:
         for path, value in _flatten(layer).items():
+            if animated and name == "studio_default" and path in PHOTOGRAPHIC_FIELDS:
+                continue  # a drawing never inherits an assumed lens
             _set(resolved, path, value)
             provenance[path] = name
 
@@ -220,7 +246,10 @@ def resolve_shot(shot: dict[str, Any], scene: dict[str, Any], bible: dict[str, A
         "people_visible": people,
     }
 
-    gaps = [f for f in ATOMIC_FIELDS if _get(resolved, f) is None]
+    fields = ATOMIC_FIELDS
+    if animated:
+        fields = tuple(f for f in ATOMIC_FIELDS if f not in PHOTOGRAPHIC_FIELDS) + ANIMATION_FIELDS
+    gaps = [f for f in fields if _get(resolved, f) is None]
     if _get(resolved, "camera.movement.type") == "static" and "camera.movement.speed" in gaps:
         gaps.remove("camera.movement.speed")
     char_gaps = [f"blocking.{c.get('cast_id')}.{f}" for c in characters for f in CHARACTER_FIELDS
@@ -228,9 +257,9 @@ def resolve_shot(shot: dict[str, Any], scene: dict[str, Any], bible: dict[str, A
     if not people:  # hands-only inserts: eyeline and emotion are not decisions for this shot
         char_gaps = [g for g in char_gaps if not g.endswith((".eyeline", ".emotion"))]
     defaulted = sorted(p for p, src in provenance.items() if src == "studio_default")
-    total = len(ATOMIC_FIELDS) + len(characters) * len(CHARACTER_FIELDS)
+    total = len(fields) + len(characters) * len(CHARACTER_FIELDS)
     missing = len(gaps) + len(char_gaps)
-    decided = total - missing - len([d for d in defaulted if d in ATOMIC_FIELDS])
+    decided = total - missing - len([d for d in defaulted if d in fields])
     resolved["_report"] = {
         "provenance": provenance,
         "defaulted": defaulted,
@@ -240,7 +269,7 @@ def resolve_shot(shot: dict[str, Any], scene: dict[str, Any], bible: dict[str, A
     return resolved
 
 
-def resolve_shots(bible: Any, shot_specs: Any) -> dict[str, Any]:
+def resolve_shots(bible: Any, shot_specs: Any, style_pack: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """Resolve the whole sheet. Shots come back in story order."""
     bible = load_json(bible)
     specs = load_json(shot_specs)
@@ -249,7 +278,7 @@ def resolve_shots(bible: Any, shot_specs: Any) -> dict[str, Any]:
     out = []
     for shot in shots:
         scene = scenes.get(shot.get("scene_id"), {"id": shot.get("scene_id"), "location_id": None})
-        out.append(resolve_shot(shot, scene, bible))
+        out.append(resolve_shot(shot, scene, bible, style_pack))
     shares = [s["_report"]["directed_share"] for s in out]
     return {
         "shots": out,

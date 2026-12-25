@@ -69,6 +69,23 @@
         "allow_black_head_tail_s": {
           "type": "number",
           "minimum": 0
+        },
+        "freeze_min_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "freeze_noise": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "silence_min_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "flash_max_per_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
         }
       }
     },

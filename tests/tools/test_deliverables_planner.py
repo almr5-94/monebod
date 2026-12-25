@@ -281,3 +281,26 @@ def test_render_six_second_vertical_cutdown(tmp_path):
     archived = list((out_dir / "components").glob("lantern_cutdown_generic_9x16_6s_v001.*.mp4"))
     assert len(archived) == 1
     assert (out_dir / cut["filename"]).is_file()
+
+
+def _episode(*beats: str) -> list[dict]:
+    return [{"shot": {"id": f"s{i}", "beat": b, "priority": "support"}, "start_f": i * 96, "frames": 96}
+            for i, b in enumerate(beats)]
+
+
+def test_an_episode_cutdown_opens_on_the_cold_open_and_closes_on_the_tag():
+    from tools.publishers.deliverables_planner import select_cutdown
+
+    cut = select_cutdown(_episode("establishing", "cold_open", "title", "want", "climax", "tag", "resolution"), 15, 24)
+    assert (cut[0]["seg"]["shot"]["beat"], cut[-1]["seg"]["shot"]["beat"]) == ("cold_open", "tag")
+    cut = select_cutdown(_episode("cold_open", "title", "want", "climax", "resolution"), 15, 24)
+    assert cut[-1]["seg"]["shot"]["beat"] == "title"
+
+
+def test_an_episode_without_an_opening_or_ending_says_so():
+    from tools.publishers.deliverables_planner import _Skip, select_cutdown
+
+    with pytest.raises(_Skip, match="cold_open or hook"):
+        select_cutdown(_episode("establishing", "want", "climax", "tag"), 6, 24)
+    with pytest.raises(_Skip, match="tag or title"):
+        select_cutdown(_episode("cold_open", "want", "climax", "resolution"), 6, 24)
