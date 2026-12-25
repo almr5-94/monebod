@@ -55,7 +55,7 @@ def _to_blend(lab, a, b):
 
 
 def _line_width(mask) -> tuple[float, float]:
-    """(median thickness of the thin strokes in the mask, their share of the picture)."""
+    """(typical thickness of the thin strokes in the mask, their share of the picture)."""
     import cv2
     import numpy as np
 
@@ -67,7 +67,12 @@ def _line_width(mask) -> tuple[float, float]:
     fill = cv2.dilate((dist * 2 > THIN_PX).astype(np.uint8), np.ones((int(THIN_PX) + 3,) * 2, np.uint8))
     share = float((mask & (fill == 0)).mean())
     kept = thin & (fill == 0)  # on lines drawn 2 to 10 px wide this reads within about a pixel
-    return float(np.mean(dist[kept]) * 2 + 0.2) if kept.any() else 0.0, share
+    if not kept.any():
+        return 0.0, share
+    # The middle half of the readings: one thick prop or a few hair ticks do not move the outline's width.
+    half = np.sort(dist[kept])
+    half = half[len(half) // 4: max(len(half) - len(half) // 4, 1)]
+    return float(half.mean() * 2 + 0.2), share
 
 
 def measure(image: str | Path, pack: dict[str, Any]) -> dict[str, float]:

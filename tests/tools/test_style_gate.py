@@ -94,6 +94,11 @@ def test_line_thickness_is_measured_within_a_pixel(tmp_path, pop, width):
     assert abs(gate.measure(out, pop)["line_px"] - width) <= 1
 
 
+def test_one_thick_prop_does_not_change_the_outline_width(pop):
+    """Frame 2 draws its figures at 5 px and has a ladder with much thicker legs."""
+    assert abs(gate.measure(FRAMES / f"{POP}_2.webp", pop)["line_px"] - 5) <= 1.5
+
+
 def _look(pop, ask, sheets=True):
     img = FRAMES / f"{POP}_2.webp"
     return gate.gate_image(img, pop, model_sheets=[img] if sheets else None, ask=ask)
