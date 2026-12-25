@@ -1343,3 +1343,21 @@ def test_composition_validator_hyperframes_asset_root(tmp_path: Path):
     assert result.success, result.error
     info_lines = " ".join(result.data.get("info", []))
     assert "hyperframes" in info_lines.lower() or "assets" in info_lines.lower()
+
+
+def test_composition_inside_a_project_assets_folder_keeps_its_real_path(tmp_path):
+    """The puppet renderer writes its workspace under projects/<id>/assets/characters/."""
+    from tools.video.hyperframes_compose import HyperFramesCompose
+
+    workspace = tmp_path / "assets" / "characters" / "s4" / "hyperframes"
+    scene = workspace / "compositions" / "character-scene.html"
+    scene.parent.mkdir(parents=True)
+    scene.write_text("<template></template>", encoding="utf-8")
+    result = HyperFramesCompose().execute({
+        "operation": "scaffold_workspace", "workspace_path": str(workspace),
+        "asset_manifest": {"assets": [{"id": "scene", "path": str(scene)}]},
+        "edit_decisions": {"cuts": [{"id": "c", "source": "scene", "in_seconds": 0, "out_seconds": 3}]},
+    })
+    assert result.success, result.error
+    html = (workspace / "index.html").read_text(encoding="utf-8")
+    assert 'data-composition-src="compositions/character-scene.html"' in html

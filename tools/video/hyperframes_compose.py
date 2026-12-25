@@ -1040,6 +1040,10 @@ class HyperFramesCompose(BaseTool):
                     shutil.copy2(src_path, dest)
                 resolved_cut["source"] = str(dest)
                 copies.append({"from": str(src_path), "to": str(dest)})
+            elif src_path and src_path.is_absolute() and src_path.exists():
+                # Already in the workspace: say where from its root. Guessing from the folder names breaks
+                # when the workspace itself sits under a project's assets/ folder.
+                resolved_cut["source"] = src_path.resolve().relative_to(workspace.resolve()).as_posix()
             resolved.append(resolved_cut)
         return resolved, copies
 
