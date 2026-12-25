@@ -893,6 +893,76 @@ def cartoon_style_gate(images: list[str], pack: str, model_sheet: Optional[list[
                                   output_path=output_path)
 
 
+@mcp.tool(annotations=RO)
+def cartoon_series_list() -> dict[str, Any]:
+    """Every cartoon show on this machine."""
+    return api.cartoon_series_list()
+
+
+@mcp.tool(annotations=RO)
+def cartoon_series_status(series_id: str) -> dict[str, Any]:
+    """Start here in a new session: who is in the show, what happened last, which rigs, plates, props, sounds and music
+    exist, the season, the pinned style and the next stage. Read from disk."""
+    return api.cartoon_series_status(series_id)
+
+
+@mcp.tool()
+def cartoon_series_create(series_id: str, title: str) -> dict[str, Any]:
+    """Create a show: a cartoon-series project in projects/<series_id>/ with an empty library and ledger."""
+    return api.cartoon_series_create(series_id, title)
+
+
+@mcp.tool()
+def cartoon_series_save(series_id: str, name: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Save the show's series_bible, voice_cast or season_plan. Refuses one that names a character, place, asset, fact,
+    pack version or voice sample the show does not have. A season_plan also returns the planned reuse per episode."""
+    return api.cartoon_series_save(series_id, name, data)
+
+
+@mcp.tool()
+def cartoon_series_library(series_id: str, operation: str, item: Optional[dict[str, Any]] = None,
+                           query: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """The show's reusable parts. operation: add (item: id, kind rig|plate|prop|sound|music, source, licence, states,
+    head_angles), find (query: id, kind, state, head_angle, episode, text, retired), get (item: id, episode to record
+    the use), retire (item: id, why), stats, verify. The same file added twice is one item; nothing is removed."""
+    return api.cartoon_series_library(series_id, operation, item=item, query=query)
+
+
+@mcp.tool()
+def cartoon_series_add_facts(series_id: str, facts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Append what happened to the show's ledger. Each fact: {episode, kind, subject, fact, scene, evidence, supersedes}.
+    Correct a fact with a new one that supersedes it. Facts stay proposed until the episode's compose is approved."""
+    return api.cartoon_series_add_facts(series_id, facts)
+
+
+@mcp.tool(annotations=RO)
+def cartoon_series_facts(series_id: str, before: Optional[str] = None) -> dict[str, Any]:
+    """The whole ledger; or, with before (s01e03), only the canon facts that hold when that episode opens."""
+    return api.cartoon_series_facts(series_id, before=before)
+
+
+@mcp.tool()
+def cartoon_series_make_canon(series_id: str, episode: str) -> dict[str, Any]:
+    """Make an approved episode's proposed facts canon (approve_stage already does this on compose). s00e00 is the state
+    before the show starts and needs the show's season_plan stage approved. Refuses when that approval is missing."""
+    return api.cartoon_series_make_canon(series_id, episode)
+
+
+@mcp.tool()
+def cartoon_series_link_episode(series_id: str, project_id: str, episode: str,
+                                move_reason: Optional[str] = None) -> dict[str, Any]:
+    """Tie a project to a show as one episode and pin the pack, bible and voice cast it starts with. A linked episode
+    keeps its versions; move_reason (the owner's reason) moves it to the show's current ones."""
+    return api.cartoon_series_link_episode(series_id, project_id, episode, move_reason=move_reason)
+
+
+@mcp.tool(annotations=RO)
+def cartoon_series_episode_inputs(project_id: str) -> dict[str, Any]:
+    """What an episode works from: its pinned pack, bible and voice cast, the canon facts before it, and which of the
+    three the show has changed since."""
+    return api.cartoon_series_episode_inputs(project_id)
+
+
 def main() -> None:
     mcp.run("stdio")
 

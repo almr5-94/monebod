@@ -401,7 +401,8 @@ Each pipeline is a complete production workflow in `pipeline_defs/*.yaml`, cover
 | 28 | **`maison-drawing-series`** | Numbered drawing plates in one fixed hand with style-lock sheet | Fine-art & editorial illustration series |
 | 29 | **`maison-campaign`** | One-idea luxury campaign: master composition + placement variants | High-art luxury campaigns |
 | 30 | **`family-tree`** | Painted family tree for the wall, from the family's own list: men, women of the family, everyone (print PDF, SVG) | Majlis and diwaniya walls, family gatherings, gifts |
-| 31 | **`framework-smoke`** | Minimal 2-stage Phase 0 contract smoke test | Framework contract verification |
+| 31 | **`cartoon-series`** | A cartoon show set up once: style, world, cast, reusable parts, voices and season, ready for its episodes | Web series, kids' shows, comedy shorts |
+| 32 | **`framework-smoke`** | Minimal 2-stage Phase 0 contract smoke test | Framework contract verification |
 
 ## The 7 Master Guide Technical Stacks
 

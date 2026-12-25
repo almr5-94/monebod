@@ -773,7 +773,7 @@ def approve_stage(
         actor=actor,
         user_approved=True,
     )
-    return {
+    out = {
         "project_id": project_id,
         "stage": stage,
         "status": "completed",
@@ -781,6 +781,14 @@ def approve_stage(
         "checkpoint": str(cp_path),
         "decision": entry,
     }
+    if pipeline == "cartoon-series" or _marker(project_id).get("show"):
+        from lib.cartoon.series import on_stage_approved
+
+        try:
+            out["facts_made_canon"] = [f["id"] for f in on_stage_approved(project_id, stage)]
+        except ValueError as exc:  # the approval stands; the show's ledger needs a look
+            out["ledger_problem"] = str(exc)
+    return out
 
 
 def request_stage_revision(
@@ -1655,6 +1663,16 @@ from lib.film_company.api import (  # noqa: E402  (kept at the end: lib.film_com
 
 # ---------------------------------------------------------------- cartoon shows
 from lib.cartoon.api import (  # noqa: E402
+    cartoon_series_add_facts,
+    cartoon_series_create,
+    cartoon_series_episode_inputs,
+    cartoon_series_facts,
+    cartoon_series_library,
+    cartoon_series_link_episode,
+    cartoon_series_list,
+    cartoon_series_make_canon,
+    cartoon_series_save,
+    cartoon_series_status,
     cartoon_style_gate,
     cartoon_style_import,
     cartoon_style_packs,

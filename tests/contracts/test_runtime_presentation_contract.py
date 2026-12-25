@@ -51,7 +51,10 @@ def _planning_stages(manifest: dict[str, Any]) -> list[dict[str, Any]]:
 
     A planning stage is one named 'proposal' or 'idea', or one that produces
     the proposal_packet under another name (campaign-film calls it
-    'development'). The contract is about what the stage does, not its name.
+    'development'). A pipeline with neither plans at its first gated stage that
+    produces a decision_log, because that is where the owner is asked and the
+    answer is recorded (cartoon-series calls it 'style_pack'). The contract is
+    about what the stage does, not its name.
     """
     out: list[dict[str, Any]] = []
     for stage in manifest.get("stages", []):
@@ -59,7 +62,12 @@ def _planning_stages(manifest: dict[str, Any]) -> list[dict[str, Any]]:
             stage.get("produces") or []
         ):
             out.append(stage)
-    return out
+    if out:
+        return out
+    return [
+        stage for stage in manifest.get("stages", [])
+        if stage.get("human_approval_default") and "decision_log" in (stage.get("produces") or [])
+    ][:1]
 
 
 def _load_manifest(path: Path) -> dict[str, Any]:
@@ -106,7 +114,8 @@ def test_planning_skill_mentions_runtime_contract(manifest_path: Path):
     manifest = _load_manifest(manifest_path)
     planning = _planning_stages(manifest)
     assert planning, (
-        f"Pipeline {manifest_path.stem} has no 'proposal' or 'idea' stage. "
+        f"Pipeline {manifest_path.stem} has no planning stage: no 'proposal' or 'idea', "
+        f"and no gated stage that produces a decision_log. "
         f"Add one, or add this pipeline to _EXCLUDED_PIPELINES with a reason."
     )
 

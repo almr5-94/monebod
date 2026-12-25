@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/voice_cast",
+  "title": "voice_cast",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "series_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "voices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cast_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1
+          },
+          "voice_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "settings": {
+            "type": "object"
+          },
+          "direction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sample": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin": {
+            "enum": [
+              "stock",
+              "designed",
+              "consented_clone"
+            ]
+          },
+          "consent_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wpm": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 260
+          },
+          "scratch_voice": {
+            "type": "string",
+            "minLength": 1
+          },
+          "election_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cast_id",
+          "language",
+          "tool",
+          "voice_id",
+          "direction",
+          "sample",
+          "origin",
+          "election_id"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "series_id",
+    "voices"
+  ]
+}

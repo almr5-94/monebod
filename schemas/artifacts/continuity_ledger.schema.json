@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/continuity_ledger",
+  "title": "continuity_ledger",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "series_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "episode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scene": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "costume",
+              "prop",
+              "place",
+              "injury",
+              "knowledge",
+              "relationship",
+              "time",
+              "gag",
+              "rule"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "canon",
+              "superseded"
+            ]
+          },
+          "supersedes": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "episode",
+          "kind",
+          "subject",
+          "fact",
+          "status"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "series_id",
+    "facts"
+  ]
+}

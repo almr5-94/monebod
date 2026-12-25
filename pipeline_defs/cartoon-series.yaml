@@ -1,0 +1,116 @@
+name: cartoon-series
+version: "1.0"
+description: >
+  Set up a cartoon show once: its style, world, cast, reusable parts, voices, season and a
+  short pilot test. Every episode made afterwards reads from this show.
+category: animation
+stability: beta
+default_checkpoint_policy: guided
+reference_input:
+  supported: true
+  analysis_depth: deep
+  analysis_tools: [video_analyzer, scene_detect, frame_sampler]
+orchestration:
+  mode: executive-producer
+  skill: pipelines/cartoon-series/executive-producer
+  budget_default_usd: 0
+  max_revisions_per_stage: 3
+  max_send_backs: 3
+extensions: {custom_scripts: false, custom_playbooks: true, custom_skills: true, custom_tools: false}
+required_skills:
+  - pipelines/cartoon-series/executive-producer
+  - pipelines/cartoon-series/brief-director
+  - pipelines/cartoon-series/style-pack-director
+  - pipelines/cartoon-series/series-bible-director
+  - pipelines/cartoon-series/cast-design-director
+  - pipelines/cartoon-series/rig-library-director
+  - pipelines/cartoon-series/voice-casting-director
+  - pipelines/cartoon-series/season-plan-director
+  - pipelines/cartoon-series/pilot-test-director
+  - pipelines/cartoon-series/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+  - meta/animation-runtime-selector
+compatible_playbooks: {custom_allowed: true}
+stages:
+  - name: brief
+    skill: pipelines/cartoon-series/brief-director
+    produces: [brief]
+    tools_available: [scene_detect, frame_sampler]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus: ["The idea is original and says who the show is for", "Languages, age and episode length are the owner's words, not a guess"]
+    success_criteria: ["Schema-valid brief with length, audience and languages"]
+  - name: style_pack
+    skill: pipelines/cartoon-series/style-pack-director
+    required_artifacts_in: [brief]
+    produces: [style_pack, decision_log]
+    tools_available: [style_pack_loader, style_gate, image_selector, google_flow_image]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["At least 3 packs were shown as frames, not words", "Every render runtime on this machine was offered, with the reason for the one chosen"]
+    success_criteria: ["Pack resolves with a sha256", "render_runtime_selection is logged with every option"]
+  - name: series_bible
+    skill: pipelines/cartoon-series/series-bible-director
+    required_artifacts_in: [brief, style_pack]
+    produces: [series_bible]
+    tools_available: [series_library]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["The engine can produce 20 different episodes", "No real person, brand or existing show", "Every character says what they want and what gets in the way"]
+    success_criteria: ["Schema-valid series_bible", "20 one-line episode ideas prove the engine"]
+  - name: cast_design
+    skill: pipelines/cartoon-series/cast-design-director
+    required_artifacts_in: [style_pack, series_bible]
+    produces: [character_design]
+    tools_available: [character_spec_generator, image_selector, google_flow_image, qwen_image_local, style_gate, bg_remove]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["Each lead is recognisable as a black silhouette"]
+    success_criteria: ["Every lead has a model sheet that passes style_gate and its face profile"]
+  - name: rig_library
+    skill: pipelines/cartoon-series/rig-library-director
+    required_artifacts_in: [style_pack, series_bible, character_design]
+    produces: [rig_plan, pose_library, asset_manifest]
+    required_tools: [series_library]
+    tools_available: [svg_rig_builder, pose_library_builder, character_rig_renderer, background_plate_builder, series_library, style_gate]
+    checkpoint_required: true
+    human_approval_default: false
+    review_focus: ["No gap opens at any joint limit", "Every item has a licence and its states"]
+    success_criteria: ["Every lead rig, main plate and recurring prop is in the library index"]
+  - name: voice_casting
+    skill: pipelines/cartoon-series/voice-casting-director
+    required_artifacts_in: [series_bible]
+    produces: [voice_cast, decision_log]
+    tools_available: [dialogue_recorder, tts_selector, piper_tts, audio_probe]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["3 candidates per lead read the same 4 lines", "No voice copies a real person without a signed consent"]
+    success_criteria: ["Every speaking lead has one elected voice and a sample on disk"]
+  - name: season_plan
+    skill: pipelines/cartoon-series/season-plan-director
+    required_artifacts_in: [series_bible, asset_manifest]
+    produces: [season_plan, continuity_ledger]
+    tools_available: [series_library]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["New assets are spread across the season, not piled into episode 1", "What is true before episode 1 is in the ledger as s00e00"]
+    success_criteria: ["Planned reuse meets the pack target from episode 2"]
+  - name: pilot_test
+    skill: pipelines/cartoon-series/pilot-test-director
+    required_artifacts_in: [style_pack, character_design, rig_plan, voice_cast, season_plan]
+    produces: [render_report, qc_report]
+    tools_available: [exposure_sheet_compiler, lipsync_mapper, cutout_stage_renderer, episode_assembler, audio_mixer, style_gate, cartoon_qc]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["One 30 to 60 second scene proves faces, voices, movement and timing together"]
+    success_criteria: ["0 blockers in qc_report", "Machine time per finished minute is measured"]
+  - name: publish
+    skill: pipelines/cartoon-series/publish-director
+    required_artifacts_in: [render_report, qc_report, series_bible]
+    produces: [publish_log]
+    tools_available: [export_bundle]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus: ["Nothing was posted"]
+    success_criteria: ["Show package exported, every entry is draft or pending_review"]

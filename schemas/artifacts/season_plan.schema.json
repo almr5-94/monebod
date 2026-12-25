@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/season_plan",
+  "title": "season_plan",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "series_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "season": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99
+    },
+    "arc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "premise": {
+            "type": "string",
+            "minLength": 1
+          },
+          "a_story": {
+            "type": "string",
+            "minLength": 1
+          },
+          "b_story": {
+            "type": "string",
+            "minLength": 1
+          },
+          "place_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "cast_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "assets_new": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "assets_reused": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "needs_facts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "idea",
+              "outlined",
+              "in_production",
+              "approved",
+              "delivered"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "title",
+          "premise",
+          "a_story",
+          "place_ids",
+          "cast_ids",
+          "assets_new",
+          "assets_reused",
+          "minutes",
+          "state"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "series_id",
+    "season",
+    "episodes"
+  ]
+}

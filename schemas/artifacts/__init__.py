@@ -66,6 +66,10 @@ ARTIFACT_NAMES = [
     "qc_report",
     # Cartoon shows (cartoon-series and cartoon-episode pipelines)
     "style_pack",
+    "series_bible",
+    "continuity_ledger",
+    "voice_cast",
+    "season_plan",
 ]
 
 

@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "monebod/artifacts/series_bible",
+  "title": "series_bible",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "series_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "logline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "engine": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audience": {
+      "type": "object",
+      "properties": {
+        "age": {
+          "type": "string",
+          "minLength": 1
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "age",
+        "languages"
+      ]
+    },
+    "format": {
+      "type": "object",
+      "properties": {
+        "minutes": {
+          "type": "number"
+        },
+        "episodes_per_season": {
+          "type": "integer"
+        },
+        "aspect": {
+          "type": "string",
+          "minLength": 1
+        },
+        "render_runtime": {
+          "enum": [
+            "remotion",
+            "hyperframes",
+            "ffmpeg"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "minutes",
+        "episodes_per_season",
+        "aspect",
+        "render_runtime"
+      ]
+    },
+    "style_pack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
+        },
+        "overrides": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sha"
+      ]
+    },
+    "continuity": {
+      "enum": [
+        "reset",
+        "light",
+        "serial"
+      ]
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "always": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "never": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "always",
+        "never"
+      ]
+    },
+    "cast": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "lead",
+              "support",
+              "guest",
+              "crowd"
+            ]
+          },
+          "want": {
+            "type": "string",
+            "minLength": 1
+          },
+          "flaw": {
+            "type": "string",
+            "minLength": 1
+          },
+          "speech": {
+            "type": "string",
+            "minLength": 1
+          },
+          "silhouette": {
+            "type": "string",
+            "minLength": 1
+          },
+          "design_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "face_profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "costumes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "role",
+          "want",
+          "flaw",
+          "speech",
+          "silhouette",
+          "design_ref",
+          "face_profile"
+        ]
+      }
+    },
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "geography": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "purpose"
+        ]
+      }
+    },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "gags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "setup": {
+            "type": "string",
+            "minLength": 1
+          },
+          "last_used": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit_per_season": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "setup"
+        ]
+      }
+    },
+    "stage_plan": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "standard",
+            "board_first",
+            "sound_first",
+            "block"
+          ]
+        },
+        "unused_stages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ]
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "series_id",
+    "title",
+    "logline",
+    "engine",
+    "audience",
+    "format",
+    "style_pack",
+    "continuity",
+    "rules",
+    "cast",
+    "places"
+  ]
+}

@@ -282,6 +282,7 @@ If the folder has tracks, the proposal and asset stages should present them as o
 | `image-studio` | Still images: posts, carousels, posters, ad sets, thumbnails | beta |
 | `magazine` | Magazines, zines, brochures, catalogs, reports (PDF + page PNGs) | beta |
 | `family-tree` | Painted family tree for the wall from a family's own list (Excel, CSV, GEDCOM): men, women of the family, everyone; every name checked | beta |
+| `cartoon-series` | Set up a cartoon show once: style, world, cast, reusable parts, voices and season, which every episode then reads | beta |
 | `editorial-magazine` | Art-led magazines: museum art, collage, fashion direction (12 stages) | beta |
 | `maison-issue` | A house's collectible art magazine (Maison doctrine, critique gate) | beta |
 | `maison-drawing-series` | Numbered drawing plates in one fixed hand, with a style-lock sheet | beta |
@@ -334,6 +335,19 @@ card the agent loads to do that job (`skills/studio/roster.yaml` → `skills/stu
   `film_quote_shot` (quotes only — the human still elects with `record_election`), `film_continuity_check`,
   `film_production_office`, `film_animatic`, `film_deliverables_plan`, `film_qc`; CLI `monebod film roster|templates|
   resolve|compile|quote|continuity|office|animatic|deliverables|qc`; Studio desk **Film Company** at `:4750`.
+
+### Cartoon shows
+
+A show is a project of type `cartoon-series` that stays on disk between sessions. **Start any work on an existing show with
+`cartoon_series_status`**; never ask the owner to retell it.
+- `cartoon_series_save` keeps the bible, voice cast and season plan, and refuses one that names something the show lacks.
+- `series_library` (MCP `cartoon_series_library`) keeps rigs, plates, props, sounds and music. One file is one item; nothing
+  is removed.
+- The ledger holds what happened (`cartoon_series_add_facts`, `cartoon_series_facts`). It only grows. An episode's facts
+  become canon when its `compose` stage is approved.
+- An episode is its own project. `cartoon_series_link_episode` pins the show versions it starts with;
+  `cartoon_series_episode_inputs` reads them.
+- CLI: `monebod cartoon show list|new|status|save|library|facts|canon|link|inputs`.
 
 ### Cartoon style packs
 
@@ -846,6 +860,7 @@ The `.agents/skills/` directory is large. When you're not coming in through a to
 | How should this pipeline stage behave? | `skills/pipelines/<pipeline>/...` |
 | What is the checkpoint/review policy? | `skills/meta/` |
 | How do I make a family tree for the wall? | `skills/pipelines/family-tree/executive-producer.md`, then `pipeline_defs/family-tree.yaml` |
+| How do I set up or reopen a cartoon show? | `skills/pipelines/cartoon-series/executive-producer.md`, then `cartoon_series_status` |
 | How do I make images or a magazine? | `skills/meta/print-production.md`, then `pipeline_defs/image-studio.yaml` or `pipeline_defs/magazine.yaml` |
 | How do I build a website or mobile app? | `skills/core/website-and-mobile-engineering.md`, then `pipeline_defs/website-builder.yaml` or `pipeline_defs/mobile-app-builder.yaml` |
 | Where are the 7 Master Guide stacks? | `skills/core/` (`nanobanana-3.md`, `blender-mcp-and-3d-engines.md`, `motion-canvas-and-ffmpeg-mastering.md`, `website-and-mobile-engineering.md`) and `skills/creative/` |

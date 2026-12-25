@@ -209,7 +209,7 @@ stages:
 ### Available Pipelines
 
 All manifests live in `pipeline_defs/*.yaml`:
-- **Video & Motion (15):** `animated-explainer`, `animation`, `motion-canvas-explainer`, `character-animation`, `avatar-spokesperson`, `cinematic`, `clip-factory`, `documentary-montage`, `hybrid`, `localization-dub`, `podcast-repurpose`, `screen-demo`, `talking-head`, `kli-daily-reel`, `beat-synced-mv`.
+- **Video & Motion (16):** `animated-explainer`, `animation`, `motion-canvas-explainer`, `character-animation`, `cartoon-series`, `avatar-spokesperson`, `cinematic`, `clip-factory`, `documentary-montage`, `hybrid`, `localization-dub`, `podcast-repurpose`, `screen-demo`, `talking-head`, `kli-daily-reel`, `beat-synced-mv`.
 - **3D, Interactive, Games, CV & Geospatial (5):** `3d-world-and-film`, `sprite-and-2d-game`, `parallax-scrollytelling`, `dynamic-relighting`, `cv-biomechanics-hud`, `geospatial-strategy-map` (6 specialized pipelines).
 - **Web & Mobile Builders (2):** `website-builder` (Vite/Next/Astro/PWA, zero Vercel, `ar-KW-u-nu-latn`), `mobile-app-builder` (Flutter/Expo, `AppIcon`/`mipmap-*`, `ar-KW-u-nu-latn`).
 - **Print Studio & Maison (7):** `image-studio`, `magazine`, `editorial-magazine`, `maison-issue`, `maison-drawing-series`, `maison-campaign`, `family-tree`.

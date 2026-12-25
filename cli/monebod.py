@@ -72,8 +72,10 @@ app.add_typer(web_app, name="web")
 app.add_typer(mobile_app, name="mobile")
 film_app = typer.Typer(no_args_is_help=True, help="Film company: roster, shots, office, continuity, deliverables, QC.")
 app.add_typer(film_app, name="film")
-cartoon_app = typer.Typer(no_args_is_help=True, help="Cartoon shows: style packs and the style gate.")
+cartoon_app = typer.Typer(no_args_is_help=True, help="Cartoon shows: style packs, the style gate and the show store.")
 app.add_typer(cartoon_app, name="cartoon")
+show_app = typer.Typer(no_args_is_help=True, help="A show: its cast, library, ledger and episodes.")
+cartoon_app.add_typer(show_app, name="show")
 
 
 def _out(data: Any) -> None:
@@ -944,6 +946,68 @@ def cartoon_gate(pack: str, images: list[str], sheet: Optional[list[str]] = type
     _out(res)
     if not res["passed"]:
         raise typer.Exit(1)
+
+
+@show_app.command("list")
+def show_list() -> None:
+    """Every show on this machine."""
+    _out(_guard(api.cartoon_series_list))
+
+
+@show_app.command("new")
+def show_new(series_id: str, title: str = typer.Option(..., "--title")) -> None:
+    """Create a show."""
+    _out(_guard(api.cartoon_series_create, series_id, title, actor="human"))
+
+
+@show_app.command("status")
+def show_status(series_id: str) -> None:
+    """Who is in it, what happened last, which parts exist, and what comes next."""
+    _out(_guard(api.cartoon_series_status, series_id))
+
+
+@show_app.command("save")
+def show_save(series_id: str, name: str, data: str) -> None:
+    """Save series_bible, voice_cast or season_plan (JSON, or a path to it)."""
+    _out(_guard(api.cartoon_series_save, series_id, name, _json_arg(data), actor="human"))
+
+
+@show_app.command("library")
+def show_library(series_id: str, operation: str = typer.Argument(..., help="add, find, get, retire, stats or verify"),
+                 item: Optional[str] = typer.Option(None, "--item", help="JSON, or a path to it"),
+                 query: Optional[str] = typer.Option(None, "--query", help="JSON, or a path to it")) -> None:
+    """The show's reusable parts; verify exits 1 when a file is missing or changed."""
+    res = _guard(api.cartoon_series_library, series_id, operation, item=_json_arg(item), query=_json_arg(query))
+    _out(res)
+    if operation == "verify" and not res["passed"]:
+        raise typer.Exit(1)
+
+
+@show_app.command("facts")
+def show_facts(series_id: str, before: Optional[str] = typer.Option(None, "--before", help="e.g. s01e03"),
+               add: Optional[str] = typer.Option(None, "--add", help="JSON list of facts, or a path to it")) -> None:
+    """The ledger, the state of the world before an episode, or new facts to append."""
+    _out(_guard(api.cartoon_series_add_facts, series_id, _json_arg(add)) if add
+         else _guard(api.cartoon_series_facts, series_id, before=before))
+
+
+@show_app.command("canon")
+def show_canon(series_id: str, episode: str) -> None:
+    """Make an approved episode's facts canon."""
+    _out(_guard(api.cartoon_series_make_canon, series_id, episode))
+
+
+@show_app.command("link")
+def show_link(series_id: str, project_id: str, episode: str,
+              move_reason: Optional[str] = typer.Option(None, "--move-reason")) -> None:
+    """Tie a project to the show as an episode and pin what it starts with."""
+    _out(_guard(api.cartoon_series_link_episode, series_id, project_id, episode, move_reason=move_reason, actor="human"))
+
+
+@show_app.command("inputs")
+def show_inputs(project_id: str) -> None:
+    """What a linked episode works from."""
+    _out(_guard(api.cartoon_series_episode_inputs, project_id))
 
 
 # ---------------------------------------------------------------- film company
