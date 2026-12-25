@@ -1,0 +1,73 @@
+title:
+  value: Short chibi comedy
+  why: plain name
+canvas.fps:
+  value: 24
+  why: the note gives none; the other packs run at 24
+step.body:
+  value: 2
+  why: the body pops between poses in two frames
+line.color:
+  value: '#2A2350'
+  why: dark violet instead of black keeps the look soft
+palette_rule.colors:
+  value:
+  - '#FFD9BF'
+  - '#FF8FA3'
+  - '#5CC8F2'
+  - '#FFD34E'
+  - '#7ED6A5'
+  - '#9B7BEA'
+  - '#FF7043'
+  - '#FFFFFF'
+  - '#2A2350'
+  - '#FFF3C9'
+  - '#CDEBFF'
+  - '#FFC2D6'
+  - '#3D5AFE'
+  - '#8A4B2A'
+  why: bright flat hues; a starting set
+palette_rule.shading:
+  value: flat
+  why: no cast shadow
+palette_rule.tolerance:
+  value: 6
+  why: flat colour stays close to its value
+palette_rule.max_per_frame:
+  value: 14
+  why: cast, prop and background together
+shot_seconds.min:
+  value: 1.0
+  why: the turn is the shortest shot in the note
+shot_seconds.max:
+  value: 6
+  why: the longest panel in the timing table
+loudness.true_peak_db:
+  value: -1
+  why: the note gives none; the other packs use -1
+background.detail:
+  value: low
+  why: one gradient, one prop
+prompt:
+  value:
+    look: chibi characters with very large round heads on tiny bodies, even rounded dark outline, flat bright colours,
+      simple gradient background with one prop
+    avoid:
+    - cast shadows
+    - texture
+    - realistic proportions
+  why: wording of the note for picture models
+extras.gate:
+  value:
+    gradients:
+    - - '#5CC8F2'
+      - '#CDEBFF'
+    - - '#FFC2D6'
+      - '#FFF3C9'
+    - - '#7ED6A5'
+      - '#FFF3C9'
+    gradient_share:
+    - 0.0
+    - 0.75
+    shapes: big_round_head
+  why: measured on the accepted frames

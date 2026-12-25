@@ -1,0 +1,21 @@
+id: adult-paper-topical
+lane: PUPPET
+fallback_lane: CRAFT
+canvas: 1920x1080 at 24 fps
+step: {all: twos, arms: snap, turns: swap}
+line: none, edges from shadow and bevel
+material: {type: paper, sheets: 24, shadow_px: 3, light: top_left}
+palette_rule: only scanned sheet colours, new colour needs a new sheet
+eyes: punched_or_stamped, never two touching circles
+mouth_set: 8 cut shapes
+head_angles: 3
+background: paper, 3 to 5 layers, shared ground line at 82 percent height
+shot_seconds: {median: 3.3, min: 1, max: 12}
+hold_max_s: 5
+camera: locked, pan, one slow push per episode
+dialogue_wpm: 185
+loudness: -14 LUFS, true peak -1 dB
+qc_profile: {freeze_ok_s: 5, silence_ok_s: 2, face_gate: cartoon_per_character, flash_limit: 3_per_s}
+episode_minutes: 6
+reuse_target: 0.85
+new_art_cap: {characters: 3, plates: 2, props: 6}

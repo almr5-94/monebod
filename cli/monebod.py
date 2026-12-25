@@ -72,6 +72,8 @@ app.add_typer(web_app, name="web")
 app.add_typer(mobile_app, name="mobile")
 film_app = typer.Typer(no_args_is_help=True, help="Film company: roster, shots, office, continuity, deliverables, QC.")
 app.add_typer(film_app, name="film")
+cartoon_app = typer.Typer(no_args_is_help=True, help="Cartoon shows: style packs and the style gate.")
+app.add_typer(cartoon_app, name="cartoon")
 
 
 def _out(data: Any) -> None:
@@ -910,6 +912,38 @@ def mobile_export_cmd(
 def version() -> None:
     """Print the Monebod version and package name as JSON."""
     _out({"name": "monebod", "version": "0.2.0", "studio": "Monebod Studio"})
+
+
+# ---------------------------------------------------------------- cartoon shows
+@cartoon_app.command("packs")
+def cartoon_packs() -> None:
+    """Every style pack."""
+    _out(_guard(api.cartoon_style_packs))
+
+
+@cartoon_app.command("resolve")
+def cartoon_resolve(pack: str, overrides: Optional[str] = typer.Option(None, "--overrides", help="JSON list, or a path to one"),
+                    project_id: Optional[str] = typer.Option(None, "--project")) -> None:
+    """One pack with a show's overrides, its version and sha256."""
+    _out(_guard(api.cartoon_style_resolve, pack, overrides=_json_arg(overrides), project_id=project_id))
+
+
+@cartoon_app.command("import")
+def cartoon_import(note: str, decisions: Optional[str] = typer.Option(None, "--decisions"),
+                   out: Optional[str] = typer.Option(None, "--out")) -> None:
+    """Turn a short-form style note into a strict pack and list what was interpreted."""
+    _out(_guard(api.cartoon_style_import, note, decisions=decisions, output_path=out))
+
+
+@cartoon_app.command("gate")
+def cartoon_gate(pack: str, images: list[str], sheet: Optional[list[str]] = typer.Option(None, "--sheet"),
+                 measured_only: bool = typer.Option(False, "--measured-only"),
+                 out: Optional[str] = typer.Option(None, "--out")) -> None:
+    """Check frames against a pack; exit code 1 when any frame does not pass."""
+    res = _guard(api.cartoon_style_gate, images, pack, model_sheet=sheet or None, measured_only=measured_only, output_path=out)
+    _out(res)
+    if not res["passed"]:
+        raise typer.Exit(1)
 
 
 # ---------------------------------------------------------------- film company

@@ -1,0 +1,111 @@
+version: '1.0'
+id: adult-paper-topical
+title: Paper cutout satire
+status: draft
+lane: PUPPET
+fallback_lane: CRAFT
+canvas:
+  width: 1920
+  height: 1080
+  fps: 24
+step:
+  body: 2
+  mouth: 2
+line:
+  kind: none
+palette_rule:
+  colors:
+  - '#E9DDC2'
+  - '#D8C39A'
+  - '#B98E5F'
+  - '#7B5A3F'
+  - '#4B3A32'
+  - '#C9563C'
+  - '#A33A30'
+  - '#E08D4F'
+  - '#E3B34C'
+  - '#8E9B57'
+  - '#5B7048'
+  - '#3F5A4B'
+  - '#7FA39B'
+  - '#4F7C86'
+  - '#2F4D63'
+  - '#6C86A3'
+  - '#B7C4C9'
+  - '#9A7B93'
+  - '#6A4C66'
+  - '#D99A93'
+  - '#F3EEE0'
+  - '#A9A79C'
+  - '#6D6C68'
+  - '#2B2A2E'
+  shading: material
+  tolerance: 9
+  max_per_frame: 24
+eyes:
+  profile: dot_eyes
+mouth_set: 8
+head_angles:
+- front
+- three_quarter
+- side
+background:
+  kind: paper, 3 to 5 layers, shared ground line at 82 percent height
+  depth_layers: 5
+shot_seconds:
+  typical: 3.3
+  min: 1
+  max: 12
+hold_max_s: 5
+camera:
+  allowed:
+  - static
+  - pan
+  - push_in
+transitions:
+- cut
+dialogue_wpm: 185
+loudness:
+  lufs: -14.0
+  true_peak_db: -1.0
+qc_profile:
+  freeze_ok_s: 5
+  silence_ok_s: 2
+  flash_limit: 3
+  face_gate: dot_eyes
+episode_minutes:
+  min: 6
+  max: 6
+reuse_target: 0.85
+prompt:
+  look: flat characters and scenery cut from coloured construction paper, thin soft shadow under every piece, visible
+    paper fibre, no outlines
+  avoid:
+  - drawn outlines
+  - glossy shading
+  - smooth gradients
+  - two round touching eyes
+extras:
+  step:
+    arms: snap
+    turns: swap
+  line: none, edges from shadow and bevel
+  palette_rule: only scanned sheet colours, new colour needs a new sheet
+  eyes: punched_or_stamped, never two touching circles
+  mouth_set: 8 cut shapes
+  camera: locked, pan, one slow push per episode
+  material:
+    type: paper
+    sheets: 24
+    shadow_px: 3
+    light: top_left
+  new_art_cap:
+    characters: 3
+    plates: 2
+    props: 6
+  gate:
+    line_share_max: 0.012
+    gradient_share:
+    - 0.0
+    - 0.3
+    shapes: cut_geometric

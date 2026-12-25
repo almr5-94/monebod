@@ -1,0 +1,118 @@
+version: '1.0'
+id: adult-mixed-grotesque
+title: Mixed-media oddball shorts
+status: draft
+lane: DRAWN
+fallback_lane: PUPPET
+canvas:
+  width: 1920
+  height: 1080
+  fps: 24
+step:
+  body: 2
+  mouth: 2
+line:
+  px_at_1080: 4.0
+  kind: ink
+  color: '#23201F'
+  wobble: 0.3
+palette_rule:
+  colors:
+  - '#D7B98E'
+  - '#C98F6B'
+  - '#8FA36A'
+  - '#6E8FA8'
+  - '#B5636A'
+  - '#E2C15A'
+  - '#23201F'
+  - '#F6F1E4'
+  - '#A8A08C'
+  - '#8C8672'
+  - '#6F6A5C'
+  - '#B9B39F'
+  - '#9AA59B'
+  - '#C7BFA8'
+  - '#5A564C'
+  - '#7D8B86'
+  - '#D8D2BE'
+  - '#4A4740'
+  - '#9C7F63'
+  - '#B8A27F'
+  shading: painted
+  tolerance: 10
+  max_per_frame: 20
+eyes:
+  profile: two_eyes
+mouth_set: 9
+head_angles:
+- front
+- three_quarter
+- side
+- back
+background:
+  kind: painted, no outline, 15 percent less saturated than characters
+shot_seconds:
+  typical: 3.0
+  min: 0.7
+  max: 14
+hold_max_s: 6
+camera:
+  allowed:
+  - static
+  - push_in
+transitions:
+- cut
+dialogue_wpm: 175
+loudness:
+  lufs: -14.0
+  true_peak_db: -1.0
+qc_profile:
+  freeze_ok_s: 6
+  silence_ok_s: 3
+  flash_limit: 3
+  face_gate: two_eyes
+episode_minutes:
+  min: 11
+  max: 11
+reuse_target: 0.45
+prompt:
+  look: plain cartoon figures in flat colour with an uneven thin dark ink outline and thin limbs, white oval eyes
+    with small pupils, on a quiet painted room without outlines
+  avoid:
+  - polished symmetrical faces
+  - glossy highlights
+  - outlined scenery
+extras:
+  step:
+    burst: ones
+    guest: per_guest_pack
+    line_wobble: 5_frames
+  line:
+    colour: near_black
+    wobble_px: 1.2
+    seeds: 3
+    px:
+    - 3
+    - 5
+  palette_rule: flat mid-saturation bodies, one owned colour per regular, sour quiet rooms
+  eyes:
+    type: white_ovals_small_pupils
+    count: per_character
+  mouth_set: 9 line shapes plus 3 anatomical shout shapes
+  camera: locked, rare fast push, no drift
+  transitions: hard_cut
+  dialogue_wpm: 175 with overlaps
+  guest_media:
+  - traced
+  - lowpoly
+  - clay
+  - photo_cutout
+  - pixel
+  content:
+    rating: adult
+    profanity_max_per_min: 1.5
+  gate:
+    gradient_share:
+    - 0.25
+    - 1.0
+    shapes: noodle_limbs

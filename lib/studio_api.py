@@ -1652,3 +1652,11 @@ from lib.film_company.api import (  # noqa: E402  (kept at the end: lib.film_com
     film_resolve_shots,
     film_templates,
 )
+
+# ---------------------------------------------------------------- cartoon shows
+from lib.cartoon.api import (  # noqa: E402
+    cartoon_style_gate,
+    cartoon_style_import,
+    cartoon_style_packs,
+    cartoon_style_resolve,
+)

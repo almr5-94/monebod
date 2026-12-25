@@ -861,6 +861,38 @@ def film_animatic(project_id: str, audio_path: Optional[str] = None, aspect: Opt
     (an earlier one moves to components/). audio_path lays a scratch read or temp track under it."""
     return api.film_animatic(project_id, audio_path=audio_path, aspect=aspect, plan_only=plan_only)
 
+
+# ---------------------------------------------------------------- cartoon shows
+@mcp.tool(annotations=RO)
+def cartoon_style_packs() -> dict[str, Any]:
+    """Every cartoon style pack: title, lane, face profile, and the settings no tool reads yet."""
+    return api.cartoon_style_packs()
+
+
+@mcp.tool()
+def cartoon_style_resolve(pack: str, overrides: Optional[list[dict[str, Any]]] = None,
+                          project_id: Optional[str] = None) -> dict[str, Any]:
+    """The style a show works from: the pack with the show's overrides, a version and a sha256. Each override is
+    {key (dotted), value, who, at, why} and may change a pack value, never add one. project_id saves it as style_pack."""
+    return api.cartoon_style_resolve(pack, overrides=overrides, project_id=project_id)
+
+
+@mcp.tool()
+def cartoon_style_import(note: str, decisions: Optional[str] = None, output_path: Optional[str] = None) -> dict[str, Any]:
+    """Turn a short-form style note (YAML path) into a strict pack. decisions: YAML path of {key: {value, why}} for what
+    the note leaves open. Lists every value it interpreted; refuses with the open questions when any remain."""
+    return api.cartoon_style_import(note, decisions=decisions, output_path=output_path)
+
+
+@mcp.tool()
+def cartoon_style_gate(images: list[str], pack: str, model_sheet: Optional[list[str]] = None,
+                       measured_only: bool = False, output_path: Optional[str] = None) -> dict[str, Any]:
+    """Do these frames belong to the show? Measures size, palette, colours, line and gradient, then asks the local vision
+    model about line, shapes and the cast's model sheets. Free. Each failure names the rule, the number and the limit."""
+    return api.cartoon_style_gate(images, pack, model_sheet=model_sheet, measured_only=measured_only,
+                                  output_path=output_path)
+
+
 def main() -> None:
     mcp.run("stdio")
 

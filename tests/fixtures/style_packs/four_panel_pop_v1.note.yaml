@@ -1,0 +1,20 @@
+id: four_panel_pop_v1
+lane: PUPPET
+fallback_lane: DRAWN
+canvas: 1920x1080, safe centre square 1080x1080
+step: {body: pose_to_pose, pop: 2_frames, settle: twos, mouth: threes}
+line: even, rounded, 5 px at 1080p
+palette_rule: 5 flat hues per character, no cast shadow
+eyes: whole-face swaps, 24 per lead
+mouth_set: 3 shapes plus swaps
+head_angles: 3
+background: gradient, one prop, pattern cards
+shot_seconds: {average: 3.5, turn: 1.0, result_hold: 2.5}
+hold_max_s: 3.5
+camera: locked, snap zoom twice per episode
+transitions: hard cut, single wipe per show
+dialogue_wpm: 210
+loudness: -14 LUFS
+qc_profile: {freeze_ok_s: 3.5, silence_ok_s: 2.5, face_gate: cartoon_swap, flash_limit: 3_per_s}
+episode_minutes: 3
+reuse_target: 0.80

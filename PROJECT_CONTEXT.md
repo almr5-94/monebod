@@ -114,6 +114,7 @@ Configured in `skills/core/website-and-mobile-engineering.md`, `pipeline_defs/we
 | `tools/publishers/export_bundle.py` | SHA-256 omnimedia bundle packager |
 | `lib/film_company/` | Film company engine: shot inheritance (`shots.py`), shot compiler (`compiler.py`), script supervisor (`continuity.py`), production office (`office.py`), roster loader, API (`api.py`) |
 | `tools/film/` | `film_shot_compiler`, `continuity_check`, `production_office`, `animatic` (plus `tools/publishers/deliverables_planner.py`, `tools/analysis/film_qc.py`) |
+| `lib/cartoon/`, `tools/cartoon/`, `style_packs/` | Cartoon shows: strict style packs, `style_pack_loader` (list, import, resolve with overrides) and `style_gate` (measured rules, then the local vision model) |
 | `skills/studio/` | The company: `roster.yaml` (31 departments, 6 divisions) and one role card per department |
 | `skills/core/` | Core Layer-2 Master Guide skills (`nanobanana-3.md`, `blender-mcp-and-3d-engines.md`, `motion-canvas-and-ffmpeg-mastering.md`, `website-and-mobile-engineering.md`, `hyperframes.md`, `remotion.md`, `ffmpeg.md`, etc.) |
 | `remotion-composer/src/components/` | Remotion components & charts |

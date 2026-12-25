@@ -64,6 +64,8 @@ ARTIFACT_NAMES = [
     "mix_report",
     "deliverables_plan",
     "qc_report",
+    # Cartoon shows (cartoon-series and cartoon-episode pipelines)
+    "style_pack",
 ]
 
 

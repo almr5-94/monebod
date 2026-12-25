@@ -1,0 +1,105 @@
+version: '1.0'
+id: four_panel_pop_v1
+title: Short chibi comedy
+status: draft
+lane: PUPPET
+fallback_lane: DRAWN
+canvas:
+  width: 1920
+  height: 1080
+  fps: 24
+step:
+  mouth: 3
+  body: 2
+line:
+  px_at_1080: 5.0
+  kind: clean
+  color: '#2A2350'
+palette_rule:
+  colors:
+  - '#FFD9BF'
+  - '#FF8FA3'
+  - '#5CC8F2'
+  - '#FFD34E'
+  - '#7ED6A5'
+  - '#9B7BEA'
+  - '#FF7043'
+  - '#FFFFFF'
+  - '#2A2350'
+  - '#FFF3C9'
+  - '#CDEBFF'
+  - '#FFC2D6'
+  - '#3D5AFE'
+  - '#8A4B2A'
+  shading: flat
+  tolerance: 6
+  max_per_frame: 14
+eyes:
+  profile: two_eyes
+mouth_set: 3
+head_angles:
+- front
+- three_quarter
+- side
+background:
+  kind: gradient, one prop, pattern cards
+  detail: low
+shot_seconds:
+  typical: 3.5
+  min: 1.0
+  max: 6
+hold_max_s: 3.5
+camera:
+  allowed:
+  - static
+  - snap_zoom
+transitions:
+- cut
+- wipe
+dialogue_wpm: 210
+loudness:
+  lufs: -14.0
+  true_peak_db: -1
+qc_profile:
+  freeze_ok_s: 3.5
+  silence_ok_s: 2.5
+  flash_limit: 3
+  face_gate: two_eyes
+episode_minutes:
+  min: 3
+  max: 3
+reuse_target: 0.8
+prompt:
+  look: chibi characters with very large round heads on tiny bodies, even rounded dark outline, flat bright colours,
+    simple gradient background with one prop
+  avoid:
+  - cast shadows
+  - texture
+  - realistic proportions
+extras:
+  canvas: safe centre square 1080x1080
+  step:
+    pop: 2_frames
+    settle: twos
+    body: pose_to_pose
+  line: even, rounded, 5 px at 1080p
+  palette_rule: 5 flat hues per character, no cast shadow
+  eyes: whole-face swaps, 24 per lead
+  mouth_set: 3 shapes plus swaps
+  shot_seconds:
+    turn: 1.0
+    result_hold: 2.5
+  camera: locked, snap zoom twice per episode
+  transitions: hard cut, single wipe per show
+  gate:
+    gradients:
+    - - '#5CC8F2'
+      - '#CDEBFF'
+    - - '#FFC2D6'
+      - '#FFF3C9'
+    - - '#7ED6A5'
+      - '#FFF3C9'
+    gradient_share:
+    - 0.0
+    - 0.75
+    shapes: big_round_head

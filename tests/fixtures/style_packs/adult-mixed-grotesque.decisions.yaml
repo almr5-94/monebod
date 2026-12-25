@@ -1,0 +1,63 @@
+title:
+  value: Mixed-media oddball shorts
+  why: plain name
+line.kind:
+  value: ink
+  why: an uneven dark line that wobbles
+line.color:
+  value: '#23201F'
+  why: near black
+line.wobble:
+  value: 0.3
+  why: low on a 0 to 1 scale; the 1.2 px figure stays in extras
+palette_rule.colors:
+  value:
+  - '#D7B98E'
+  - '#C98F6B'
+  - '#8FA36A'
+  - '#6E8FA8'
+  - '#B5636A'
+  - '#E2C15A'
+  - '#23201F'
+  - '#F6F1E4'
+  - '#A8A08C'
+  - '#8C8672'
+  - '#6F6A5C'
+  - '#B9B39F'
+  - '#9AA59B'
+  - '#C7BFA8'
+  - '#5A564C'
+  - '#7D8B86'
+  - '#D8D2BE'
+  - '#4A4740'
+  - '#9C7F63'
+  - '#B8A27F'
+  why: three owned body colours and a set of sour room colours; a starting set
+palette_rule.shading:
+  value: painted
+  why: flat bodies on painted rooms
+palette_rule.tolerance:
+  value: 10
+  why: painted rooms vary around each colour
+palette_rule.max_per_frame:
+  value: 20
+  why: room and cast colours together
+eyes.profile:
+  value: two_eyes
+  why: white ovals with pupils; a guest who differs is set in the series bible
+prompt:
+  value:
+    look: plain cartoon figures in flat colour with an uneven thin dark ink outline and thin limbs, white oval eyes
+      with small pupils, on a quiet painted room without outlines
+    avoid:
+    - polished symmetrical faces
+    - glossy highlights
+    - outlined scenery
+  why: wording of the note for picture models
+extras.gate:
+  value:
+    gradient_share:
+    - 0.25
+    - 1.0
+    shapes: noodle_limbs
+  why: measured on the accepted frames

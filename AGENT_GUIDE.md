@@ -335,6 +335,17 @@ card the agent loads to do that job (`skills/studio/roster.yaml` → `skills/stu
   `film_production_office`, `film_animatic`, `film_deliverables_plan`, `film_qc`; CLI `monebod film roster|templates|
   resolve|compile|quote|continuity|office|animatic|deliverables|qc`; Studio desk **Film Company** at `:4750`.
 
+### Cartoon style packs
+
+A cartoon style is a strict file in `style_packs/` (schema `style_pack`), never a mood in a prompt. `styles/` holds page
+playbooks and is separate.
+- `style_pack_loader` lists packs, imports a short-form note (it refuses until every open question has a decision with a
+  reason) and resolves a pack with a show's overrides. An override changes a value and records who, when and why.
+- `style_gate` checks frames: size, palette, colour count, line and gradient are measured; line, shapes and cast are then
+  looked at by the local vision model. A result marked incomplete is not a pass.
+- **Controls:** MCP `cartoon_style_packs`, `cartoon_style_resolve`, `cartoon_style_import`, `cartoon_style_gate`;
+  CLI `monebod cartoon packs|resolve|import|gate`.
+
 ### Print Studio — images and magazines
 
 Monebod is also a studio for **still images** and **publications**. When the user asks for

@@ -1,0 +1,64 @@
+title:
+  value: Paper cutout satire
+  why: plain name
+palette_rule.colors:
+  value:
+  - '#E9DDC2'
+  - '#D8C39A'
+  - '#B98E5F'
+  - '#7B5A3F'
+  - '#4B3A32'
+  - '#C9563C'
+  - '#A33A30'
+  - '#E08D4F'
+  - '#E3B34C'
+  - '#8E9B57'
+  - '#5B7048'
+  - '#3F5A4B'
+  - '#7FA39B'
+  - '#4F7C86'
+  - '#2F4D63'
+  - '#6C86A3'
+  - '#B7C4C9'
+  - '#9A7B93'
+  - '#6A4C66'
+  - '#D99A93'
+  - '#F3EEE0'
+  - '#A9A79C'
+  - '#6D6C68'
+  - '#2B2A2E'
+  why: 24 paper sheets, as the note asks; the shades are a starting set until real sheets are scanned
+palette_rule.shading:
+  value: material
+  why: paper grain and shadow, no painted light
+palette_rule.tolerance:
+  value: 9
+  why: paper grain moves a sheet about this far from its colour
+palette_rule.max_per_frame:
+  value: 24
+  why: a frame may use every sheet, never a colour outside them
+eyes.profile:
+  value: dot_eyes
+  why: punched holes are dots
+transitions:
+  value:
+  - cut
+  why: the note describes cuts only
+prompt:
+  value:
+    look: flat characters and scenery cut from coloured construction paper, thin soft shadow under every piece,
+      visible paper fibre, no outlines
+    avoid:
+    - drawn outlines
+    - glossy shading
+    - smooth gradients
+    - two round touching eyes
+  why: wording of the note for picture models
+extras.gate:
+  value:
+    line_share_max: 0.012
+    gradient_share:
+    - 0.0
+    - 0.3
+    shapes: cut_geometric
+  why: measured on the accepted frames

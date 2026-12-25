@@ -1,0 +1,22 @@
+id: adult-mixed-grotesque
+lane: DRAWN
+fallback_lane: PUPPET
+canvas: 1920x1080 at 24 fps
+step: {regulars: twos, burst: ones, guest: per_guest_pack, line_wobble: 5_frames}
+line: {px: [3, 5], colour: near_black, wobble_px: 1.2, seeds: 3}
+palette_rule: flat mid-saturation bodies, one owned colour per regular, sour quiet rooms
+eyes: {type: white_ovals_small_pupils, count: per_character}
+mouth_set: 9 line shapes plus 3 anatomical shout shapes
+head_angles: 4
+background: painted, no outline, 15 percent less saturated than characters
+guest_media: [traced, lowpoly, clay, photo_cutout, pixel]
+shot_seconds: {median: 3.0, min: 0.7, max: 14}
+hold_max_s: 6
+camera: locked, rare fast push, no drift
+transitions: hard_cut
+dialogue_wpm: 175 with overlaps
+loudness: -14 LUFS, true peak -1 dB
+qc_profile: {freeze_ok_s: 6, silence_ok_s: 3, face_gate: cartoon_per_character, flash_limit: 3_per_s}
+episode_minutes: 11
+reuse_target: 0.45
+content: {rating: adult, profanity_max_per_min: 1.5}
