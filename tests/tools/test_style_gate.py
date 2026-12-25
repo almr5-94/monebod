@@ -118,6 +118,12 @@ def test_one_bad_look_is_forgiven_and_two_are_not(pop):
     assert any(f["rule"] == "look_model_sheet" and "'other characters'" in f["why"] for f in two["failed"])
 
 
+def test_an_outline_seen_in_one_close_up_counts(pop):
+    answers = iter("BA")
+    r = _look(pop, lambda p, q: next(answers) if "contour line" in q else _good(p, q))
+    assert r["looked_at"]["line"]["ok"] is True
+
+
 def test_no_vision_model_is_incomplete_never_a_pass(pop):
     def gone(p, q):
         raise lm.LocalModelUnavailable("off")

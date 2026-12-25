@@ -28,6 +28,7 @@ LINE_NEAR = 14.0
 LINE_EDGE = 32.0
 THIN_PX = 14.0                # at 1080 lines: wider dark shapes are fills, not lines
 LOOK_FAILS = 2
+CLOSE_UPS = (280, 620)        # sides, in pixels, of the squares shown to the vision model
 
 
 def _hex_lab(colors: list[str]):
@@ -191,19 +192,19 @@ def _temp(name: str) -> Path:
     return Path(tempfile.mkdtemp(prefix="stylegate-")) / name
 
 
-def _close_up(image: Path) -> Path:
+def _close_up(image: Path, side: int) -> Path:
     """The busiest square of the frame, enlarged: outlines are too thin to see in the whole picture."""
     import cv2
     import numpy as np
 
     im = cv2.imread(str(image))
-    side = min(420, *im.shape[:2])
+    side = min(side, *im.shape[:2])
     edges = cv2.Canny(cv2.GaussianBlur(im, (0, 0), 1.5), 60, 140).astype(np.float32)
     busy = cv2.boxFilter(edges, -1, (side, side), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)
     busy = busy[:im.shape[0] - side + 1, :im.shape[1] - side + 1]
     y, x = np.unravel_index(busy.argmax(), busy.shape)
     out = _temp("close.png")
-    cv2.imwrite(str(out), cv2.resize(im[y:y + side, x:x + side], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC))
+    cv2.imwrite(str(out), cv2.resize(im[y:y + side, x:x + side], (840, 840), interpolation=cv2.INTER_CUBIC))
     return out
 
 
@@ -235,22 +236,23 @@ def look(image: Path, pack: dict[str, Any], sheets: list[Path], ask: Callable[[P
     own = (pack.get("extras") or {}).get("gate") or {}
     out: dict[str, dict[str, Any]] = {}
 
-    def put(name: str, picture: Path, question: str, want: str, meaning: dict[str, str]) -> None:
-        got = _letter(ask(picture, question))
+    def put(name: str, got: str, question: str, want: str, meaning: dict[str, str]) -> None:
         out[name] = {"question": question, "answer": meaning.get(got, got), "wanted": meaning[want], "ok": got == want}
 
-    put("line", _close_up(image), _LINE_Q, "B" if pack["line"]["kind"] == "none" else "A",
+    # An outline seen in either close-up is an outline: the model misses thin lines more often than it invents them.
+    seen = next((a for side in CLOSE_UPS if (a := _letter(ask(_close_up(image, side), _LINE_Q))) == "A"), "B")
+    put("line", seen, _LINE_Q, "B" if pack["line"]["kind"] == "none" else "A",
         {"A": "outlined", "B": "no outline"})
     shape = own.get("shapes")
     if shape in SHAPES:
         letters = {"ABCDEFGHIJ"[i]: k for i, k in enumerate(SHAPES)}
         question = ("Which describes the cartoon figures best? " + " ".join(f"{a}: {SHAPES[k]}." for a, k in letters.items())
                     + " Answer with one letter.")
-        put("shapes", image, question, next(a for a, k in letters.items() if k == shape), letters)
+        put("shapes", _letter(ask(image, question)), question, next(a for a, k in letters.items() if k == shape), letters)
     else:
         out["shapes"] = {"ok": None, "why": f"the pack names no known shape language under extras.gate.shapes ({shape!r})"}
     if sheets:
-        put("model_sheet", _cast_strip(sheets, image), _CAST_Q, "A", {"A": "same cast", "B": "other characters"})
+        put("model_sheet", _letter(ask(_cast_strip(sheets, image), _CAST_Q)), _CAST_Q, "A", {"A": "same cast", "B": "other characters"})
     else:
         out["model_sheet"] = {"ok": None, "why": "no model sheet was given"}
     return out

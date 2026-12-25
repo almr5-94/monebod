@@ -31,7 +31,8 @@ class StyleGate(BaseTool):
             "pack": {"description": "a pack id, a path, or a resolved pack. Reads extras.gate and extras.line.px"},
             "model_sheet": {"description": "path, or list of paths, or {cast_id: path}: the approved drawings of the cast"},
             "cast_ids": {"type": "array", "items": {"type": "string"},
-                         "description": "with a {cast_id: path} model_sheet: who is in these frames"},
+                         "description": "with a {cast_id: path} model_sheet: who is in these frames. "
+                                        "Name only them: sheets of absent characters make the cast check less reliable"},
             "measured_only": {"type": "boolean", "default": False,
                               "description": "skip the vision model; the result is then incomplete, never a pass"},
             "output_path": {"type": "string", "description": "Where to save the report JSON"},

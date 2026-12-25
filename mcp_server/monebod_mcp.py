@@ -888,7 +888,7 @@ def cartoon_style_import(note: str, decisions: Optional[str] = None, output_path
 def cartoon_style_gate(images: list[str], pack: str, model_sheet: Optional[list[str]] = None,
                        measured_only: bool = False, output_path: Optional[str] = None) -> dict[str, Any]:
     """Do these frames belong to the show? Measures size, palette, colours, line and gradient, then asks the local vision
-    model about line, shapes and the cast's model sheets. Free. Each failure names the rule, the number and the limit."""
+    model about line, shapes and the cast's model sheets (give only the characters in the shot). Free. Each failure names the rule, the number and the limit."""
     return api.cartoon_style_gate(images, pack, model_sheet=model_sheet, measured_only=measured_only,
                                   output_path=output_path)
 
