@@ -328,6 +328,7 @@ def test_a_new_process_knows_the_show_from_disk(show, projects):
     assert [(c["name"], c["has_voice"]) for c in out["cast"]] == [("Mina", True), ("Tuck", True)]
     assert out["last_episode"]["episode"] == "s01e01"
     assert [f["fact"] for f in out["last_episode"]["facts"]] == ["has a crack"]
+    assert [f["fact"] for f in out["facts_waiting_for_approval"]] == ["rings twice"]
     assert [r["id"] for r in out["library"]["rig"]] == ["mina", "tuck"]
     assert out["season"]["episodes"][0]["project_id"] == pid
 

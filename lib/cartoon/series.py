@@ -315,6 +315,7 @@ def status(series_id: str) -> dict[str, Any]:
         "cast": [{"id": c["id"], "name": c["name"], "role": c["role"], "want": c["want"], "flaw": c["flaw"],
                   "has_voice": c["id"] in speaking} for c in (bible or {}).get("cast", [])],
         "last_episode": last and {"episode": last, "facts": [f for f in canon if f["episode"] == last]},
+        "facts_waiting_for_approval": [f for f in facts if f["status"] == "proposed"],
         "facts": dict(Counter(f["status"] for f in facts)),
         "library": {kind: [{"id": i["id"], "version": i["version"], "states": i["states"], "head_angles": i["head_angles"]}
                            for i in parts if i["kind"] == kind] for kind in library.FOLDERS},

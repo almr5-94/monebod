@@ -343,11 +343,12 @@ A show is a project of type `cartoon-series` that stays on disk between sessions
 - `cartoon_series_save` keeps the bible, voice cast and season plan, and refuses one that names something the show lacks.
 - `series_library` (MCP `cartoon_series_library`) keeps rigs, plates, props, sounds and music. One file is one item; nothing
   is removed.
-- The ledger holds what happened (`cartoon_series_add_facts`, `cartoon_series_facts`). It only grows. An episode's facts
-  become canon when its `compose` stage is approved.
+- The ledger holds what happened (`cartoon_series_add_facts`, `cartoon_series_facts`). It only grows. A new fact
+  is `proposed`; it becomes `canon` (part of the story) when its episode's `compose` stage is approved, and `superseded`
+  when a later canon fact corrects it.
 - An episode is its own project. `cartoon_series_link_episode` pins the show versions it starts with;
   `cartoon_series_episode_inputs` reads them.
-- CLI: `monebod cartoon show list|new|status|save|library|facts|canon|link|inputs`.
+- CLI: `monebod cartoon show status <show>`, and `list|new|save|library|facts|canon|link|inputs`.
 
 ### Cartoon style packs
 
